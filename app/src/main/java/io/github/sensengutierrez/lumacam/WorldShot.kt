@@ -23,12 +23,14 @@ import kotlin.math.sin
  */
 class WorldShot(
     context: Context, tanX: Float, tanY: Float, private val worker: Executor, private val pretend: Boolean,
+    /** An ordinary panorama: any width, seen parts only, and sharper. */
+    private val flat: Boolean,
     private val onTurn: (degrees: Int, tooFast: Boolean) -> Unit, private val onFull: () -> Unit,
 ) : SensorEventListener, FrameTap {
     private val sensors = context.getSystemService(SensorManager::class.java)
     private val sensor: Sensor? = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
     private val main = Handler(Looper.getMainLooper())
-    private val sweep = Sweep(tanX, tanY)
+    private val sweep = if (flat) Sweep(tanX, tanY, 5400, 45f) else Sweep(tanX, tanY)
     private val waiting = AtomicInteger()
 
     private val times = LongArray(64)
@@ -58,7 +60,7 @@ class WorldShot(
         sensors.unregisterListener(this)
         worker.execute {
             val result = try {
-                if (sweep.covered() < 0.3f) null else sweep.finish()
+                if (flat) sweep.flat() else if (sweep.covered() < 0.3f) null else sweep.finish()
             } catch (e: Throwable) {
                 Log.e("LumaCam", "world", e)
                 null

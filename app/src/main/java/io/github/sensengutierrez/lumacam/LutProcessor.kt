@@ -65,6 +65,15 @@ class LutProcessor : SurfaceProcessor {
     private var uprightDegrees = 90
 
     private var curve = 0.6f
+
+    // Video stabilisation by the phone's own movement.
+    private var moves: Attitude? = null
+    private var steadyRoom = 1f
+    private var steadyHeld = 0
+    private var steadyTan = 0.8f
+    private val steadier = Steadier()
+    private val steadyNow = FloatArray(9)
+    private val still = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
     private var tap: FrameTap? = null
 
     // Live background blur.
@@ -134,6 +143,31 @@ class LutProcessor : SurfaceProcessor {
         focusX = x
         focusY = y
         focusSize = size
+    }
+
+    /**
+     * Steadies the picture with the movements in [source]; null switches it off. [room] is the part of the picture that
+     * is kept, [held] a Surface rotation, [tan] the tangent of half the view along the picture's longer side.
+     */
+    fun setSteady(source: Attitude?, room: Float, held: Int, tan: Float) = handler.post {
+        if ((source == null) != (moves == null) || held != steadyHeld) steadier.reset()
+        moves = source
+        steadyRoom = room
+        steadyHeld = held
+        steadyTan = tan
+    }
+
+    private fun steady(time: Long, w: Int, h: Int, up: FloatArray) {
+        still.copyInto(steadyNow)
+        val source = moves ?: return
+        val phone = source.at(time) ?: return
+        val sideways = up[0] != 0f
+        val side = minOf(w, h).toFloat()
+        val nx = (if (sideways) h else w) / side
+        val ny = (if (sideways) w else h) / side
+        val m = steadier.frame(phone, time, steadyHeld, maxOf(nx, ny) / steadyTan, nx, ny, steadyRoom, if (steadyRoom < 0.8f) 1.1f else 0.5f)
+        // GL wants columns first.
+        for (r in 0..2) for (c in 0..2) steadyNow[c * 3 + r] = m[r * 3 + c]
     }
 
     /** Lets [value] look at upright frames of the preview; null ends that. */
@@ -255,6 +289,9 @@ class LutProcessor : SurfaceProcessor {
         if (spinning) spin = (spin + dt * 0.35f) % (2 * Math.PI.toFloat())
         spinNow = spin
         val list = outputs.entries.toList()
+        (list.firstOrNull { it.key.targets and CameraEffect.VIDEO_CAPTURE == 0 } ?: list.firstOrNull())?.let {
+            steady(texture.timestamp, it.key.size.width, it.key.size.height, up(it.key))
+        }
         for ((output, surface) in list) {
             val isVideo = output.targets and CameraEffect.VIDEO_CAPTURE != 0
             val time = if (isVideo) videoTime(texture.timestamp) ?: continue else texture.timestamp
@@ -394,6 +431,7 @@ class LutProcessor : SurfaceProcessor {
         GLES30.glViewport(0, 0, viewW, viewH)
         GLES30.glUseProgram(program)
         GLES30.glUniform1i(loc("uPass"), pass)
+        GLES30.glUniformMatrix3fv(loc("uSteady"), 1, false, steadyNow, 0)
         // Without a person the AI blur falls back to the focus spot.
         val kind = if (pass == PASS_UPRIGHT || fx != Fx.NONE) 0 else if (dof == Dof.SUBJECT && maskReady) 1 else if (dof == Dof.OFF) 0 else 2
         GLES30.glUniform1i(loc("uDof"), kind)
@@ -606,6 +644,7 @@ uniform vec2 uUp;
 uniform float uRim;
 uniform float uBend;
 uniform float uShade;
+uniform mat3 uSteady;     // output point to frame point, in the upright picture
 uniform float uPlanet;
 uniform float uTall;
 uniform float uSpin;
@@ -621,6 +660,11 @@ in vec2 vUv;
 out vec4 fragColor;
 const float PI = 3.14159265;
 vec3 camera(vec2 uv) {
+  vec2 b = (uv - 0.5) * 2.0 * uBuffer;
+  vec2 side = vec2(uUp.y, -uUp.x);
+  vec3 p = uSteady * vec3(dot(b, side), dot(b, uUp), 1.0);
+  b = p.x / p.z * side + p.y / p.z * uUp;
+  uv = b / (2.0 * uBuffer) + 0.5;
   return texture(uCamera, (uMatrix * vec4(uv, 0.0, 1.0)).xy).rgb;
 }
 vec3 upright(vec2 uv) {
@@ -673,8 +717,8 @@ void main() {
   }
   vec3 c = scene();
   if (uPass == 1) {
-    float w = 1.0 - smoothstep(0.1, 0.6, sharp()) + 0.02;
-    w = min(w, 1.0);
+    // Only a cut-out subject has to be kept out of the blur; small weights would show as blotches of colour.
+    float w = uDof == 1 ? max(1.0 - smoothstep(0.1, 0.6, sharp()), 0.12) : 1.0;
     fragColor = vec4(c * w, w);
     return;
   }

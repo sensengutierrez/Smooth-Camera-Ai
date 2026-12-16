@@ -108,6 +108,17 @@ object PhotoSaver {
         return remark
     }
 
+    fun savePanorama(context: Context, pix: ArrayPix, recipe: Recipe) {
+        val raw = Bitmap.createBitmap(pix.w, pix.h, Bitmap.Config.ARGB_8888)
+        raw.setPixels(pix.px, 0, pix.w, 0, 0, pix.w, pix.h)
+        val (done, _) = develop(raw, recipe)
+        val file = File(context.cacheDir, "panorama.jpg")
+        write(done, file)
+        done.recycle()
+        publish(context, file, "IMG_${stamp()}_panorama")
+        file.delete()
+    }
+
     /** Finishes a full turn: saves it rolled into a planet, as a tunnel, and as the flat panorama. */
     fun saveWorld(context: Context, sphere: ArrayPix, front: Float, recipe: Recipe) {
         val stamp = stamp()

@@ -58,7 +58,7 @@ class SettingsActivity : ComponentActivity() {
 
         list.section("Camera")
         list.toggle("4K video", "Falls back to 1080p where the lens has no 4K", prefs.uhdVideo) { prefs.uhdVideo = it }
-        list.toggle("Video stabilization", "Used when the phone offers it", prefs.stabilize) { prefs.stabilize = it }
+        list.toggle("Video stabilization", "Uses the motion sensor; Super steady is in the VIDEO mode", prefs.stabilize) { prefs.stabilize = it }
         list.toggle("Mirror selfies", "Save selfies the way you see them", prefs.mirrorSelfie) { prefs.mirrorSelfie = it }
 
         if (prefs.lensReport.isNotEmpty()) {

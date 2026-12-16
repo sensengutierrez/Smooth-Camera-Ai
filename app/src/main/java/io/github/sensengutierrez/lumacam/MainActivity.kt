@@ -83,9 +83,11 @@ class MainActivity : ComponentActivity() {
     /** Modes with the same [kind] run on the same camera setup, so switching between them is instant. */
     private enum class Mode(val title: String, val kind: Int) {
         LAPSE("TIME-LAPSE", 1), SLOW("SLO-MO", 3), CINEMATIC("CINEMATIC", 2), VIDEO("VIDEO", 1),
-        PHOTO("PHOTO", 0), PORTRAIT("PORTRAIT", 0), MACRO("MACRO", 0), NIGHT("NIGHT", 0), WORLD("WORLD", 0);
+        PHOTO("PHOTO", 0), PORTRAIT("PORTRAIT", 0), MACRO("MACRO", 0), NIGHT("NIGHT", 0), PANO("PANORAMA", 0), WORLD("WORLD", 0);
 
         val video get() = kind != 0
+        /** Made by turning on the spot. */
+        val turns get() = this == WORLD || this == PANO
         val blurs get() = this == PORTRAIT || this == CINEMATIC
     }
 
@@ -113,16 +115,19 @@ class MainActivity : ComponentActivity() {
     private var spotX = 0.5f
     private var spotY = 0.45f
     private var world: WorldShot? = null
+    private var worldFlat = false
     private var slowRates = emptyList<Int>()
     private var slow: SlowCamera? = null
     private var slowReady = false
     private var slowRolling = false
     private var slowSince = 0L
     private var slowWide = false
+    private val attitude by lazy { Attitude(this) }
     private var slowMin = 1f
     private val macroBad = HashSet<String>()
     private val rolling get() = recording != null || slowRolling
     private var boundShape = 0f
+    private var zoomNow = 1f
     private var shapesOpen = false
 
     /** Cut video out of the other kind of picture (4:3 or 16:9) because the camera refused the natural one. */
@@ -231,16 +236,18 @@ class MainActivity : ComponentActivity() {
 
     /** Tells everything that makes pictures how the phone is held. */
     private fun turnOutputs() {
-        val held = if (mode == Mode.WORLD) Surface.ROTATION_0 else held
+        val held = if (mode.turns) Surface.ROTATION_0 else held
         imageCapture?.targetRotation = held
         videoCapture?.targetRotation = held
         camera?.let { processor.setUpright(it.cameraInfo.getSensorRotationDegrees(held)) }
         applyDof()
+        applySteady()
     }
 
     override fun onStart() {
         super.onStart()
         rotationListener.enable()
+        if (camera != null) applySteady()
         info.post(readout)
     }
 
@@ -259,6 +266,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         rotationListener.disable()
+        attitude.stop()
         info.removeCallbacks(readout)
         cancelCountdown()
         recording?.stop()
@@ -469,6 +477,11 @@ class MainActivity : ComponentActivity() {
                 }
             },
         )
+        if (videoMode && prefs.steady > 0 && !front && attitude.available) {
+            Camera2Interop.Extender(previewBuilder).setCaptureRequestOption(
+                CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF,
+            )
+        }
         val pv = previewBuilder.build().also { it.surfaceProvider = previewView.surfaceProvider }
         val group = UseCaseGroup.Builder().addUseCase(pv)
         // The emulator test can switch the effect off to tell its own camera problems from ours.
@@ -491,7 +504,8 @@ class MainActivity : ComponentActivity() {
                 .setQualitySelector(
                     QualitySelector.fromOrderedList(wanted, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)),
                 ).build()
-            val stabilize = boundStabilize && try {
+            // Our own steadying and the phone's would fight; the front camera is left to the phone.
+            val stabilize = boundStabilize && (front || !attitude.available) && try {
                 Recorder.getVideoCapabilities(p.getCameraInfo(selector())).isStabilizationSupported
             } catch (e: IllegalArgumentException) {
                 false
@@ -717,7 +731,26 @@ class MainActivity : ComponentActivity() {
         big.visibility = View.GONE
     }
 
-    private fun fire() = if (mode == Mode.WORLD) startWorld() else if (mode == Mode.SLOW) recordSlow() else if (videoMode) startRecording() else takePhoto()
+    private fun fire() = if (mode.turns) startWorld() else if (mode == Mode.SLOW) recordSlow() else if (videoMode) startRecording() else takePhoto()
+
+    /** Tells the picture pipeline whether and how to calm the movement of the phone. */
+    private fun applySteady() {
+        val cam = camera
+        val on = cam != null && videoMode && mode != Mode.SLOW && prefs.steady > 0 && !front && attitude.available
+        if (!on || cam == null) {
+            processor.setSteady(null, 1f, 0, 1f)
+            attitude.stop()
+            return
+        }
+        attitude.start()
+        val c = Camera2CameraInfo.from(cam.cameraInfo)
+        val focal = c.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+        val size = c.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
+        val sensor = if (focal == null || size == null) 0.7f else maxOf(size.width, size.height) / 2 / focal
+        // Tall shapes use the sensor's full length, squarer ones its full width.
+        val long = if (boundShape <= 0.75f) sensor else sensor * 0.75f / boundShape
+        processor.setSteady(attitude, if (prefs.steady == 2) 0.74f else 0.87f, held, long / zoomNow.coerceAtLeast(0.1f))
+    }
 
     private fun lockLight(on: Boolean) {
         val cam = camera ?: return
@@ -743,17 +776,20 @@ class MainActivity : ComponentActivity() {
         val tanY = if (focal == null || size == null) 0.7f else maxOf(size.width, size.height) / 2 / focal / ratio
         val shot = WorldShot(
             this, tanY * 0.75f, tanY, io, BuildConfig.DEBUG && intent.getBooleanExtra("turn", false),
+            flat = mode == Mode.PANO,
             onTurn = { deg, fast ->
-                val text = if (fast) "Slower…  $deg°" else "Turn slowly on the spot  $deg° / 360°"
+                val text = if (fast) "Slower…  $deg°" else if (worldFlat) "Keep turning  $deg°  ·  press to finish"
+                else "Turn slowly on the spot  $deg° / 360°"
                 if (message.text.toString() != text) message.text = text
             },
             onFull = { endWorld(keep = true) },
         )
         if (!shot.available) {
-            toast("This phone has no gyroscope, which WORLD needs")
+            toast("This phone has no gyroscope, which this mode needs")
             return
         }
         world = shot
+        worldFlat = mode == Mode.PANO
         showPanel(Panel.NONE)
         say("Turn slowly on the spot")
         lockLight(true)
@@ -773,23 +809,25 @@ class MainActivity : ComponentActivity() {
         )
         if (keep) {
             developing++
-            say("Building your world…")
+            say(if (worldFlat) "Joining the panorama…" else "Building your world…")
         } else {
             say(null)
         }
+        val flat = worldFlat
         shot.stop { sphere ->
-            var problem: String? = if (sphere == null) "Turn further around to make a world" else null
+            var problem: String? = if (sphere == null) (if (flat) "Turn a little further for a panorama" else "Turn further around to make a world") else null
             if (keep && sphere != null) try {
-                PhotoSaver.saveWorld(applicationContext, sphere, shot.front, recipe)
+                if (flat) PhotoSaver.savePanorama(applicationContext, sphere, recipe)
+                else PhotoSaver.saveWorld(applicationContext, sphere, shot.front, recipe)
             } catch (e: Throwable) {
                 Log.e(TAG, "world", e)
-                problem = "World was not saved: ${e.message}"
+                problem = "This was not saved: ${e.message}"
             }
             runOnUiThread {
                 if (!keep || isDestroyed) return@runOnUiThread
                 developing--
                 say(null)
-                toast(problem ?: "Saved as planet, tunnel and panorama")
+                toast(problem ?: if (flat) "Panorama saved" else "Saved as planet, tunnel and panorama")
                 refreshThumb()
             }
         }
@@ -1386,7 +1424,7 @@ class MainActivity : ComponentActivity() {
         add(R.drawable.ic_spot, "Focus spot", "no AI", 1)
         add(R.drawable.ic_grid, "Normal", "no blur", 2)
         addView(line)
-        if (prefs.blurMode != 2) addView(sliderRow("Blur", 100, prefs.portraitBlur, { "$it%" }) {
+        if (prefs.blurMode != 2) addView(sliderRow("Depth", 100, prefs.portraitBlur, ::apertureText) {
             prefs.portraitBlur = it
             applyDof()
         })
@@ -1440,6 +1478,10 @@ class MainActivity : ComponentActivity() {
         }
         if (mode == Mode.MACRO) {
             buildMacroOptions()
+            return
+        }
+        if (mode == Mode.VIDEO) {
+            buildSteadyOptions()
             return
         }
         if (mode.blurs) {
@@ -1501,6 +1543,22 @@ class MainActivity : ComponentActivity() {
         optionRow.visibility = View.VISIBLE
     }
 
+    private fun buildSteadyOptions() {
+        fun add(text: String, value: Int, width: Int) = optionRow.addView(pill(text) {
+            if (rolling || prefs.steady == value) return@pill
+            prefs.steady = value
+            bind()
+        }.apply {
+            highlight(prefs.steady == value)
+            background = if (prefs.steady == value) glass(22, 0x40FFFFFF) else null
+            setPadding(dp(4), 0, dp(4), 0)
+        }, lp(dp(width), dp(44)))
+        add("Normal", 0, 72)
+        add("Steady", 1, 72)
+        add("Super steady", 2, 104)
+        optionRow.visibility = if (rolling) View.GONE else View.VISIBLE
+    }
+
     private fun macroHint() {
         val d = camera?.let {
             Camera2CameraInfo.from(it.cameraInfo).getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE)
@@ -1526,13 +1584,13 @@ class MainActivity : ComponentActivity() {
         kind("AI", 0)
         kind("Spot", 1)
         kind("Off", 2)
-        add("Blur settings", panel == Panel.BLUR, 110) { togglePanel(Panel.BLUR) }
+        add("Depth ${apertureText(prefs.portraitBlur)}", panel == Panel.BLUR, 110) { togglePanel(Panel.BLUR) }
         optionRow.visibility = if (rolling) View.GONE else View.VISIBLE
     }
 
     /** Width over height of the picture as seen on the upright phone. */
     private fun shape(m: Mode = mode): Float = when {
-        m == Mode.WORLD -> 3f / 4f
+        m.turns -> 3f / 4f
         m == Mode.SLOW -> 9f / 16f
         else -> when (if (m.video) prefs.videoShape else prefs.photoShape) {
             0 -> {
@@ -1625,7 +1683,7 @@ class MainActivity : ComponentActivity() {
             Triple("Pro", R.drawable.ic_pro) { showPanel(Panel.PRO) },
             Triple("Grid", R.drawable.ic_grid) { prefs.grid = !prefs.grid; syncUi() },
             Triple("4K video", R.drawable.ic_quality) { prefs.uhdVideo = !prefs.uhdVideo; rebindVideo() },
-            Triple("Steady", R.drawable.ic_steady) { prefs.stabilize = !prefs.stabilize; rebindVideo() },
+            Triple("Steady", R.drawable.ic_steady) { prefs.steady = (prefs.steady + 1) % 3; rebindVideo() },
             Triple("Mirror", R.drawable.ic_flip) { prefs.mirrorSelfie = !prefs.mirrorSelfie; syncUi() },
             Triple("Settings", R.drawable.ic_settings) {
                 if (!rolling) startActivity(Intent(this, SettingsActivity::class.java))
@@ -1758,7 +1816,7 @@ class MainActivity : ComponentActivity() {
             background = glass(26, 0xB3101216.toInt())
             visibility = View.GONE
         }
-        lower.addView(optionRow, lp(WRAP, WRAP))
+        lower.addView(optionRow, lp(WRAP, WRAP).apply { bottomMargin = dp(10) })
         lower.addView(zoomControl, lp(MATCH, WRAP))
         stage.addView(lower, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         controls.addView(stage, lp(MATCH, 0, 1f))
@@ -1831,7 +1889,7 @@ class MainActivity : ComponentActivity() {
     private fun setupGestures() {
         val scale = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(d: ScaleGestureDetector): Boolean {
-                if ((camera == null && !slowReady) || mode == Mode.WORLD) return false
+                if ((camera == null && !slowReady) || mode.turns) return false
                 setZoom(zoom * d.scaleFactor)
                 if (panel == Panel.NONE) zoomControl.peek()
                 return true
@@ -1875,7 +1933,7 @@ class MainActivity : ComponentActivity() {
         if (next == mode || rolling || saving || world != null) return
         cancelCountdown()
         // The turn is made with the back camera, and as wide as it goes.
-        val backOnly = next == Mode.WORLD || next == Mode.MACRO
+        val backOnly = next.turns || next == Mode.MACRO
         val rebind = next.kind != mode.kind || (backOnly && front) || shape(next) != boundShape
         if (backOnly) front = false
         if (next == Mode.MACRO) zoom = if (macroChoice() == null) 2f else 1f
@@ -1883,7 +1941,7 @@ class MainActivity : ComponentActivity() {
         mode = next
         if (developing == 0) say(null)
         if (mode == Mode.PORTRAIT && !previews.isShutdown) previews.execute { Ai.warmUp() }
-        if ((mode.blurs || mode == Mode.SLOW || mode == Mode.WORLD) && fx != Fx.NONE) {
+        if ((mode.blurs || mode == Mode.SLOW || mode.turns) && fx != Fx.NONE) {
             fx = Fx.NONE
         }
         applyFx()
@@ -1895,10 +1953,13 @@ class MainActivity : ComponentActivity() {
             buildZoomRow()
             syncUi()
         }
-        if (mode == Mode.WORLD) {
+        if (mode.turns) {
             turnOutputs()
-            setZoom(plan.min)
-            say("Hold the phone upright, tilt it a little down, press the button and turn all the way around")
+            setZoom(if (mode == Mode.PANO) 1f else plan.min)
+            say(
+                if (mode == Mode.PANO) "Hold the phone upright, press the button and turn slowly. Press again to finish."
+                else "Hold the phone upright, tilt it a little down, press the button and turn all the way around",
+            )
         }
         if (mode == Mode.MACRO) macroHint()
         centreMode()
@@ -1943,6 +2004,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setZoom(value: Float) {
+        if (world != null) return // the lens must stay as it is while turning
         zoom = value
         applyZoom()
     }
@@ -1975,8 +2037,10 @@ class MainActivity : ComponentActivity() {
         processor.setStretch(stretch)
         val state = cam.cameraInfo.zoomState.value
         if (state != null) {
-            cam.cameraControl.setZoomRatio(step.cameraRatio.coerceIn(state.minZoomRatio, state.maxZoomRatio))
+            zoomNow = step.cameraRatio.coerceIn(state.minZoomRatio, state.maxZoomRatio)
+            cam.cameraControl.setZoomRatio(zoomNow)
         }
+        applySteady()
         dial.zoom = zoom
         updateZoomChips()
     }
@@ -2011,7 +2075,7 @@ class MainActivity : ComponentActivity() {
 
     private fun syncUi() {
         val busy = rolling || world != null
-        zoomControl.visibility = if (mode == Mode.WORLD) View.INVISIBLE else View.VISIBLE
+        zoomControl.visibility = if (mode == Mode.WORLD || world != null) View.INVISIBLE else View.VISIBLE
         val photo = mode == Mode.PHOTO
         val flash = prefs.flash
         val flashOn = if (videoMode) flash == 2 else flash != 0
@@ -2020,7 +2084,7 @@ class MainActivity : ComponentActivity() {
         hdrBtn.alpha = if (photo) 1f else 0.35f
         flashBtn.highlight(flashOn)
         val effects = mode != Mode.SLOW
-        shapeBox.visibility = if (busy || mode == Mode.SLOW || mode == Mode.WORLD || panel != Panel.NONE) View.GONE else View.VISIBLE
+        shapeBox.visibility = if (busy || mode == Mode.SLOW || mode.turns || panel != Panel.NONE) View.GONE else View.VISIBLE
         buildShapes()
         if (mode.blurs) buildOptions()
         fun usable(v: View, on: Boolean) {
@@ -2058,18 +2122,18 @@ class MainActivity : ComponentActivity() {
         tiles["Pro"]?.show(manual, if (manual) "Manual" else "Auto")
         tiles["Grid"]?.show(prefs.grid, onOff(prefs.grid))
         tiles["4K video"]?.show(prefs.uhdVideo, onOff(prefs.uhdVideo), !busy)
-        tiles["Steady"]?.show(prefs.stabilize, onOff(prefs.stabilize), !busy)
+        tiles["Steady"]?.show(prefs.stabilize, arrayOf("Off", "On", "Super")[prefs.steady], !busy)
         tiles["Mirror"]?.show(prefs.mirrorSelfie, "Selfie " + onOff(prefs.mirrorSelfie).lowercase())
         tiles["Settings"]?.show(false, "Looks folder", !busy)
         shutter.video = videoMode
         shutter.recording = busy
-        shutter.contentDescription = if (mode == Mode.WORLD) (if (busy) "Finish turn" else "Start turn") else if (!videoMode) "Take photo" else if (busy) "Stop recording" else "Start recording"
+        shutter.contentDescription = if (mode.turns) (if (busy) "Finish turn" else "Start turn") else if (!videoMode) "Take photo" else if (busy) "Stop recording" else "Start recording"
         for (v in modeTabs.values + flipBtn) {
             v.isEnabled = !busy
             v.alpha = if (busy) 0.35f else 1f
         }
         thumb.isEnabled = !busy
-        if (mode == Mode.WORLD || mode == Mode.MACRO) usable(flipBtn, false)
+        if (mode.turns || mode == Mode.MACRO) usable(flipBtn, false)
     }
 
     private fun refreshThumb() {

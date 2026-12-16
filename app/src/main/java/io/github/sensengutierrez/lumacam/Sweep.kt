@@ -14,8 +14,10 @@ import kotlin.math.sin
  * attitude as a row-major 3x3 matrix from phone axes (x right, y up, z out of the screen) to world axes (z up).
  * [tanX] and [tanY] are the tangents of half the lens's view across and up.
  */
-class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600) {
-    val h = w / 2
+class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600, private val band: Float = 90f) {
+    /** The canvas reaches [band] degrees up and down. */
+    val h = (w * band / 180).toInt()
+    private val high = 2 * band * RAD
     private val px = IntArray(w * h)
     private val weight = FloatArray(w * h)
     private val done = BooleanArray(w)
@@ -62,7 +64,7 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600)
             val a = az + fixAz + i * 1.5f * RAD
             val e = j * 3f * RAD
             val x = Math.floorMod((a / TURN * w).toInt(), w)
-            val y = ((0.5f - e / PI.toFloat()) * h).toInt().coerceIn(0, h - 1)
+            val y = ((0.5f - e / high) * h).toInt().coerceIn(0, h - 1)
             if (weight[y * w + x] > 0f) pts += floatArrayOf(azOf(x), elOf(y), luma(px[y * w + x]))
         }
         if (pts.size < 60) return
@@ -108,7 +110,7 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600)
     }
 
     private fun azOf(x: Int) = (x + 0.5f) / w * TURN
-    private fun elOf(y: Int) = (0.5f - (y + 0.5f) / h) * PI.toFloat()
+    private fun elOf(y: Int) = (0.5f - (y + 0.5f) / h) * high
 
     private fun project(r: FloatArray, az: Float, el: Float, out: FloatArray): Boolean {
         val c = cos(el)
@@ -126,6 +128,13 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600)
     /** The whole sphere. What the camera never saw (straight up and down) is filled with calm colour. */
     fun finish(): ArrayPix {
         val seen = BooleanArray(w * h) { weight[it] > 0f }
+        borrow(seen)
+        fill(seen, fromTop = true)
+        fill(seen, fromTop = false)
+        return ArrayPix(w, h, px)
+    }
+
+    private fun borrow(seen: BooleanArray) {
         // Columns that were missed take the nearest seen column.
         val has = BooleanArray(w) { x -> (0 until h).any { seen[it * w + x] } }
         if (has.any { it }) for (x in 0 until w) if (!has[x]) {
@@ -137,9 +146,36 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600)
                 seen[y * w + x] = seen[y * w + s]
             }
         }
+    }
+
+    /** Only what was seen, cut straight: an ordinary panorama of any width. */
+    fun flat(): ArrayPix? {
+        // The widest unseen stretch is where the panorama ends and begins.
+        var gap = 0
+        var start = 0
+        var run = 0
+        for (i in 0 until 2 * w) {
+            if (done[i % w]) run = 0 else if (++run > gap) {
+                gap = minOf(run, w)
+                start = (i + 1) % w
+            }
+        }
+        val wide = w - gap
+        if (wide < w / 40) return null
+        fun good(y: Int) = (0 until wide).count { weight[y * w + (start + it) % w] > 0f } > wide * 0.97f
+        val middle = (0 until h).filter(::good)
+        if (middle.isEmpty()) return null
+        val centre = middle[middle.size / 2]
+        var top = centre
+        var bottom = centre
+        while (top > 0 && good(top - 1)) top--
+        while (bottom < h - 1 && good(bottom + 1)) bottom++
+        val seen = BooleanArray(w * h) { weight[it] > 0f }
+        borrow(seen)
         fill(seen, fromTop = true)
         fill(seen, fromTop = false)
-        return ArrayPix(w, h, px)
+        val tall = bottom - top + 1
+        return ArrayPix(wide, tall, IntArray(wide * tall) { px[(top + it / wide) * w + (start + it % wide) % w] })
     }
 
     private fun fill(seen: BooleanArray, fromTop: Boolean) {

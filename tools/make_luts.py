@@ -100,7 +100,54 @@ def ember(c):
     return split(c, (.02, -.01, -.02), (.04, .02, -.02))
 
 
-LOOKS = {"Island Blue": island_blue, "Lagoon": lagoon, "Old Cinema": old_cinema, "Ember": ember,
+def luma_blue_hd(c):
+    """Clean daylight: deep blue sky, lively greens, crisp and bright."""
+    c = hue_shift(c, [(212, 65, 2, 1.75, 1.04), (115, 65, 6, 1.5, 1.05), (12, 40, -2, 1.35, 1.02)])
+    c = [curve(v, .3) for v in c]
+    return split(c, (-.015, .0, .03), (-.015, .005, .02))
+
+
+def luma_smooth(c):
+    """Turquoise skies against deep reds, with soft dark greens."""
+    c = hue_shift(c, [(212, 80, -26, 1.7, 1.0), (115, 60, 10, 1.15, .9), (8, 40, -10, 1.5, .98)])
+    c = [curve(v, .5) for v in c]
+    c = split(c, (-.02, .015, .035), (-.01, .012, .01))
+    return [fade(v, .015, .985) for v in c]
+
+
+def luma_cinema(c):
+    """Film-like: pale skies, olive and amber leaves, rust instead of red."""
+    c = hue_shift(c, [(110, 80, -54, 1.0, .94), (212, 85, -30, .35, 1.02), (8, 45, 12, 1.05, .95)])
+    c = [curve(v, .45) for v in sat(c, .92)]
+    c = split(c, (-.005, .01, .012), (.012, .016, -.004))
+    return [fade(v, .035, .96) for v in c]
+
+
+def luma_macro(c):
+    """For close-ups: glowing greens, warm dark backgrounds, strong separation."""
+    c = hue_shift(c, [(105, 70, 4, 1.45, 1.16), (14, 45, -4, 1.4, .92), (50, 35, 2, 1.25, 1.06), (212, 70, 0, .9, .85)])
+    c = [curve(v, .75) for v in c]
+    return split(c, (.018, -.004, -.012), (.02, .014, -.008))
+
+
+def keep_skin(look):
+    """Faces stay natural: mid-saturated orange keeps most of its own hue and strength."""
+    def guarded(c):
+        out = look(c)
+        h, s, v = colorsys.rgb_to_hsv(*c)
+        d = abs((h * 360 - 18 + 180) % 360 - 180)
+        w = max(0.0, 1 - max(0.0, d - 12) / 16) * min(1, s * 6) * clamp((0.68 - s) / 0.16) * min(1, v * 4)
+        y, want = luma(out), luma(c)
+        own = [x * y / want if want > 0.01 else x for x in c]
+        return [o + (a - o) * 0.8 * w for o, a in zip(out, own)]
+    return guarded
+
+
+for name in ("luma_blue_hd", "luma_smooth", "luma_cinema", "luma_macro"):
+    globals()[name] = keep_skin(globals()[name])
+
+LOOKS = {"Luma Blue HD": luma_blue_hd, "Luma Smooth": luma_smooth, "Luma Cinema": luma_cinema, "Luma Macro": luma_macro,
+         "Island Blue": island_blue, "Lagoon": lagoon, "Old Cinema": old_cinema, "Ember": ember,
          "Golden Hour": golden, "Teal Amber": teal_amber, "Soft Film": soft_film,
          "Cool Morning": cool_morning, "Deep Mono": deep_mono}
 

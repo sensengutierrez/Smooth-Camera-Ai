@@ -28,9 +28,13 @@ class Prefs(context: Context) {
     var uhdVideo: Boolean
         get() = p.getBoolean("uhd_video", false)
         set(v) = p.edit { putBoolean("uhd_video", v) }
+    /** Video: 0 as held, 1 steady, 2 super steady (cuts more off the edges). */
+    var steady: Int
+        get() = p.getInt("steady", 1)
+        set(v) = p.edit { putInt("steady", v) }
     var stabilize: Boolean
-        get() = p.getBoolean("stabilize", true)
-        set(v) = p.edit { putBoolean("stabilize", v) }
+        get() = steady > 0
+        set(v) { steady = if (v) maxOf(1, steady) else 0 }
     var mirrorSelfie: Boolean
         get() = p.getBoolean("mirror_selfie", false)
         set(v) = p.edit { putBoolean("mirror_selfie", v) }

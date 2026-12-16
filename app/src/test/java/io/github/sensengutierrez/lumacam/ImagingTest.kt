@@ -163,4 +163,56 @@ class ImagingTest {
         Sweep.roll(p, out, 0f, tunnel = true)
         assertTrue("pole at the bottom", out.px[92 * 100 + 50] and 255 < 80)
     }
+
+    @Test fun steadyVideoUndoesShaking() {
+        fun turn(x: Double, y: Double, z: Double) = Quat.norm(floatArrayOf((x / 2).toFloat(), (y / 2).toFloat(), (z / 2).toFloat(), 1f))
+        // Looking straight ahead with the phone upright; a fixed point in the world should hold still.
+        val base = Quat.norm(floatArrayOf(0.7071f, 0f, 0f, 0.7071f))
+        for (held in 0..3) {
+            val s = Steadier()
+            val f = 1.8f
+            val target = Quat.matrix(base).let { m -> floatArrayOf(-m[2] + 0.1f * m[0], -m[5] + 0.1f * m[3], -m[8] + 0.1f * m[6]) }
+            var moveReal = 0f
+            var moveShown = 0f
+            var before: FloatArray? = null
+            for (i in 0 until 120) {
+                val phone = Quat.norm(Quat.times(base, turn(0.02 * Math.sin(i * 0.9), 0.02 * Math.cos(i * 0.7), 0.015 * Math.sin(i * 1.1))))
+                val h = s.frame(phone, 1_000_000_000L + i * 33_000_000L, held, f, 1f, 16f / 9, 0.86f, 0.6f)
+                // Where the camera sees the point, in the upright picture.
+                val cam = Quat.matrix(Quat.norm(Quat.times(phone, Quat.roll(-held * Math.PI / 2))))
+                val d = FloatArray(3) { c -> cam[c] * target[0] + cam[3 + c] * target[1] + cam[6 + c] * target[2] }
+                val real = floatArrayOf(f * d[0] / -d[2], f * d[1] / -d[2])
+                // Find the output point that shows it.
+                var x = real[0]
+                var y = real[1]
+                repeat(12) {
+                    val w = h[6] * x + h[7] * y + h[8]
+                    x += real[0] - (h[0] * x + h[1] * y + h[2]) / w
+                    y += real[1] - (h[3] * x + h[4] * y + h[5]) / w
+                }
+                val now = floatArrayOf(real[0], real[1], x, y)
+                before?.let { b ->
+                    if (i > 40) {
+                        moveReal += Math.hypot((now[0] - b[0]).toDouble(), (now[1] - b[1]).toDouble()).toFloat()
+                        moveShown += Math.hypot((now[2] - b[2]).toDouble(), (now[3] - b[3]).toDouble()).toFloat()
+                    }
+                }
+                before = now
+            }
+            assertTrue("held $held: $moveReal -> $moveShown", moveShown < moveReal * 0.25f)
+        }
+    }
+
+    @Test fun flatPanoramaKeepsOnlyWhatWasSeen() {
+        val sweep = Sweep(0.5f, 0.67f, 1440, 45f)
+        for (i in 0..18) {
+            val a = Math.toRadians(-20 + i * 5.0)
+            val c = kotlin.math.cos(a).toFloat()
+            val s = kotlin.math.sin(a).toFloat()
+            sweep.add(ArrayPix(120, 160, IntArray(19200) { rgb(100f, 150f, 200f) }), floatArrayOf(c, 0f, -s, -s, 0f, -c, 0f, 1f, 0f))
+        }
+        val p = sweep.flat()!!
+        assertTrue("${p.w} x ${p.h}", p.w in 360..440 && p.h in 180..290)
+        assertTrue(p.px.all { it and 255 in 195..205 })
+    }
 }

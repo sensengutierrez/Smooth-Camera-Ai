@@ -39,6 +39,7 @@ class ViewerActivity : ComponentActivity() {
     private lateinit var enhance: TextView
     private lateinit var browse: View
     private lateinit var compareNormal: TextView
+    private lateinit var focusBtn: TextView
     private var normal: Bitmap? = null
     private lateinit var review: android.widget.LinearLayout
     private var before: Bitmap? = null
@@ -47,6 +48,26 @@ class ViewerActivity : ComponentActivity() {
 
     private val systemDelete = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         if (it.resultCode == RESULT_OK) removed()
+    }
+
+    private val focusResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.getStringExtra("uri") ?: return@registerForActivityResult
+        io.execute {
+            val list = MediaRepo.list(this)
+            runOnUiThread {
+                items = list
+                show(list.indexOfFirst { it.uri.toString() == uri }.coerceAtLeast(0))
+            }
+        }
+    }
+
+    private fun openFocus() {
+        val item = items.getOrNull(at) ?: return
+        if (busy || item.video) return
+        val twin = items.firstOrNull { it.name == item.name.removeSuffix(".jpg") + PhotoSaver.NORMAL + ".jpg" }
+        focusResult.launch(
+            Intent(this, FocusActivity::class.java).putExtra("uri", item.uri.toString()).putExtra("twin", twin?.uri?.toString()),
+        )
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -76,7 +97,7 @@ class ViewerActivity : ComponentActivity() {
         newer = pill("‹ Newer") { show(at - 1) }
         older = pill("Older ›") { show(at + 1) }
         enhance = pill("✦ Enhance") { enhance() }.apply { highlight(true) }
-        compareNormal = pill("Hold: compare with normal") {}.apply { visibility = View.GONE }
+        compareNormal = pill("Hold: normal") {}.apply { visibility = View.GONE }
         compareNormal.setOnTouchListener { v, e ->
             if (e.action == MotionEvent.ACTION_DOWN) {
                 normal?.let(image::setImageBitmap)
@@ -84,13 +105,15 @@ class ViewerActivity : ComponentActivity() {
             }
             if (e.action == MotionEvent.ACTION_UP || e.action == MotionEvent.ACTION_CANCEL) {
                 image.setImageBitmap(before)
-                compareNormal.text = "Hold: compare with normal"
+                compareNormal.text = "Hold: normal"
                 v.performClick()
             }
             true
         }
         val tools = row().apply { gravity = Gravity.CENTER }
         tools.addView(compareNormal, lp(WRAP, dp(44), margin = dp(3)))
+        focusBtn = pill("◎ Focus") { openFocus() }.apply { highlight(true) }
+        tools.addView(focusBtn, lp(WRAP, dp(44), margin = dp(3)))
         tools.addView(enhance, lp(WRAP, dp(44), margin = dp(3)))
         root.addView(tools, lp(MATCH, WRAP).apply { topMargin = dp(6) })
         for (v in listOf(newer, pill("Share") { share() }, pill("Delete") { confirmDelete() }, older)) {
@@ -136,6 +159,7 @@ class ViewerActivity : ComponentActivity() {
     private fun show(index: Int) {
         if (index !in items.indices || busy) return
         enhance.visibility = if (items[index].video) View.GONE else View.VISIBLE
+        focusBtn.visibility = enhance.visibility
         at = index
         val item = items[index]
         normal = null
@@ -226,6 +250,7 @@ class ViewerActivity : ComponentActivity() {
                 enhanced = file
                 image.setImageBitmap(shown)
                 enhance.visibility = View.GONE
+                focusBtn.visibility = View.GONE
                 compareNormal.visibility = View.GONE
                 browse.visibility = View.GONE
                 review.visibility = View.VISIBLE
@@ -260,6 +285,7 @@ class ViewerActivity : ComponentActivity() {
         enhanced = null
         image.setImageBitmap(before)
         enhance.visibility = View.VISIBLE
+        focusBtn.visibility = View.VISIBLE
         if (normal != null) compareNormal.visibility = View.VISIBLE
         browse.visibility = View.VISIBLE
         review.visibility = View.GONE
