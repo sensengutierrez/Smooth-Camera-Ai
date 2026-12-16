@@ -45,6 +45,11 @@ def tap(label, wait=2.0):
     return False
 
 
+def clear_dialog():
+    """Some other app "isn't responding": wave it away."""
+    if "responding" in ui(): tap("Close app", 2) or tap("Wait", 2)
+
+
 def media():
     return adb("shell", "ls -la /sdcard/DCIM/LumaCam")
 
@@ -55,6 +60,7 @@ for p in ("CAMERA", "RECORD_AUDIO"):
 adb("logcat", "-c")
 # System dialogs about other apps would cover ours.
 adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+adb("shell", "am", "force-stop", "com.google.android.apps.nexuslauncher")
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
 time.sleep(12)
 def rec(name, secs=7):
@@ -70,7 +76,7 @@ def mode(m, wait=5):
         tap(order[i], 4)
     mode.now = m; time.sleep(wait)
 mode.now = "PHOTO"; mode.shape = "4:3"
-shot("01_start")
+clear_dialog(); shot("01_start")
 tap("All controls"); shot("02_menu"); tap("All controls", 1)
 tap("AI and style"); tap("Luma Natural"); shot("03_style"); tap("AI and style", 1)
 tap("Take photo", 15); note("style:\n" + media())
@@ -108,7 +114,7 @@ adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "--ez", "fakewid
 tap("Zoom 0.5×", 8); shot("19b_hidden_wide"); tap("Take photo", 12); mode.now = "PHOTO"; mode("VIDEO"); rec("19c_hidden_rec")
 tap("Zoom 1×", 6); shot("19d_back_to_main")
 mode("SLO-MO"); tap("Zoom 0.5×", 8); shot("19e_slow_wide"); tap("Zoom 1×", 6)
-mode("MACRO"); tap("Wide", 6); shot("19f_macro_wide"); tap("Main", 5)
+mode("MACRO"); tap("Lens 1", 6) if "Lens 1" in ui() else None; shot("19f_macro_wide"); tap("Main", 5)
 mode("WORLD"); shot("20_world"); tap("Start turn", 12); shot("20b_turning"); time.sleep(110); shot("20c_done"); tap("Open gallery", 5); shot("20d_gallery")
 adb("pull", "/sdcard/DCIM/LumaCam", str(OUT / "media"))
 log = adb("logcat", "-d", "-v", "threadtime")

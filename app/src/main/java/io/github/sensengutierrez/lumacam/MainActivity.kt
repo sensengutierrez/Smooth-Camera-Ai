@@ -125,8 +125,9 @@ class MainActivity : ComponentActivity() {
     private var boundShape = 0f
     private var shapesOpen = false
 
-    /** Set when the camera refused wide video; from then on it is cut out of the 4:3 picture. */
-    private var cutVideo = false
+    /** Cut video out of the other kind of picture (4:3 or 16:9) because the camera refused the natural one. */
+    private var swapVideo = false
+    private var swapTried = false
     @Volatile private var framesSeen = 0
     private var fx = Fx.NONE
     private var developing = 0
@@ -440,12 +441,12 @@ class MainActivity : ComponentActivity() {
         framesSeen = 0
         info.removeCallbacks(lensCheck)
         if (lensId != null) info.postDelayed(lensCheck, 4000)
-        // Square and 4:3 video come from the taller picture.
-        val tallVideo = videoMode && (cutVideo || boundShape > 0.6f)
+        boundShape = shape()
+        // Square and 4:3 video come from the taller picture, unless this camera cannot film it.
+        val tallVideo = videoMode && (boundShape > 0.6f) != swapVideo
         val ratio = if (videoMode && !tallVideo) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
         else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
         val resolution = ResolutionSelector.Builder().setAspectRatioStrategy(ratio).build()
-        boundShape = shape()
         placeFrame()
         previewView.visibility = if (mode == Mode.SLOW) View.INVISIBLE else View.VISIBLE
         if (mode == Mode.SLOW) {
@@ -518,9 +519,11 @@ class MainActivity : ComponentActivity() {
                 dropLens()
                 return
             }
-            if (videoMode && !tallVideo) {
-                cutVideo = true
+            if (videoMode && !swapTried) {
+                swapTried = true
+                swapVideo = !swapVideo
                 bind()
+                swapTried = false
                 return
             }
             toast("This camera mode is not supported: ${e.message}")
