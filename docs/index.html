@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LumaCam</title>
+<meta name="description" content="A free Android camera with live LUT looks for photos and video.">
+<style>
+:root{--ink:#0b0d10;--card:#151a20;--paper:#f4ede2;--muted:#a9a49b;--amber:#ffb454;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--paper);font:17px/1.55 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:56px 20px 80px}
+h1{font-size:clamp(44px,12vw,80px);line-height:1;letter-spacing:-.03em;margin:0 0 16px}
+h2{font-size:24px;margin:56px 0 8px}
+p{margin:0 0 16px;max-width:60ch}.muted{color:var(--muted)}
+a{color:var(--amber)}
+.get{display:inline-block;background:var(--amber);color:#1a1205;font-weight:650;text-decoration:none;padding:14px 24px;border-radius:999px;margin:8px 0}
+a:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
+ul{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px}
+li{background:var(--card);border-radius:14px;padding:14px 16px;display:grid;gap:10px}
+li div{display:flex;justify-content:space-between;gap:12px;align-items:center}
+li a{padding:8px 0}
+canvas{width:100%;height:56px;border-radius:8px;display:block}
+</style>
+</head>
+<body>
+<main>
+<h1>LumaCam</h1>
+<p>A free Android camera that shows your LUT while you shoot, in photos and video. Set ISO, shutter, focus and white balance yourself, or leave it on auto.</p>
+<a class="get" id="get" href="#">Download for Android</a>
+<p class="muted" id="ver">Android 10 or newer</p>
+
+<h2>LUTs</h2>
+<p>Standard 3D .cube files. Download one, then tap LUT and + Add LUT in the app. The strip shows the original colors on top and the look below.</p>
+<ul id="luts"><li class="muted">Loading…</li></ul>
+</main>
+<script>
+// Owner and repository come from the address, so renaming the repository needs no change here.
+const owner = location.hostname.split(".")[0], repo = location.pathname.split("/")[1];
+const api = `https://api.github.com/repos/${owner}/${repo}`;
+const get = document.getElementById("get"), ver = document.getElementById("ver"), list = document.getElementById("luts");
+get.href = `https://github.com/${owner}/${repo}/releases/latest`;
+const json = u => fetch(u).then(r => r.ok ? r.json() : Promise.reject(r.status));
+
+json(api + "/releases/latest").then(r => {
+  const apk = r.assets.find(a => a.name.endsWith(".apk"));
+  if (apk) get.href = apk.browser_download_url;
+  ver.textContent = `Version ${r.tag_name.replace(/^v/, "")} · Android 10 or newer`;
+}).catch(() => { ver.textContent = "The first release is not published yet."; });
+
+json(api + "/contents/docs/luts").then(files => {
+  list.textContent = "";
+  for (const f of files.filter(f => /\.cube$/i.test(f.name))) {
+    const li = document.createElement("li"), head = document.createElement("div");
+    const name = document.createElement("strong"), a = document.createElement("a"), c = document.createElement("canvas");
+    name.textContent = f.name.replace(/\.cube$/i, "").replace(/_/g, " ");
+    a.textContent = "Download"; a.href = "luts/" + encodeURIComponent(f.name); a.download = f.name;
+    a.setAttribute("aria-label", "Download " + name.textContent);
+    head.append(name, a); li.append(head, c); list.append(li);
+    fetch(a.href).then(r => r.text()).then(t => strip(c, t)).catch(() => c.remove());
+  }
+}).catch(() => { list.innerHTML = "<li class=muted>The list could not be loaded. Try again later.</li>"; });
+
+function strip(canvas, text) {
+  let n = 0; const d = [];
+  for (const l of text.split("\n")) {
+    const m = l.match(/^\s*LUT_3D_SIZE\s+(\d+)/); if (m) { n = +m[1]; continue; }
+    if (/^\s*[-\d.]/.test(l)) d.push(l.trim().split(/\s+/).map(Number));
+  }
+  if (!n || d.length !== n ** 3) return canvas.remove();
+  const W = canvas.width = 240, H = canvas.height = 40, x = canvas.getContext("2d"), img = x.createImageData(W, H);
+  for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) {
+    const h = i / W * 6, f = k => { const q = (k + h) % 6; return Math.max(0, Math.min(1, Math.min(q, 4 - q))); };
+    const v = .25 + .7 * (1 - (j % (H / 2)) / (H / 2)), s = .6;
+    let c = [f(2), f(0), f(4)].map(u => v * (1 - s * (1 - u)));
+    if (j >= H / 2) { const g = c.map(u => Math.round(u * (n - 1))); c = d[g[0] + g[1] * n + g[2] * n * n]; }
+    img.data.set([c[0] * 255, c[1] * 255, c[2] * 255, 255], (i + j * W) * 4);
+  }
+  x.putImageData(img, 0, 0);
+}
+</script>
+</body>
+</html>

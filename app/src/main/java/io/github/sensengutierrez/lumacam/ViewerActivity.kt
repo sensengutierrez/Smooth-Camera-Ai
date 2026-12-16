@@ -1,0 +1,171 @@
+package io.github.sensengutierrez.lumacam
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.MediaStore
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.MediaController
+import android.widget.TextView
+import android.widget.Toast
+import android.widget.VideoView
+import androidx.activity.ComponentActivity
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import java.util.concurrent.Executors
+
+class ViewerActivity : ComponentActivity() {
+    private val io = Executors.newSingleThreadExecutor()
+    private var items = emptyList<MediaRepo.Item>()
+    private var at = 0
+    private var scale = 1f
+    private lateinit var image: ImageView
+    private lateinit var video: VideoView
+    private lateinit var title: TextView
+    private lateinit var older: TextView
+    private lateinit var newer: TextView
+
+    private val systemDelete = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        if (it.resultCode == RESULT_OK) removed()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = column().apply { fitsSystemWindows = true; setBackgroundColor(INK) }
+        val top = row().apply { setPadding(dp(8), dp(4), dp(16), dp(4)) }
+        title = label("", 13f, MUTED).apply { maxLines = 1 }
+        top.addView(pill("Back") { finish() }, lp(WRAP, dp(44), margin = dp(3)))
+        top.addView(title, lp(0, WRAP, 1f).apply { marginStart = dp(12) })
+        root.addView(top, lp(MATCH, WRAP))
+
+        val stage = FrameLayout(this)
+        image = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setOnClickListener { zoom() }
+        }
+        video = VideoView(this).apply {
+            setMediaController(MediaController(this@ViewerActivity))
+            setOnErrorListener { _, _, _ -> toast("This video cannot be played"); true }
+        }
+        stage.addView(image, FrameLayout.LayoutParams(MATCH, MATCH))
+        stage.addView(video, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
+        root.addView(stage, lp(MATCH, 0, 1f))
+
+        val bottom = row().apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(8), dp(8), dp(12)) }
+        newer = pill("‹ Newer") { show(at - 1) }
+        older = pill("Older ›") { show(at + 1) }
+        for (v in listOf(newer, pill("Share") { share() }, pill("Delete") { confirmDelete() }, older)) {
+            bottom.addView(v, lp(0, dp(48), 1f, dp(3)))
+        }
+        root.addView(bottom, lp(MATCH, WRAP))
+        setContentView(root)
+
+        val start = savedInstanceState?.getString("uri") ?: intent.getStringExtra("uri")
+        io.execute {
+            val list = MediaRepo.list(this)
+            runOnUiThread {
+                items = list
+                if (list.isEmpty()) finish() else show(list.indexOfFirst { it.uri.toString() == start }.coerceAtLeast(0))
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        items.getOrNull(at)?.let { out.putString("uri", it.uri.toString()) }
+    }
+
+    private fun show(index: Int) {
+        if (index !in items.indices) return
+        at = index
+        val item = items[index]
+        title.text = item.name
+        newer.alpha = if (index > 0) 1f else 0.35f
+        older.alpha = if (index < items.size - 1) 1f else 0.35f
+        video.stopPlayback()
+        image.setImageDrawable(null)
+        scale = 1f
+        image.scaleX = 1f
+        image.scaleY = 1f
+        image.visibility = if (item.video) View.GONE else View.VISIBLE
+        video.visibility = if (item.video) View.VISIBLE else View.GONE
+        if (item.video) {
+            video.setVideoURI(item.uri)
+            video.setOnPreparedListener { video.start() }
+        } else {
+            io.execute { loadPhoto(item.uri) }
+        }
+    }
+
+    private fun loadPhoto(uri: Uri) {
+        val bmp = try {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { d, info, _ ->
+                val longest = maxOf(info.size.width, info.size.height)
+                if (longest > 4096) d.setTargetSampleSize((longest + 4095) / 4096)
+            }
+        } catch (e: Exception) {
+            null
+        }
+        runOnUiThread {
+            if (isDestroyed || items.getOrNull(at)?.uri != uri) return@runOnUiThread
+            if (bmp == null) toast("This photo cannot be opened") else image.setImageBitmap(bmp)
+        }
+    }
+
+    private fun zoom() {
+        scale = if (scale == 1f) 2.5f else 1f
+        image.animate().scaleX(scale).scaleY(scale).setDuration(180).start()
+    }
+
+    private fun share() {
+        val item = items.getOrNull(at) ?: return
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(if (item.video) "video/mp4" else "image/jpeg")
+            .putExtra(Intent.EXTRA_STREAM, item.uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, "Share"))
+    }
+
+    private fun confirmDelete() {
+        val item = items.getOrNull(at) ?: return
+        AlertDialog.Builder(this)
+            .setTitle(if (item.video) "Delete video?" else "Delete photo?")
+            .setMessage("${item.name}\nThis cannot be undone.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ -> delete(item) }
+            .show()
+    }
+
+    private fun delete(item: MediaRepo.Item) {
+        try {
+            contentResolver.delete(item.uri, null, null)
+            removed()
+        } catch (e: SecurityException) {
+            // Shot by an earlier installation of the app: Android has to ask.
+            if (Build.VERSION.SDK_INT >= 30) {
+                val ask = MediaStore.createDeleteRequest(contentResolver, listOf(item.uri))
+                systemDelete.launch(IntentSenderRequest.Builder(ask.intentSender).build())
+            } else {
+                toast("Android does not allow deleting this file here")
+            }
+        }
+    }
+
+    private fun removed() {
+        items = items.filterIndexed { i, _ -> i != at }
+        if (items.isEmpty()) finish() else show(at.coerceAtMost(items.size - 1))
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    override fun onDestroy() {
+        super.onDestroy()
+        io.shutdownNow()
+    }
+}
