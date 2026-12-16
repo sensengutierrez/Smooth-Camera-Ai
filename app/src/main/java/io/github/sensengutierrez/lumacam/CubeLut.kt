@@ -2,6 +2,7 @@ package io.github.sensengutierrez.lumacam
 
 import java.io.IOException
 import java.io.InputStream
+import java.util.StringTokenizer
 
 /** A 3D colour lookup table. [data] is RGB floats with red changing fastest, as in the .cube format. */
 class CubeLut(
@@ -106,11 +107,18 @@ class CubeLut(
         }
 
         private fun triple(s: String): FloatArray {
-            val v = s.split(Regex("\\s+")).map {
-                it.toFloatOrNull()?.takeIf { f -> f.isFinite() } ?: throw IOException("Bad number in LUT")
+            // Called tens of thousands of times per file, so no regular expressions here.
+            val t = StringTokenizer(s)
+            if (t.countTokens() != 3) throw IOException("Bad LUT row")
+            return FloatArray(3) {
+                val f = try {
+                    t.nextToken().toFloat()
+                } catch (e: NumberFormatException) {
+                    throw IOException("Bad number in LUT")
+                }
+                if (!f.isFinite()) throw IOException("Bad number in LUT")
+                f
             }
-            if (v.size != 3) throw IOException("Bad LUT row")
-            return v.toFloatArray()
         }
     }
 }

@@ -34,7 +34,7 @@ def ui():
 def tap(label, wait=2.0):
     for _ in range(3):
         for node in re.findall(r"<node [^>]*>", ui()):
-            if re.search(rf'(text|content-desc)="{re.escape(label)}', node, re.I):
+            if re.search(rf'(text|content-desc)="{re.escape(label)}"', node):
                 x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
                 adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
                 time.sleep(wait)
@@ -55,24 +55,25 @@ adb("logcat", "-c")
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
 time.sleep(12)
 shot("01_start")
-tap("Shutter", 6)
+tap("Take photo", 6)
 tap("LUT"); shot("02_lut_panel")
 tap("Deep Mono", 4); shot("03_lut_on")
-tap("Shutter", 8)
+tap("Take photo", 8)
 tap("Pro"); shot("04_pro")
 note("photos:\n" + media())
 tap("Video", 6); shot("05_video")
-tap("Shutter", 6); shot("06_recording")
-tap("Shutter", 5)
+tap("Start recording", 6); shot("06_recording")
+tap("Stop recording", 6)
 note("after video:\n" + media())
 tap("Photo", 5)
 tap("Flip", 6); shot("07_front")
-tap("Shutter", 8)
+tap("Take photo", 8)
 tap("Open gallery", 4); shot("08_gallery")
 adb("shell", "input", "tap", "180", "400"); time.sleep(5); shot("09_viewer")
-tap("Older", 5); shot("10_older")
+tap("Older ›", 5); shot("10_older")
 tap("Delete", 2); shot("11_delete")
-tap("Delete", 3)
+tap("DELETE" if '"DELETE"' in ui() else "Delete", 3)
+note("after delete:\n" + media())
 for _ in range(3):
     if "Flip" in ui():
         break
@@ -80,10 +81,14 @@ for _ in range(3):
 note("LUT folder: " + adb("shell", f"ls -la /sdcard/Android/media/{PKG}/LUTs"))
 adb("push", "docs/luts/Golden_Hour.cube", f"/sdcard/Android/media/{PKG}/LUTs/My_Own_Look.cube")
 tap("Settings", 3); shot("12_settings")
-tap("Check for updates", 5); shot("13_update_check")
+tap("Check for updates now", 5); shot("13_update_check")
 adb("shell", "input", "keyevent", "BACK"); time.sleep(4)
-tap("LUT"); shot("14_dropped_lut")
-adb("shell", "input", "swipe", "900", "1650", "100", "1650"); time.sleep(1); shot("15_dropped_lut_scrolled")
+tap("LUT") if 'text="LUT"' in ui() else tap("LUT on"); shot("14_dropped_lut")
+node = re.search(r'text="Deep Mono"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', ui())
+y = str((int(node[2]) + int(node[4])) // 2) if node else "1650"
+for _ in range(3):
+    adb("shell", "input", "swipe", "900", y, "100", y)
+time.sleep(1); shot("15_dropped_lut_scrolled")
 tap("My Own Look", 4); shot("16_own_look")
 adb("shell", "input", "keyevent", "HOME"); time.sleep(2)
 adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity"); time.sleep(6); shot("17_resumed")
@@ -98,19 +103,9 @@ adb("logcat", "-c")
 adb("shell", "am", "force-stop", PKG)
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "--ez", "plain", "true")
 time.sleep(10)
-tap("Shutter", 12)
+tap("Take photo", 12)
 note("plain photo:\n" + media())
-tap("Video", 6); tap("Shutter", 8); shot("20_plain_recording"); tap("Shutter", 5)
+tap("Video", 6); tap("Start recording", 8); shot("20_plain_recording"); tap("Stop recording", 5)
 note("plain video:\n" + media())
 (OUT / "log_plain.txt").write_text(adb("logcat", "-d", "-v", "threadtime", "--pid", adb("shell", "pidof", PKG).strip())[-3000000:])
 
-# And with the phone's own camera app.
-adb("shell", "am", "force-stop", PKG)
-adb("shell", "am", "start", "-W", "-a", "android.media.action.STILL_IMAGE_CAMERA")
-time.sleep(10)
-stock = adb("shell", "dumpsys", "activity", "activities").split("mResumedActivity")[-1][:120]
-for label in ("NEXT", "While using the app", "Allow", "Deny", "Got it"):
-    if label.lower() in ui().lower():
-        tap(label, 2)
-adb("shell", "input", "keyevent", "CAMERA"); time.sleep(10); shot("30_stock")
-note("stock app " + stock + adb("shell", "ls -laR /sdcard/DCIM"))

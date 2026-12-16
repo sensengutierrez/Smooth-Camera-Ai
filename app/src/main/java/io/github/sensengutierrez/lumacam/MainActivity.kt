@@ -379,6 +379,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (camera == null || saving) return
+        if (prefs.lutId != null && lut == null) {
+            toast("LUT is still loading")
+            return
+        }
         if (prefs.timer > 0) {
             countdown = prefs.timer
             tick()
@@ -705,10 +709,16 @@ class MainActivity : ComponentActivity() {
         add("Off", null)
         for (item in lutItems) add(item.name, item.id) { confirmDeleteLut(item) }
         chips.addView(pill("+ Add LUT") { pickLut.launch(arrayOf("*/*")) }, lp(WRAP, WRAP, margin = dp(3)))
-        box.addView(HorizontalScrollView(this).apply {
+        val scroller = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             addView(chips)
-        })
+        }
+        box.addView(scroller)
+        // Bring the chosen look into view.
+        scroller.post {
+            val chosen = (0 until chips.childCount).map(chips::getChildAt).firstOrNull { it.isSelected }
+            if (chosen != null) scroller.scrollTo(chosen.left + chosen.width / 2 - scroller.width / 2, 0)
+        }
         if (prefs.lutId != null) {
             box.addView(sliderRow("Strength", 100, prefs.lutStrength, { "$it%" }) {
                 prefs.lutStrength = it
@@ -812,7 +822,6 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { startActivity(Intent(this@MainActivity, GalleryActivity::class.java)) }
         }
         shutter = ShutterButton(this).apply {
-            contentDescription = "Shutter"
             setOnClickListener { onShutter() }
         }
         flipBtn = pill("Flip") {
@@ -940,6 +949,7 @@ class MainActivity : ComponentActivity() {
         proBtn.highlight(panel == Panel.PRO)
         shutter.video = videoMode
         shutter.recording = busy
+        shutter.contentDescription = if (!videoMode) "Take photo" else if (busy) "Stop recording" else "Start recording"
         for (v in listOf(photoTab, videoTab, flipBtn, settingsBtn, timerBtn)) {
             v.isEnabled = !busy
             v.alpha = if (busy) 0.35f else 1f
