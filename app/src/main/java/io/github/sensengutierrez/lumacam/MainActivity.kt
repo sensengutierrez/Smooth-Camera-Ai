@@ -1073,7 +1073,10 @@ class MainActivity : ComponentActivity() {
             isClickable = true
             visibility = View.GONE
         }
-        zoomRow = row().apply { gravity = Gravity.CENTER }
+        zoomRow = row().apply {
+            gravity = Gravity.CENTER
+            background = glass(26, 0x8C101216.toInt())
+        }
         dial = ZoomDial(this)
         zoomControl = ZoomControl(this, zoomRow, dial).apply {
             addView(zoomRow, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
@@ -1275,7 +1278,7 @@ class MainActivity : ComponentActivity() {
         for (c in chips) {
             c.highlight(c === active)
             c.text = if (c === active) zoomText(zoom) + "×" else zoomText(c.tag as Float)
-            c.background = if (c === active) glass(22, 0xCC1C2128.toInt()) else null
+            c.background = if (c === active) glass(22, 0x40FFFFFF) else null
             c.setShadowLayer(6f, 0f, 1f, 0x99000000.toInt())
         }
     }
