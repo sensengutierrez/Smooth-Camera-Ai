@@ -299,7 +299,9 @@ class MainActivity : ComponentActivity() {
             },
         )
         val pv = previewBuilder.build().also { it.surfaceProvider = previewView.surfaceProvider }
-        val group = UseCaseGroup.Builder().addUseCase(pv).addEffect(effect)
+        val group = UseCaseGroup.Builder().addUseCase(pv)
+        // The emulator test can switch the effect off to tell its own camera problems from ours.
+        if (!(BuildConfig.DEBUG && intent.getBooleanExtra("plain", false))) group.addEffect(effect)
         preview = pv
         imageCapture = null
         videoCapture = null

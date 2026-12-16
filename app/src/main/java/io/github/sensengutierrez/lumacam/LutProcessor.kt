@@ -168,15 +168,29 @@ class LutProcessor : SurfaceProcessor {
     private fun loc(name: String) = locations.getOrPut(name) { GLES30.glGetUniformLocation(program, name) }
 
     private fun uploadLut(l: CubeLut) {
-        val buf = ByteBuffer.allocateDirect(l.data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-        buf.put(l.data).position(0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        // One slice at a time: some drivers (and the emulator) mishandle a whole 3D upload in one call.
         GLES30.glTexImage3D(
-            GLES30.GL_TEXTURE_3D, 0, GLES30.GL_RGB16F, l.size, l.size, l.size, 0,
-            GLES30.GL_RGB, GLES30.GL_FLOAT, buf,
+            GLES30.GL_TEXTURE_3D, 0, GLES30.GL_RGBA16F, l.size, l.size, l.size, 0,
+            GLES30.GL_RGBA, GLES30.GL_FLOAT, null,
         )
+        val texels = l.size * l.size
+        val slice = ByteBuffer.allocateDirect(texels * 4 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        for (z in 0 until l.size) {
+            slice.clear()
+            for (i in 0 until texels) {
+                slice.put(l.data, (z * texels + i) * 3, 3)
+                slice.put(1f)
+            }
+            slice.position(0)
+            GLES30.glTexSubImage3D(
+                GLES30.GL_TEXTURE_3D, 0, 0, 0, z, l.size, l.size, 1, GLES30.GL_RGBA, GLES30.GL_FLOAT, slice,
+            )
+        }
+        val error = GLES30.glGetError()
+        if (error != GLES30.GL_NO_ERROR) Log.e(TAG, "LUT upload: GL error $error")
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
     }
 

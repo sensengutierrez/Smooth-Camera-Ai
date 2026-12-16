@@ -73,7 +73,10 @@ adb("shell", "input", "tap", "180", "400"); time.sleep(5); shot("09_viewer")
 tap("Older", 5); shot("10_older")
 tap("Delete", 2); shot("11_delete")
 tap("Delete", 3)
-adb("shell", "input", "keyevent", "BACK"); adb("shell", "input", "keyevent", "BACK"); time.sleep(3)
+for _ in range(3):
+    if "Flip" in ui():
+        break
+    adb("shell", "input", "keyevent", "BACK"); time.sleep(2)
 note("LUT folder: " + adb("shell", f"ls -la /sdcard/Android/media/{PKG}/LUTs"))
 adb("push", "docs/luts/Golden_Hour.cube", f"/sdcard/Android/media/{PKG}/LUTs/My_Own_Look.cube")
 tap("Settings", 3); shot("12_settings")
@@ -86,7 +89,17 @@ adb("shell", "input", "keyevent", "HOME"); time.sleep(2)
 adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity"); time.sleep(6); shot("17_resumed")
 note("final media:\n" + media())
 adb("pull", "/sdcard/DCIM/LumaCam", str(OUT / "media"))
-log = adb("logcat", "-d", "-v", "brief")
-(OUT / "log.txt").write_text("\n".join(
-    l for l in log.splitlines() if re.search(r"LumaCam|LutProcessor|lumacam|AndroidRuntime|CameraX|Recorder|eglCreate", l))[-400000:])
-note("CRASHED" if "FATAL EXCEPTION" in log else "no crash")
+log = adb("logcat", "-d", "-v", "threadtime", "--pid", adb("shell", "pidof", PKG).strip())
+(OUT / "log.txt").write_text(log[-3000000:])
+note("CRASHED" if "FATAL EXCEPTION" in adb("logcat", "-d") else "no crash")
+
+# The same shots without the LUT renderer, for comparison.
+adb("logcat", "-c")
+adb("shell", "am", "force-stop", PKG)
+adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "--ez", "plain", "true")
+time.sleep(10)
+tap("Shutter", 12)
+note("plain photo:\n" + media())
+tap("Video", 6); tap("Shutter", 8); shot("20_plain_recording"); tap("Shutter", 5)
+note("plain video:\n" + media())
+(OUT / "log_plain.txt").write_text(adb("logcat", "-d", "-v", "threadtime", "--pid", adb("shell", "pidof", PKG).strip())[-3000000:])
