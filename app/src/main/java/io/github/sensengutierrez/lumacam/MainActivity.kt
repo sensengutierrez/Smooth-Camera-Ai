@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
     /** Modes with the same [kind] run on the same camera setup, so switching between them is instant. */
     private enum class Mode(val title: String, val kind: Int) {
         LAPSE("TIME-LAPSE", 1), SLOW("SLO-MO", 3), CINEMATIC("CINEMATIC", 2), VIDEO("VIDEO", 1),
-        PHOTO("PHOTO", 0), PORTRAIT("PORTRAIT", 0), NIGHT("NIGHT", 0), WORLD("WORLD", 0);
+        PHOTO("PHOTO", 0), PORTRAIT("PORTRAIT", 0), MACRO("MACRO", 0), NIGHT("NIGHT", 0), WORLD("WORLD", 0);
 
         val video get() = kind != 0
         val blurs get() = this == PORTRAIT || this == CINEMATIC
@@ -118,6 +118,9 @@ class MainActivity : ComponentActivity() {
     private var slowReady = false
     private var slowRolling = false
     private var slowSince = 0L
+    private var slowWide = false
+    private var slowMin = 1f
+    private val macroBad = HashSet<String>()
     private val rolling get() = recording != null || slowRolling
     private var boundShape = 0f
     private var shapesOpen = false
@@ -408,6 +411,10 @@ class MainActivity : ComponentActivity() {
 
     /** The lens did not deliver: forget it, so that the dial stops offering it. */
     private fun dropLens() {
+        if (mode == Mode.MACRO) {
+            lensId?.let(macroBad::add)
+            prefs.macroLens = ""
+        }
         prefs.lensReport += "\nLens $lensId did not open (${camera?.cameraInfo?.cameraState?.value})"
         backLenses = backLenses.filter { it.id != lensId }
         lensId = null
@@ -534,12 +541,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startSlow() {
-        val speeds = slowSpeeds()
+        val wide = if (front) null else backLenses.firstOrNull { it.ratio in 0.3f..0.85f && it.parent == null }?.id
+        val wideSpeeds = wide?.let { SlowCamera.speeds(this, it, BuildConfig.DEBUG) }?.filter { it !in slowBad } ?: emptyList()
+        slowMin = if (wideSpeeds.isEmpty()) 1f else ZoomPlan.WIDEST
+        slowWide = slowMin < 1f && zoom < 0.995f
+        val speeds = if (slowWide) wideSpeeds else slowSpeeds()
         slowRates = speeds.map { it.fps }
         lensId = null
-        plan = ZoomPlan(null, 1f, ZoomPlan.MAX, canStretch = false)
+        plan = ZoomPlan(if (slowMin < 1f) 0.6f else null, 1f, ZoomPlan.MAX, canStretch = true)
         dial.stops = plan.stops
-        zoom = zoom.coerceAtLeast(1f)
+        zoom = zoom.coerceAtLeast(slowMin)
         val speed = speeds.minByOrNull { abs(it.fps - prefs.slowFps) }
         if (speed == null) {
             say("Slow motion did not start on this camera.\nPlease send the lens info from Settings.")
@@ -662,7 +673,7 @@ class MainActivity : ComponentActivity() {
         }
         if (saving || (camera == null && !slowReady)) return
         if (prefs.lutId != null && lut == null) {
-            toast("LUT is still loading")
+            toast("That look is still loading")
             return
         }
         if (prefs.timer > 0) {
@@ -1146,7 +1157,7 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     if (prefs.lutId == id) selectLut(null)
-                    toast("Cannot use this LUT: ${e.message}")
+                    toast("Cannot use this look: ${e.message}")
                     if (panel == Panel.LUT) showPanel(Panel.LUT)
                 }
             }
@@ -1157,12 +1168,12 @@ class MainActivity : ComponentActivity() {
         try {
             val id = luts.import(uri)
             runOnUiThread {
-                toast("LUT added to ${luts.folderLabel()}")
+                toast("Look added to ${luts.folderLabel()}")
                 refreshLuts()
                 selectLut(id)
             }
         } catch (e: Exception) {
-            runOnUiThread { toast("LUT was not added: ${e.message}") }
+            runOnUiThread { toast("Look was not added: ${e.message}") }
         }
     }
 
@@ -1171,7 +1182,7 @@ class MainActivity : ComponentActivity() {
             toast("Built-in looks cannot be deleted")
             return
         }
-        AlertDialog.Builder(this).setTitle("Delete LUT?").setMessage(item.name)
+        AlertDialog.Builder(this).setTitle("Delete this look?").setMessage(item.name)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete") { _, _ ->
                 io.execute {
@@ -1181,7 +1192,7 @@ class MainActivity : ComponentActivity() {
                         false
                     }
                     runOnUiThread {
-                        if (!ok) toast("Could not delete this LUT")
+                        if (!ok) toast("Could not delete this look")
                         refreshLuts()
                     }
                 }
@@ -1238,7 +1249,7 @@ class MainActivity : ComponentActivity() {
                 processor.setStrength(it / 100f)
             })
         }
-        box.addView(pill("+ Add LUT") { pickLut.launch(arrayOf("*/*")) },
+        box.addView(pill("+ Add look") { pickLut.launch(arrayOf("*/*")) },
             lp(WRAP, dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(6) })
         return box
     }
@@ -1331,7 +1342,7 @@ class MainActivity : ComponentActivity() {
         }
         if (fx != Fx.NONE && !videoMode) {
             val line2 = row().apply { gravity = Gravity.CENTER }
-            val finish = if (prefs.phoneStyle) "iPhone style" else if (prefs.aiEnhance) "AI Enhance" else "Normal"
+            val finish = if (prefs.phoneStyle) "Luma Natural" else if (prefs.aiEnhance) "AI Enhance" else "Normal"
             line2.addView(pill("Finish: $finish") { showPanel(Panel.STYLE) }, lp(WRAP, dp(44), margin = dp(3)))
             line2.addView(switch(if (prefs.keepNormal) "Normal copy: on" else "Normal copy: off", prefs.keepNormal) {
                 prefs.keepNormal = !prefs.keepNormal
@@ -1392,7 +1403,7 @@ class MainActivity : ComponentActivity() {
             }.apply { show(prefs.phoneStyle == phone && prefs.aiEnhance == ai, hint) }, lp(0, WRAP, 1f, dp(3)))
         }
         add(R.drawable.ic_grid, "Normal", "as shot", false, false)
-        add(R.drawable.ic_style, "iPhone style", "clear, warm", true, false)
+        add(R.drawable.ic_style, "Luma Natural", "bright, soft", true, false)
         add(R.drawable.ic_enhance, "AI Enhance", "by scene", false, true)
         addView(line)
         if (prefs.phoneStyle) {
@@ -1415,6 +1426,10 @@ class MainActivity : ComponentActivity() {
             Mode.LAPSE -> LAPSE_SPEEDS
             Mode.SLOW -> slowRates
             else -> emptyList()
+        }
+        if (mode == Mode.MACRO) {
+            buildMacroOptions()
+            return
         }
         if (mode.blurs) {
             buildBlurOptions()
@@ -1439,6 +1454,49 @@ class MainActivity : ComponentActivity() {
                 setPadding(dp(4), 0, dp(4), 0)
             }, lp(if (mode == Mode.LAPSE) dp(48) else dp(72), dp(44)))
         }
+    }
+
+    /** Every back lens the phone lets us use. Which one gets closest differs from phone to phone, so all can be tried. */
+    private fun macroLenses(): List<String> {
+        val p = provider ?: return emptyList()
+        val main = try {
+            Camera2CameraInfo.from(p.getCameraInfo(CameraSelector.DEFAULT_BACK_CAMERA)).cameraId
+        } catch (e: IllegalArgumentException) {
+            return emptyList()
+        }
+        return p.availableCameraInfos.filter { it.lensFacing == CameraSelector.LENS_FACING_BACK }
+            .map { Camera2CameraInfo.from(it).cameraId }.filter { it != main && it !in macroBad }
+    }
+
+    private fun macroChoice(): String? = prefs.macroLens.takeIf { it in macroLenses() }
+
+    private fun buildMacroOptions() {
+        val now = macroChoice()
+        val wide = backLenses.firstOrNull { it.ratio < 0.85f }?.id
+        fun add(text: String, id: String?) = optionRow.addView(pill(text) {
+            if (saving) return@pill
+            prefs.macroLens = id ?: ""
+            zoom = if (id == null) 2f else 1f
+            applyZoom()
+            buildOptions()
+            macroHint()
+        }.apply {
+            highlight(id == now)
+            background = if (id == now) glass(22, 0x40FFFFFF) else null
+            setPadding(dp(4), 0, dp(4), 0)
+        }, lp(dp(68), dp(44)))
+        add("Main", null)
+        for (id in macroLenses()) add(if (id == wide) "Wide" else "Lens $id", id)
+        optionRow.visibility = View.VISIBLE
+    }
+
+    private fun macroHint() {
+        val d = camera?.let {
+            Camera2CameraInfo.from(it.cameraInfo).getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE)
+        } ?: 0f
+        say(if (d > 0.5f) "Go in close, down to about ${(100 / d).roundToInt()} cm, and tap to focus"
+        else "This lens has a fixed focus: move closer or further until it is sharp")
+        message.postDelayed({ if (mode == Mode.MACRO && developing == 0 && !saving) say(null) }, 5000)
     }
 
     /** The kinds of blur stay in reach all the time; the last button opens the sliders. */
@@ -1551,7 +1609,7 @@ class MainActivity : ComponentActivity() {
                 syncUi()
             },
             Triple("AI & style", R.drawable.ic_enhance) { showPanel(Panel.STYLE) },
-            Triple("LUT", R.drawable.ic_lut) { showPanel(Panel.LUT) },
+            Triple("Looks", R.drawable.ic_lut) { showPanel(Panel.LUT) },
             Triple("Lens FX", R.drawable.ic_planet) { showPanel(Panel.FX) },
             Triple("Pro", R.drawable.ic_pro) { showPanel(Panel.PRO) },
             Triple("Grid", R.drawable.ic_grid) { prefs.grid = !prefs.grid; syncUi() },
@@ -1623,7 +1681,7 @@ class MainActivity : ComponentActivity() {
         hdrBtn = icon(R.drawable.ic_hdr, "HDR") { prefs.hdr = !prefs.hdr; syncUi() }
         flashBtn = icon(R.drawable.ic_flash, "Flash") { nextFlash() }
         aiBtn = icon(R.drawable.ic_enhance, "AI and style") { togglePanel(Panel.STYLE) }
-        lutBtn = icon(R.drawable.ic_lut, "LUT looks") { togglePanel(Panel.LUT) }
+        lutBtn = icon(R.drawable.ic_lut, "Luma Looks") { togglePanel(Panel.LUT) }
         fxBtn = icon(R.drawable.ic_planet, "Lens effects") { togglePanel(Panel.FX) }
         menuBtn = icon(R.drawable.ic_menu, "All controls") { togglePanel(Panel.MENU) }
         for (v in listOf(hdrBtn, flashBtn, aiBtn, lutBtn, fxBtn, menuBtn)) capsule.addView(v, lp(dp(44), dp(46)))
@@ -1806,8 +1864,11 @@ class MainActivity : ComponentActivity() {
         if (next == mode || rolling || saving || world != null) return
         cancelCountdown()
         // The turn is made with the back camera, and as wide as it goes.
-        val rebind = next.kind != mode.kind || (next == Mode.WORLD && front) || shape(next) != boundShape
-        if (next == Mode.WORLD) front = false
+        val backOnly = next == Mode.WORLD || next == Mode.MACRO
+        val rebind = next.kind != mode.kind || (backOnly && front) || shape(next) != boundShape
+        if (backOnly) front = false
+        if (next == Mode.MACRO) zoom = if (macroChoice() == null) 2f else 1f
+        else if (mode == Mode.MACRO) zoom = 1f
         mode = next
         if (developing == 0) say(null)
         if (mode == Mode.PORTRAIT && !previews.isShutdown) previews.execute { Ai.warmUp() }
@@ -1828,6 +1889,7 @@ class MainActivity : ComponentActivity() {
             setZoom(plan.min)
             say("Hold the phone upright, tilt it a little down, press the button and turn all the way around")
         }
+        if (mode == Mode.MACRO) macroHint()
         centreMode()
     }
 
@@ -1859,7 +1921,7 @@ class MainActivity : ComponentActivity() {
     /** Works out what the current camera can do; called whenever the camera or the lens effect changes. */
     private fun readZoomRange(cam: Camera) {
         val state = cam.cameraInfo.zoomState.value
-        val wide = if (front) null else backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.ratio
+        val wide = if (front || mode == Mode.MACRO) null else backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.ratio
         // While the ultrawide is in use, the main lens is assumed to reach the dial's end like it does itself.
         val mainMin = if (lensId == null) state?.minZoomRatio ?: 1f else 1f
         val mainMax = if (lensId == null) state?.maxZoomRatio ?: 1f else ZoomPlan.MAX
@@ -1877,8 +1939,13 @@ class MainActivity : ComponentActivity() {
     /** Brings lens, digital zoom and wide stretch in line with [zoom]. */
     private fun applyZoom() {
         slow?.let {
-            zoom = zoom.coerceIn(1f, ZoomPlan.MAX)
-            it.setZoom(zoom)
+            zoom = zoom.coerceIn(slowMin, ZoomPlan.MAX)
+            if (slowRolling) zoom = if (slowWide) zoom.coerceAtMost(0.99f) else zoom.coerceAtLeast(1f)
+            if ((zoom < 0.995f) != slowWide) {
+                bind() // the other lens is another camera
+                return
+            }
+            it.setZoom(if (slowWide) zoom / 0.6f else zoom)
             dial.zoom = zoom
             updateZoomChips()
             return
@@ -1886,7 +1953,7 @@ class MainActivity : ComponentActivity() {
         val cam = camera ?: return
         val step = plan.at(zoom, lockedTo = if (rolling || saving) lensId != null else null)
         zoom = step.zoom
-        val lens = if (step.useWide) backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.id else null
+        val lens = if (mode == Mode.MACRO) macroChoice() else if (step.useWide) backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.id else null
         if (!front && lens != lensId) {
             lensId = lens
             bind() // comes back here through readZoomRange
@@ -1970,10 +2037,10 @@ class MainActivity : ComponentActivity() {
         tiles["Timer"]?.show(prefs.timer > 0, if (prefs.timer > 0) "${prefs.timer} s" else "Off")
         tiles["AI & style"]?.show(
             styled && !videoMode,
-            if (videoMode) "Photo only" else if (prefs.phoneStyle) "iPhone style" else if (prefs.aiEnhance) "AI" else "Normal",
+            if (videoMode) "Photo only" else if (prefs.phoneStyle) "Luma Natural" else if (prefs.aiEnhance) "AI" else "Normal",
             !videoMode,
         )
-        tiles["LUT"]?.show(lut != null, lutItems.firstOrNull { it.id == prefs.lutId }?.name ?: "Original")
+        tiles["Looks"]?.show(lut != null, lutItems.firstOrNull { it.id == prefs.lutId }?.name ?: "Original")
         tiles["Lens FX"]?.show(fx != Fx.NONE, fx.title, effects)
         val manual = iso != null || shutterNs != null || focus != null ||
             whiteBalance != CameraMetadata.CONTROL_AWB_MODE_AUTO
@@ -1982,7 +2049,7 @@ class MainActivity : ComponentActivity() {
         tiles["4K video"]?.show(prefs.uhdVideo, onOff(prefs.uhdVideo), !busy)
         tiles["Steady"]?.show(prefs.stabilize, onOff(prefs.stabilize), !busy)
         tiles["Mirror"]?.show(prefs.mirrorSelfie, "Selfie " + onOff(prefs.mirrorSelfie).lowercase())
-        tiles["Settings"]?.show(false, "LUT folder", !busy)
+        tiles["Settings"]?.show(false, "Looks folder", !busy)
         shutter.video = videoMode
         shutter.recording = busy
         shutter.contentDescription = if (mode == Mode.WORLD) (if (busy) "Finish turn" else "Start turn") else if (!videoMode) "Take photo" else if (busy) "Stop recording" else "Start recording"
@@ -1991,7 +2058,7 @@ class MainActivity : ComponentActivity() {
             v.alpha = if (busy) 0.35f else 1f
         }
         thumb.isEnabled = !busy
-        if (mode == Mode.WORLD) usable(flipBtn, false)
+        if (mode == Mode.WORLD || mode == Mode.MACRO) usable(flipBtn, false)
     }
 
     private fun refreshThumb() {

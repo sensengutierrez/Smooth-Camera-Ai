@@ -38,14 +38,17 @@ object HiddenLens {
         if (installed) return
         installed = true
         try {
-            val found = find(context, pretend)
-            if (found.isEmpty()) return
+            val all = find(context, pretend)
+            if (all.isEmpty()) return
             val plain = Camera2Config.defaultConfig()
             val factories = plain.getCameraFactoryProvider(null) ?: return
             val provider = CameraFactory.Provider { c, threads, limiter, timeout, config, specs ->
                 val factory = factories.newInstance(c, threads, limiter, timeout, config, specs)
-                // CameraX starts over when a camera cannot be set up; the second time goes without the extra lens.
-                if (starts++ == 0 && factory is Camera2CameraFactory) {
+                // CameraX starts over when a camera cannot be set up; each time with fewer extra lenses.
+                // First all of them, then only the widest, then none.
+                val found = if (starts == 0) all else if (starts == 1) all.take(1) else emptyList()
+                starts++
+                if (found.isNotEmpty() && factory is Camera2CameraFactory) {
                     val listed = factory.availableCameraIds.filter { it != pretend }
                     factory.onCameraIdsUpdated(listed + found)
                     ids = found.toSet()
@@ -65,7 +68,7 @@ object HiddenLens {
         }
     }
 
-    /** The widest back lens that is missing from the list, if it is clearly wider than the main camera. */
+    /** Back lenses that are missing from the list, the ultrawide first. The others are often close-up lenses. */
     private fun find(context: Context, pretend: String?): List<String> {
         val m = context.getSystemService(CameraManager::class.java)
         val listed = m.cameraIdList.toList()
@@ -77,15 +80,14 @@ object HiddenLens {
         }
         fun back(c: CameraCharacteristics) = c.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_BACK
         val main = listed.firstNotNullOfOrNull { id -> traits(id)?.takeIf(::back) }?.let(::field) ?: return emptyList()
-        if (listed.any { id -> traits(id)?.takeIf(::back)?.let(::field)?.let { it / main < 0.85f } == true }) return emptyList()
         return (0..130).map(Int::toString).filter { it !in listed }.mapNotNull { id ->
             val c = traits(id) ?: return@mapNotNull null
             val abilities = c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: return@mapNotNull null
             val usable = back(c) && CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_BACKWARD_COMPATIBLE in abilities &&
                 c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) != null
             val ratio = (field(c) ?: return@mapNotNull null) / main
-            if (usable && ratio in 0.3f..0.85f) id to ratio else null
-        }.sortedBy { it.second }.take(1).map { it.first }
+            if (usable) id to ratio else null
+        }.sortedBy { if (it.second in 0.3f..0.85f) it.second else 9f }.take(3).map { it.first }
     }
 
     private fun field(c: CameraCharacteristics): Float? {

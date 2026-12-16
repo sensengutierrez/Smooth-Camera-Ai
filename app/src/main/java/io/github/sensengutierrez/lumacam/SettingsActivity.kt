@@ -45,11 +45,11 @@ class SettingsActivity : ComponentActivity() {
         val list = column().apply { setPadding(dp(20), dp(8), dp(20), dp(32)) }
         root.addView(ScrollView(this).apply { addView(list) }, lp(MATCH, 0, 1f))
 
-        list.section("LUT folder")
+        list.section("Luma Looks folder")
         folder = label("…", 15f)
         list.addView(folder)
         list.addView(label(
-            "All your LUTs are kept here. Put your own .cube files in this folder and they show up in the camera.",
+            "All your looks are kept here. Put your own .cube files in this folder and they show up in the camera.",
             13f, MUTED,
         ).apply { setPadding(0, dp(4), 0, dp(8)) })
         list.button("Choose another folder") { pickFolder.launch(null) }
@@ -107,13 +107,13 @@ class SettingsActivity : ComponentActivity() {
     private fun refreshFolder() = io.execute {
         val where = luts.folderLabel()
         val mine = luts.list().count { !it.bundled }
-        runOnUiThread { folder.text = "$where\nYour LUTs: $mine" }
+        runOnUiThread { folder.text = "$where\nYour looks: $mine" }
     }
 
     private fun changeFolder(uri: Uri?) = io.execute {
         val text = try {
             val moved = luts.changeFolder(uri)
-            if (moved > 0) "Folder changed, $moved LUT(s) brought along" else "LUT folder changed"
+            if (moved > 0) "Folder changed, $moved look(s) brought along" else "Looks folder changed"
         } catch (e: Exception) {
             "Folder not changed: ${e.message}"
         }
@@ -131,7 +131,7 @@ class SettingsActivity : ComponentActivity() {
             failed += "${u.lastPathSegment?.substringAfterLast('/')}: ${e.message}"
         }
         runOnUiThread {
-            if (failed.isEmpty()) toast("$ok LUT(s) added")
+            if (failed.isEmpty()) toast("$ok look(s) added")
             else AlertDialog.Builder(this).setTitle("$ok added, ${failed.size} not added")
                 .setMessage(failed.joinToString("\n")).setPositiveButton("OK", null).show()
         }

@@ -82,6 +82,10 @@ class Prefs(context: Context) {
     var videoShape: Int
         get() = p.getInt("video_shape", 2)
         set(v) = p.edit { putInt("video_shape", v) }
+    /** Camera number used for close-ups; empty is the main lens. */
+    var macroLens: String
+        get() = p.getString("macro_lens", "") ?: ""
+        set(v) = p.edit { putString("macro_lens", v) }
     var lensReport: String
         get() = p.getString("lens_report", null) ?: ""
         set(v) = p.edit { putString("lens_report", v) }

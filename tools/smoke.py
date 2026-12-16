@@ -63,7 +63,7 @@ def rec(name, secs=7):
         shot(name); adb("shell", "input", "tap", *map(str, tap.at)); time.sleep(8)
 def mode(m, wait=5):
     # Neighbour by neighbour, because the strip shows only three tabs at a time.
-    order = ["TIME-LAPSE", "SLO-MO", "CINEMATIC", "VIDEO", "PHOTO", "PORTRAIT", "NIGHT", "WORLD"]
+    order = ["TIME-LAPSE", "SLO-MO", "CINEMATIC", "VIDEO", "PHOTO", "PORTRAIT", "MACRO", "NIGHT", "WORLD"]
     i, j = order.index(mode.now), order.index(m)
     while i != j:
         i += 1 if j > i else -1
@@ -72,12 +72,13 @@ def mode(m, wait=5):
 mode.now = "PHOTO"; mode.shape = "4:3"
 shot("01_start")
 tap("All controls"); shot("02_menu"); tap("All controls", 1)
-tap("AI and style"); tap("iPhone style"); shot("03_style"); tap("AI and style", 1)
+tap("AI and style"); tap("Luma Natural"); shot("03_style"); tap("AI and style", 1)
 tap("Take photo", 15); note("style:\n" + media())
 mode("PORTRAIT"); shot("04_portrait_ai"); tap("Take photo", 20)
 tap("Blur settings", 2); shot("04b_portrait_panel"); tap("Focus spot", 3); shot("05_portrait_spot")
 adb("shell", "input", "tap", "300", "500"); time.sleep(1); adb("shell", "input", "tap", "300", "500"); time.sleep(3)
 shot("06_spot_moved"); tap("Take photo", 15)
+mode("MACRO"); shot("06b_macro"); tap("Take photo", 10)
 mode("NIGHT"); shot("07_night"); tap("Take photo", 30); shot("08_night_done"); note("photos:\n" + media())
 mode("VIDEO"); rec("09_video")
 mode("CINEMATIC"); shot("10_cinematic"); rec("11_cinematic_rec")
@@ -106,6 +107,8 @@ adb("shell", "am", "force-stop", PKG)
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "--ez", "fakewide", "true", "--ez", "turn", "true"); time.sleep(10); shot("19_hidden_main")
 tap("Zoom 0.5×", 8); shot("19b_hidden_wide"); tap("Take photo", 12); mode.now = "PHOTO"; mode("VIDEO"); rec("19c_hidden_rec")
 tap("Zoom 1×", 6); shot("19d_back_to_main")
+mode("SLO-MO"); tap("Zoom 0.5×", 8); shot("19e_slow_wide"); tap("Zoom 1×", 6)
+mode("MACRO"); tap("Wide", 6); shot("19f_macro_wide"); tap("Main", 5)
 mode("WORLD"); shot("20_world"); tap("Start turn", 12); shot("20b_turning"); time.sleep(110); shot("20c_done"); tap("Open gallery", 5); shot("20d_gallery")
 adb("pull", "/sdcard/DCIM/LumaCam", str(OUT / "media"))
 log = adb("logcat", "-d", "-v", "threadtime")
