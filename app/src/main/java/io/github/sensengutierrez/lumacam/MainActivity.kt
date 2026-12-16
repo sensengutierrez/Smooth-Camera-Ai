@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
     private var panel = Panel.NONE
     private var countdown = 0
     private var saving = false
+    private var starting = false
     private var boundUhd = false
     private var boundStabilize = false
 
@@ -224,9 +225,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startCamera() {
+        if (starting) return
+        starting = true
         message.visibility = View.GONE
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
+            starting = false
             if (isDestroyed) return@addListener
             try {
                 provider = future.get().also { backLenses = findBackLenses(it) }

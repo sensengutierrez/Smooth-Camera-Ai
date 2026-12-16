@@ -97,7 +97,7 @@ class SettingsActivity : ComponentActivity() {
     private fun refreshFolder() = io.execute {
         val where = luts.folderLabel()
         val mine = luts.list().count { !it.bundled }
-        runOnUiThread { folder.text = "$where\n$mine of your own LUT${if (mine == 1) "" else "s"}" }
+        runOnUiThread { folder.text = "$where\nYour LUTs: $mine" }
     }
 
     private fun changeFolder(uri: Uri?) = io.execute {

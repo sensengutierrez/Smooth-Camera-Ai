@@ -21,6 +21,8 @@ import androidx.core.util.Consumer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executor
+import kotlin.math.ceil
+import kotlin.math.sqrt
 
 class LutEffect(processor: LutProcessor, onError: Consumer<Throwable>) :
     CameraEffect(PREVIEW or VIDEO_CAPTURE, processor.executor, processor, onError)
@@ -41,6 +43,8 @@ class LutProcessor : SurfaceProcessor {
     private var program = 0
     private var cameraTex = 0
     private var lutTex = 0
+    private var sheetCols = 1
+    private var sheetRows = 1
     private var released = false
 
     private val outputs = LinkedHashMap<SurfaceOutput, EGLSurface>()
@@ -147,8 +151,9 @@ class LutProcessor : SurfaceProcessor {
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, cameraTex)
         GLES30.glUniform1i(loc("uCamera"), 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lutTex)
         GLES30.glUniform1i(loc("uLut"), 1)
+        GLES30.glUniform2f(loc("uGrid"), sheetCols.toFloat(), sheetRows.toFloat())
         GLES30.glUniformMatrix4fv(loc("uMatrix"), 1, false, outMatrix, 0)
         val l = lut
         GLES30.glUniform1f(loc("uStrength"), if (l == null) 0f else strength)
@@ -167,31 +172,32 @@ class LutProcessor : SurfaceProcessor {
     private val locations = HashMap<String, Int>()
     private fun loc(name: String) = locations.getOrPut(name) { GLES30.glGetUniformLocation(program, name) }
 
+    /**
+     * The cube is stored as a sheet of blue slices in an ordinary 8-bit 2D texture and blended between slices in the
+     * shader. That works on every GPU, unlike float 3D textures.
+     */
     private fun uploadLut(l: CubeLut) {
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
-        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-        // One slice at a time: some drivers (and the emulator) mishandle a whole 3D upload in one call.
-        GLES30.glTexImage3D(
-            GLES30.GL_TEXTURE_3D, 0, GLES30.GL_RGBA16F, l.size, l.size, l.size, 0,
-            GLES30.GL_RGBA, GLES30.GL_FLOAT, null,
-        )
-        val texels = l.size * l.size
-        val slice = ByteBuffer.allocateDirect(texels * 4 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-        for (z in 0 until l.size) {
-            slice.clear()
-            for (i in 0 until texels) {
-                slice.put(l.data, (z * texels + i) * 3, 3)
-                slice.put(1f)
-            }
-            slice.position(0)
-            GLES30.glTexSubImage3D(
-                GLES30.GL_TEXTURE_3D, 0, 0, 0, z, l.size, l.size, 1, GLES30.GL_RGBA, GLES30.GL_FLOAT, slice,
-            )
+        val n = l.size
+        val cols = ceil(sqrt(n.toFloat())).toInt()
+        val rows = (n + cols - 1) / cols
+        val width = cols * n
+        val sheet = ByteBuffer.allocateDirect(width * rows * n * 4)
+        for (z in 0 until n) for (y in 0 until n) for (x in 0 until n) {
+            val src = ((z * n + y) * n + x) * 3
+            val dst = ((z / cols * n + y) * width + z % cols * n + x) * 4
+            for (c in 0..2) sheet.put(dst + c, (l.data[src + c].coerceIn(0f, 1f) * 255f + 0.5f).toInt().toByte())
+            sheet.put(dst + 3, -1)
         }
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lutTex)
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, width, rows * n, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, sheet,
+        )
         val error = GLES30.glGetError()
         if (error != GLES30.GL_NO_ERROR) Log.e(TAG, "LUT upload: GL error $error")
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        sheetCols = cols
+        sheetRows = rows
     }
 
     private fun initGl() {
@@ -221,12 +227,12 @@ class LutProcessor : SurfaceProcessor {
         val tex = IntArray(1)
         GLES30.glGenTextures(1, tex, 0)
         lutTex = tex[0]
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
-        for (p in intArrayOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_TEXTURE_WRAP_R)) {
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, p, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lutTex)
+        for (p in intArrayOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T)) {
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, p, GLES30.GL_CLAMP_TO_EDGE)
         }
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
         uploadLut(CubeLut(null, 2, FloatArray(24)))
         program = link(VERTEX, FRAGMENT)
     }
@@ -291,19 +297,24 @@ void main() {
         private const val FRAGMENT = """#version 300 es
 #extension GL_OES_EGL_image_external_essl3 : require
 precision highp float;
-precision highp sampler3D;
 uniform samplerExternalOES uCamera;
-uniform sampler3D uLut;
+uniform sampler2D uLut;
+uniform vec2 uGrid;
 uniform float uStrength;
 uniform float uSize;
 uniform vec3 uMin;
 uniform vec3 uMax;
 in vec2 vUv;
 out vec4 fragColor;
+vec3 slice(vec2 rg, float z) {
+  vec2 tile = vec2(mod(z, uGrid.x), floor(z / uGrid.x));
+  return texture(uLut, (tile * uSize + rg + 0.5) / (uGrid * uSize)).rgb;
+}
 void main() {
   vec3 c = texture(uCamera, vUv).rgb;
-  vec3 p = clamp((c - uMin) / (uMax - uMin), 0.0, 1.0);
-  vec3 graded = texture(uLut, (p * (uSize - 1.0) + 0.5) / uSize).rgb;
+  vec3 p = clamp((c - uMin) / (uMax - uMin), 0.0, 1.0) * (uSize - 1.0);
+  float z = min(floor(p.b), uSize - 2.0);
+  vec3 graded = mix(slice(p.rg, z), slice(p.rg, z + 1.0), p.b - z);
   fragColor = vec4(mix(c, graded, uStrength), 1.0);
 }"""
     }

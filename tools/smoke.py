@@ -103,3 +103,14 @@ note("plain photo:\n" + media())
 tap("Video", 6); tap("Shutter", 8); shot("20_plain_recording"); tap("Shutter", 5)
 note("plain video:\n" + media())
 (OUT / "log_plain.txt").write_text(adb("logcat", "-d", "-v", "threadtime", "--pid", adb("shell", "pidof", PKG).strip())[-3000000:])
+
+# And with the phone's own camera app.
+adb("shell", "am", "force-stop", PKG)
+adb("shell", "am", "start", "-W", "-a", "android.media.action.STILL_IMAGE_CAMERA")
+time.sleep(10)
+stock = adb("shell", "dumpsys", "activity", "activities").split("mResumedActivity")[-1][:120]
+for label in ("NEXT", "While using the app", "Allow", "Deny", "Got it"):
+    if label.lower() in ui().lower():
+        tap(label, 2)
+adb("shell", "input", "keyevent", "CAMERA"); time.sleep(10); shot("30_stock")
+note("stock app " + stock + adb("shell", "ls -laR /sdcard/DCIM"))
