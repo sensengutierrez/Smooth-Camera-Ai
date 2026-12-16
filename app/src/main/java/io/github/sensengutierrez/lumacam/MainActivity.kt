@@ -124,6 +124,9 @@ class MainActivity : ComponentActivity() {
     private val rolling get() = recording != null || slowRolling
     private var boundShape = 0f
     private var shapesOpen = false
+
+    /** Set when the camera refused wide video; from then on it is cut out of the 4:3 picture. */
+    private var cutVideo = false
     @Volatile private var framesSeen = 0
     private var fx = Fx.NONE
     private var developing = 0
@@ -438,7 +441,7 @@ class MainActivity : ComponentActivity() {
         info.removeCallbacks(lensCheck)
         if (lensId != null) info.postDelayed(lensCheck, 4000)
         // Square and 4:3 video come from the taller picture.
-        val tallVideo = videoMode && boundShape > 0.6f
+        val tallVideo = videoMode && (cutVideo || boundShape > 0.6f)
         val ratio = if (videoMode && !tallVideo) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
         else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
         val resolution = ResolutionSelector.Builder().setAspectRatioStrategy(ratio).build()
@@ -513,6 +516,11 @@ class MainActivity : ComponentActivity() {
             Log.e(TAG, "bind", e)
             if (lensId != null) {
                 dropLens()
+                return
+            }
+            if (videoMode && !tallVideo) {
+                cutVideo = true
+                bind()
                 return
             }
             toast("This camera mode is not supported: ${e.message}")
