@@ -33,7 +33,9 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600)
         for (dx in -reach..reach) {
             val x = Math.floorMod(middle + dx, w)
             val near = 1 - abs(dx) / (reach + 1f)
-            val k0 = near * near * near
+            // Steep, so that each spot comes from one frame and only a narrow seam is blended; wide blends show doubles.
+            val n2 = near * near
+            val k0 = n2 * n2 * n2 * n2 * n2
             for (y in 0 until h) {
                 if (!project(r, azOf(x) - fixAz, elOf(y) - fixEl, out)) continue
                 // Fade towards the frame's upper and lower ends, which the next frame may see differently.
@@ -61,7 +63,7 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600)
             val e = j * 3f * RAD
             val x = Math.floorMod((a / TURN * w).toInt(), w)
             val y = ((0.5f - e / PI.toFloat()) * h).toInt().coerceIn(0, h - 1)
-            if (weight[y * w + x] > 0.05f) pts += floatArrayOf(azOf(x), elOf(y), luma(px[y * w + x]))
+            if (weight[y * w + x] > 0f) pts += floatArrayOf(azOf(x), elOf(y), luma(px[y * w + x]))
         }
         if (pts.size < 60) return
         fun cost(da: Float, de: Float): Float {
