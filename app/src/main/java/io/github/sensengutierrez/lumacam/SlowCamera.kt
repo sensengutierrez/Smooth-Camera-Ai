@@ -14,9 +14,10 @@ import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
-import android.media.MediaCodec
+import android.media.MediaMetadataRetriever
 import android.media.MediaRecorder
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -27,29 +28,31 @@ import android.util.Range
 import android.util.Size
 import android.view.Surface
 import android.view.TextureView
-import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
  * Slow motion straight on the camera hardware. CameraX only offers it when a phone fills in every official form, and
- * many phones that can do it do not. Everything here runs on its own thread; callbacks arrive on the main thread.
+ * many phones that can do it do not.
+ *
+ * Until the button is pressed this shows an ordinary picture, which every camera exposes and focuses well. Only for the
+ * recording itself does the camera change into its high-speed session, and back again afterwards. Everything runs on its
+ * own thread; callbacks arrive on the main thread.
  */
 class SlowCamera(
     private val context: Context, private val view: TextureView, private val speed: Speed,
-    private val onReady: () -> Unit, private val onFail: (String) -> Unit, private val onLight: (Int, Long) -> Unit,
+    private val onReady: () -> Unit,
+    /** The camera cannot be used at all. */
+    private val onFail: (String) -> Unit,
+    /** This speed is not possible; the camera may need a moment to recover. */
+    private val onRefused: (String) -> Unit,
+    private val onLight: (Int, Long) -> Unit,
 ) {
     /** [burst] means the special high-speed session; otherwise an ordinary one at a high frame rate. */
-    data class Speed(
-        val camera: String, val fps: Int, val size: Size, val burst: Boolean, val range: Range<Int>, val play: Int = 30,
-        /** Range with a slow lower end, meant for the viewfinder while nothing is recorded. */
-        val idle: Range<Int>? = null,
-    ) {
-        val slower get() = fps / play
-    }
+    data class Speed(val camera: String, val fps: Int, val size: Size, val burst: Boolean, val range: Range<Int>, val play: Int = 30)
 
     private val manager = context.getSystemService(CameraManager::class.java)
-    private val traits = manager.getCameraCharacteristics(speed.camera)
+    private var traits: CameraCharacteristics? = null
     private val thread = HandlerThread("SlowCamera").apply { start() }
     private val handler = Handler(thread.looper)
     private val main = Handler(Looper.getMainLooper())
@@ -57,25 +60,30 @@ class SlowCamera(
     private var device: CameraDevice? = null
     private var session: CameraCaptureSession? = null
     private var preview: Surface? = null
-    private var input: Surface? = null
     private var recorder: MediaRecorder? = null
     private var file: ParcelFileDescriptor? = null
     private var uri: Uri? = null
     private var zoom = 1f
     private var torch = false
     private var tries = 0
-    private var closed = false
+    @Volatile private var closed = false
 
-    // Light. Some phones do not adjust it by themselves in the high-speed session, so if the picture stays dark
-    // although the camera has light to spare, the next way of asking for it is tried.
-    private enum class Light { IDLE, FIXED, BOOST, MANUAL }
-    private var light = known[speed] ?: if (speed.idle != null) Light.IDLE else Light.FIXED
-    private var darkFor = 0
+    /** True from the change into the high-speed session until the change back. */
+    private var fast = false
+    private var started: ((String?) -> Unit)? = null
+    private var frames = 0
+
+    // Light. Some phones do not adjust it in the high-speed session, so if the recording turns out much darker than the
+    // ordinary picture just before, it is set by hand, and if that is ignored, asked for with the brightness control.
+    private enum class Light { AUTO, MANUAL, BOOST }
+    private var light = Light.AUTO
     private var iso = 100
     private var exposure = 1_000_000L
+    private var calmTotal = 0.0
     private var ownIso = 400
-    private var ownExposure = 0L
-    private var ownSteps = 0
+    private var ownExposure = 1_000_000L
+    private var checks = 0
+    private var ignored = 0
 
     fun open() {
         if (view.isAvailable) handler.post(::connect)
@@ -90,16 +98,11 @@ class SlowCamera(
         }
     }
 
-    private fun fail(why: String) {
-        if (closed) return
-        Log.w(TAG, "$speed: $why")
-        main.post { if (!closed) onFail(why) }
-    }
-
     @SuppressLint("MissingPermission")
     private fun connect() {
         if (closed || device != null) return
         try {
+            traits = manager.getCameraCharacteristics(speed.camera)
             manager.openCamera(speed.camera, object : CameraDevice.StateCallback() {
                 override fun onOpened(d: CameraDevice) {
                     if (closed) {
@@ -107,73 +110,78 @@ class SlowCamera(
                         return
                     }
                     device = d
-                    configure(d)
+                    calm()
                 }
 
-                override fun onDisconnected(d: CameraDevice) {
-                    d.close()
-                    device = null
-                    retry("camera was taken away")
-                }
-
-                override fun onError(d: CameraDevice, error: Int) {
-                    d.close()
-                    device = null
-                    retry("camera error $error")
-                }
+                override fun onDisconnected(d: CameraDevice) = lost(d, "camera was taken away")
+                override fun onError(d: CameraDevice, error: Int) = lost(d, "camera error $error")
             }, handler)
         } catch (e: Exception) {
             retry(e.message ?: e.javaClass.simpleName)
         }
     }
 
-    /** The normal camera may need a moment to let go. */
-    private fun retry(why: String) {
-        if (closed) return
-        if (tries++ < 6) handler.postDelayed(::connect, 350) else fail(why)
+    private fun lost(d: CameraDevice, why: String) {
+        d.close()
+        if (device !== d && device != null) return
+        device = null
+        session = null
+        if (fast) refuse(why) else retry(why)
     }
 
-    private fun configure(d: CameraDevice) {
+    /** The camera may need a moment: to be let go by the normal view, or to restart after a crash. */
+    private fun retry(why: String) {
+        if (closed) return
+        Log.w(TAG, "$speed: $why, try $tries")
+        if (tries++ < 20) handler.postDelayed(::connect, 400)
+        else main.post { if (!closed) onFail(why) }
+    }
+
+    /** The high-speed session did not work out. */
+    private fun refuse(why: String) {
+        if (!fast) return
+        Log.w(TAG, "$speed refused: $why")
+        fast = false
+        finish(keep = false)
+        started = null
+        main.post { if (!closed) onRefused(why) }
+    }
+
+    private fun show(): Surface? {
+        preview?.let { return it }
+        val texture = view.surfaceTexture ?: return null
+        texture.setDefaultBufferSize(speed.size.width, speed.size.height)
+        return Surface(texture).also { preview = it }
+    }
+
+    /** The ordinary picture. */
+    private fun calm() {
+        val d = device ?: return
+        val s = show() ?: return retry("no screen")
         try {
-            val texture = view.surfaceTexture ?: return retry("no screen")
-            texture.setDefaultBufferSize(speed.size.width, speed.size.height)
-            val show = Surface(texture)
-            preview = show
-            val into = MediaCodec.createPersistentInputSurface()
-            input = into
-            // A recorder that is prepared once and thrown away gives the surface its size.
-            val dummy = File(context.cacheDir, "slow.tmp")
-            prepare(into, 0) { it.setOutputFile(dummy.path) }.release()
-            dummy.delete()
-            val callback = object : CameraCaptureSession.StateCallback() {
-                override fun onConfigured(s: CameraCaptureSession) {
-                    if (closed) return
-                    session = s
-                    try {
-                        repeat()
-                        main.post { if (!closed) onReady() }
-                        main.postDelayed(watch, 1200)
-                    } catch (e: Exception) {
-                        fail(e.message ?: "could not start")
-                    }
+            @Suppress("DEPRECATION")
+            d.createCaptureSession(listOf(s), object : CameraCaptureSession.StateCallback() {
+                override fun onConfigured(c: CameraCaptureSession) {
+                    if (closed || fast) return
+                    session = c
+                    tries = 0
+                    again()
+                    main.post { if (!closed) onReady() }
                 }
 
-                override fun onConfigureFailed(s: CameraCaptureSession) = fail("not accepted by the camera")
-            }
-            @Suppress("DEPRECATION")
-            if (speed.burst) d.createConstrainedHighSpeedCaptureSession(listOf(show, into), callback, handler)
-            else d.createCaptureSession(listOf(show, into), callback, handler)
+                override fun onConfigureFailed(c: CameraCaptureSession) = retry("picture not accepted")
+            }, handler)
         } catch (e: Exception) {
-            fail(e.message ?: e.javaClass.simpleName)
+            retry(e.message ?: e.javaClass.simpleName)
         }
     }
 
-    private fun prepare(into: Surface, turn: Int, output: (MediaRecorder) -> Unit): MediaRecorder {
+    private fun prepare(turn: Int, fd: ParcelFileDescriptor): MediaRecorder {
         @Suppress("DEPRECATION")
         val r = MediaRecorder()
         r.setVideoSource(MediaRecorder.VideoSource.SURFACE)
         r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-        output(r)
+        r.setOutputFile(fd.fileDescriptor)
         r.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
         r.setVideoSize(speed.size.width, speed.size.height)
         // Many frames a second share the rate, so it has to rise with the speed.
@@ -182,7 +190,6 @@ class SlowCamera(
         r.setVideoFrameRate(speed.play)
         r.setCaptureRate(speed.fps.toDouble())
         r.setOrientationHint(turn)
-        r.setInputSurface(into)
         r.prepare()
         return r
     }
@@ -190,29 +197,24 @@ class SlowCamera(
     private fun repeat() {
         val d = device ?: return
         val s = session ?: return
-        val b = d.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
+        val b = d.createCaptureRequest(if (fast) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW)
         b.addTarget(preview ?: return)
-        if (recorder != null) b.addTarget(input ?: return)
+        if (fast) b.addTarget(recorder?.surface ?: return)
         b.set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO)
-        // Recording needs the full speed; the viewfinder alone may slow down to gather light.
-        val idle = speed.idle.takeIf { light == Light.IDLE && recorder == null }
-        b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, idle ?: speed.range)
-        if (light == Light.MANUAL) {
+        b.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+        if (fast) b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, speed.range)
+        if (fast && light == Light.MANUAL) {
             b.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF)
             b.set(CaptureRequest.SENSOR_SENSITIVITY, ownIso)
             b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, ownExposure)
             b.set(CaptureRequest.SENSOR_FRAME_DURATION, 1_000_000_000L / speed.fps)
         } else {
             b.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_ON)
-            b.set(CaptureRequest.CONTROL_AE_LOCK, false)
-            b.set(CaptureRequest.CONTROL_AWB_LOCK, false)
-            b.set(CaptureRequest.CONTROL_AE_ANTIBANDING_MODE, CameraMetadata.CONTROL_AE_ANTIBANDING_MODE_AUTO)
-            val most = traits.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)?.upper ?: 0
-            if (light == Light.BOOST && most > 0) b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, most)
+            val most = traits?.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)?.upper ?: 0
+            if (fast && light == Light.BOOST && most > 0) b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, most)
         }
-        b.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
         if (torch) b.set(CaptureRequest.FLASH_MODE, CameraMetadata.FLASH_MODE_TORCH)
-        traits.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)?.let { a ->
+        traits?.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)?.let { a ->
             val w = (a.width() / zoom).toInt()
             val h = (a.height() / zoom).toInt()
             val x = (a.width() - w) / 2
@@ -220,9 +222,12 @@ class SlowCamera(
             b.set(CaptureRequest.SCALER_CROP_REGION, Rect(x, y, x + w, y + h))
         }
         val results = object : CameraCaptureSession.CaptureCallback() {
-            override fun onCaptureCompleted(s: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) {
+            override fun onCaptureCompleted(c: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) {
+                if (c !== session) return
+                frames++
                 iso = r.get(CaptureResult.SENSOR_SENSITIVITY) ?: return
                 exposure = r.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: return
+                if (!fast) calmTotal = iso.toDouble() * exposure
                 onLight(iso, exposure)
             }
         }
@@ -233,89 +238,37 @@ class SlowCamera(
         }
     }
 
-    /** Looks at the viewfinder about twice a second. */
-    private val watch: Runnable = object : Runnable {
-        override fun run() {
-            if (closed) return
-            val small = view.getBitmap(24, 24)
-            if (small != null) {
-                val px = IntArray(576)
-                small.getPixels(px, 0, 24, 0, 0, 24, 24)
-                small.recycle()
-                val bright = px.sumOf { luma(it).toDouble() }.toFloat() / px.size
-                handler.post { judge(bright) }
-            }
-            main.postDelayed(this, if (light == Light.MANUAL) 350 else 600)
-        }
-    }
-
-    private fun judge(bright: Float) {
-        if (closed || session == null) return
-        val longest = 980_000_000L / speed.fps
-        val isoTop = traits.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)?.upper ?: 3200
-        if (light == Light.MANUAL) {
-            // Our own exposure meter, with the eye's response in mind.
-            val wish = (0.40f / bright.coerceAtLeast(0.01f)).let { it * it }.coerceIn(0.35f, 5f)
-            if (wish in 0.8f..1.25f) {
-                known[speed] = light
-                return
-            }
-            val total = ownIso.toDouble() * ownExposure * wish
-            ownExposure = (total / 100).toLong().coerceIn(50_000L, longest)
-            val next = (total / ownExposure).toInt().coerceIn(100, minOf(isoTop, 12800))
-            val stuck = next == ownIso && ownExposure == longest
-            ownIso = next
-            if (stuck || ownSteps++ > 400) return
-            again()
-            return
-        }
-        // Dark, although the camera is far from what it could do.
-        val spare = iso.toDouble() * exposure < 0.25 * minOf(isoTop, 6400) * longest
-        if (bright > 0.12f || !spare) {
-            if (bright > 0.2f) known[speed] = light
-            darkFor = 0
-            return
-        }
-        if (++darkFor < 3) return
-        darkFor = 0
-        light = Light.values()[light.ordinal + 1]
-        if (light == Light.MANUAL) {
-            ownExposure = longest
-            ownIso = 400
-        }
-        Log.i(TAG, "slow motion stays dark ($bright, ISO $iso, ${exposure / 1000} us), trying $light")
-        again()
-    }
-
     private fun again() = try {
-        repeat()
+        if (closed) Unit else repeat()
     } catch (e: Exception) {
-        Log.w(TAG, "light", e)
-    }
-
-    private fun refresh() = handler.post {
-        try {
-            if (!closed) repeat()
-        } catch (e: Exception) {
-            Log.w(TAG, "settings", e)
-        }
+        Log.w(TAG, "settings", e)
+        Unit
     }
 
     fun setZoom(value: Float) {
         zoom = value.coerceAtLeast(1f)
-        refresh()
+        handler.post(::again)
     }
 
     fun setTorch(on: Boolean) {
         torch = on
-        refresh()
+        handler.post(::again)
     }
 
-    /** [held] is how the phone is held, as one of the Surface rotations. */
+    /**
+     * Changes into the high-speed session and records. [held] is how the phone is held, as a Surface rotation. [done]
+     * gets null once it is running; a speed the camera refuses is reported to onRefused instead.
+     */
     fun record(held: Int, done: (error: String?) -> Unit) = handler.post {
+        val d = device
+        val s = show()
+        if (d == null || s == null || fast) {
+            main.post { done("camera is not ready") }
+            return@post
+        }
         try {
-            val sensor = traits.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
-            val front = traits.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_FRONT
+            val sensor = traits?.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+            val front = traits?.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_FRONT
             val turn = (sensor + (if (front) held * 90 else -held * 90) + 360) % 360
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "SLOW_${PhotoSaver.stamp()}.mp4")
@@ -328,25 +281,68 @@ class SlowCamera(
             uri = target
             val fd = context.contentResolver.openFileDescriptor(target, "rw") ?: throw IllegalStateException("cannot write")
             file = fd
-            val r = prepare(input ?: throw IllegalStateException("camera is closed"), turn) { it.setOutputFile(fd.fileDescriptor) }
-            recorder = r
-            r.start()
-            repeat()
-            main.post { done(null) }
+            recorder = prepare(turn, fd)
         } catch (e: Exception) {
             Log.e(TAG, "record", e)
             finish(keep = false)
             main.post { done(e.message ?: e.javaClass.simpleName) }
+            return@post
+        }
+        val into = recorder?.surface ?: return@post
+        fast = true
+        started = done
+        light = known(speed)
+        checks = 0
+        ignored = 0
+        seed()
+        val callback = object : CameraCaptureSession.StateCallback() {
+            override fun onConfigured(c: CameraCaptureSession) {
+                if (closed || !fast) return
+                session = c
+                frames = 0
+                try {
+                    recorder?.start()
+                    repeat()
+                } catch (e: Exception) {
+                    back(e.message ?: e.javaClass.simpleName)
+                    return
+                }
+                val go = started
+                started = null
+                main.post { go?.invoke(null) }
+                main.postDelayed(watch, 400)
+                // Some cameras accept everything and then send nothing.
+                handler.postDelayed({ if (fast && c === session && frames == 0) back("no pictures") }, 3000)
+            }
+
+            override fun onConfigureFailed(c: CameraCaptureSession) = back("not accepted by the camera")
+        }
+        try {
+            session = null
+            @Suppress("DEPRECATION")
+            if (speed.burst) d.createConstrainedHighSpeedCaptureSession(listOf(s, into), callback, handler)
+            else d.createCaptureSession(listOf(s, into), callback, handler)
+        } catch (e: Exception) {
+            back(e.message ?: e.javaClass.simpleName)
         }
     }
 
+    /** Refused while the camera itself is still alive. */
+    private fun back(why: String) {
+        val alive = fast
+        refuse(why)
+        if (alive && !closed) calm()
+    }
+
     fun stopRecording(done: (saved: Boolean) -> Unit) = handler.post {
-        val ok = finish(keep = true)
         try {
-            if (!closed) repeat()
+            session?.stopRepeating()
         } catch (e: Exception) {
-            Log.w(TAG, "back to preview", e)
+            Log.w(TAG, "stop", e)
         }
+        val ok = finish(keep = true)
+        fast = false
+        calm()
         main.post { done(ok) }
     }
 
@@ -355,13 +351,17 @@ class SlowCamera(
         recorder = null
         var ok = keep && r != null
         try {
-            r?.stop()
+            if (r != null) r.stop()
         } catch (e: RuntimeException) {
             // Nothing was recorded, usually because it was stopped right away.
             ok = false
         }
         r?.release()
-        file?.close()
+        try {
+            file?.close()
+        } catch (e: java.io.IOException) {
+            ok = false
+        }
         file = null
         uri?.let {
             if (ok) ok = plays(it)
@@ -374,14 +374,94 @@ class SlowCamera(
 
     /** A recorder can end without complaint and still have written no pictures. */
     private fun plays(video: Uri): Boolean = try {
-        val m = android.media.MediaMetadataRetriever()
+        val m = MediaMetadataRetriever()
         m.setDataSource(context, video)
-        val length = m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        val length = m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
         m.release()
         length > 0
     } catch (e: Exception) {
         Log.w(TAG, "check", e)
         false
+    }
+
+    // ---------------------------------------------------------------- light while recording
+
+    private val longest = 980_000_000L / speed.fps
+    private val isoTop get() = minOf(traits?.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)?.upper ?: 3200, 12800)
+
+    /** The light the ordinary picture needed, as far as it is possible at this speed. */
+    private fun wanted() = minOf(calmTotal, isoTop.toDouble() * longest)
+
+    private fun split(total: Double) {
+        ownExposure = (total / 100).toLong().coerceIn(50_000L, longest)
+        ownIso = (total / ownExposure).toInt().coerceIn(100, maxOf(100, isoTop))
+    }
+
+    private fun seed() = split(wanted())
+
+    private val watch: Runnable = object : Runnable {
+        override fun run() {
+            if (closed || !fast) return
+            val small = view.getBitmap(24, 24)
+            if (small != null) {
+                val px = IntArray(576)
+                small.getPixels(px, 0, 24, 0, 0, 24, 24)
+                small.recycle()
+                val bright = px.sumOf { luma(it).toDouble() }.toFloat() / px.size
+                handler.post { judge(bright) }
+            }
+            main.postDelayed(this, 300)
+        }
+    }
+
+    private fun judge(bright: Float) {
+        if (closed || !fast || session == null || frames == 0) return
+        val now = iso.toDouble() * exposure
+        when (light) {
+            Light.AUTO -> {
+                if (bright > 0.2f || now > 0.35 * wanted()) {
+                    checks = 0
+                    return
+                }
+                if (++checks < 2) return
+                light = Light.MANUAL
+                seed()
+                checks = 0
+                Log.i(TAG, "slow motion is dark ($bright, ISO $iso, ${exposure / 1000} us): setting ISO $ownIso, ${ownExposure / 1000} us")
+                again()
+            }
+            Light.MANUAL -> {
+                if (now < 0.35 * ownIso * ownExposure && bright < 0.2f) {
+                    if (++ignored >= 4) {
+                        Log.i(TAG, "slow motion ignores our exposure")
+                        light = Light.BOOST
+                        remember(speed, light)
+                        again()
+                    }
+                    return
+                }
+                ignored = 0
+                remember(speed, light)
+                // Our own exposure meter, with the eye's response in mind.
+                val wish = (0.42f / bright.coerceAtLeast(0.02f)).let { it * it }.coerceIn(0.5f, 2.5f)
+                if (wish in 0.75f..1.35f) return
+                val before = ownIso to ownExposure
+                split((ownIso.toDouble() * ownExposure * wish).coerceIn(100.0 * 50_000, isoTop.toDouble() * longest))
+                if (before != ownIso to ownExposure) again()
+            }
+            Light.BOOST -> Unit
+        }
+    }
+
+    private fun store() = context.getSharedPreferences("slow", Context.MODE_PRIVATE)
+
+    private fun known(s: Speed): Light {
+        val name = store().getString("light ${key(s)}", null)
+        return Light.values().firstOrNull { it.name == name } ?: Light.AUTO
+    }
+
+    private fun remember(s: Speed, l: Light) {
+        if (known(s) != l) store().edit().putString("light ${key(s)}", l.name).apply()
     }
 
     /** Waits until the camera is free again, so that the normal camera can have it. */
@@ -395,7 +475,6 @@ class SlowCamera(
                 session?.close()
                 device?.close()
                 preview?.release()
-                input?.release()
             } catch (e: Exception) {
                 Log.w(TAG, "close", e)
             }
@@ -410,8 +489,15 @@ class SlowCamera(
     companion object {
         private const val TAG = "LumaCam"
 
-        /** What worked before on this phone. */
-        private val known = java.util.concurrent.ConcurrentHashMap<Speed, Light>()
+        private fun key(s: Speed) = "${s.camera}/${s.fps}/${s.size.height}"
+
+        /** Speeds that failed here are not offered again, because one can take the phone's whole camera down for a while. */
+        fun refused(context: Context, s: Speed): Boolean =
+            (Build.MODEL.startsWith("NX659J") && s.fps >= 480) ||
+                context.getSharedPreferences("slow", Context.MODE_PRIVATE).getBoolean("refused ${key(s)}", false)
+
+        fun refuse(context: Context, s: Speed) =
+            context.getSharedPreferences("slow", Context.MODE_PRIVATE).edit().putBoolean("refused ${key(s)}", true).apply()
 
         /** The speeds worth trying for [camera], slowest first, each with its best picture size. */
         fun speeds(context: Context, camera: String, testing: Boolean = false): List<Speed> {
@@ -425,10 +511,7 @@ class SlowCamera(
             val sizes = (map.highSpeedVideoSizes ?: emptyArray())
                 .filter { it.width * 9 == it.height * 16 && it.height in 720..1080 }.sortedByDescending { it.height }
             for (s in sizes) for (r in map.getHighSpeedVideoFpsRangesFor(s)) {
-                if (r.lower == r.upper && r.upper >= 60) {
-                    val idle = map.getHighSpeedVideoFpsRangesFor(s).filter { it.upper == r.upper && it.lower < r.upper }.minByOrNull { it.lower }
-                    found.putIfAbsent(r.upper, Speed(camera, r.upper, s, true, r, idle = idle))
-                }
+                if (r.lower == r.upper && r.upper >= 60) found.putIfAbsent(r.upper, Speed(camera, r.upper, s, true, r))
             }
             // An ordinary session at 60 (some phones: 120) frames also gives slow motion.
             val usual = c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES) ?: emptyArray()
@@ -441,7 +524,11 @@ class SlowCamera(
                 found.putIfAbsent(r.upper, Speed(camera, r.upper, size, false, r))
             }
             if (testing && found.isEmpty() && plain.isNotEmpty()) {
-                return listOf(Speed(camera, 30, plain.last(), false, usual.maxByOrNull { it.lower } ?: Range(15, 30), play = 15))
+                // The 60 is a trap: emulators refuse it, which shows whether the way back works.
+                return listOf(
+                    Speed(camera, 30, plain.last(), false, usual.maxByOrNull { it.lower } ?: Range(15, 30), play = 15),
+                    Speed(camera, 60, plain.last(), true, Range(60, 60)),
+                )
             }
             return found.values.toList()
         }

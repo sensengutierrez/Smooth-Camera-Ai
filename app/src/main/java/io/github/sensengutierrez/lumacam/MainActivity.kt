@@ -545,8 +545,14 @@ class MainActivity : ComponentActivity() {
         bound()
     }
 
-    /** Every way this phone has of filming fast; the first use of one that fails takes it off the list. */
-    private val slowBad = HashSet<SlowCamera.Speed>()
+    /** What each camera offered when it last answered; right after a camera crash it may not answer at all. */
+    private val slowSeen = HashMap<String, List<SlowCamera.Speed>>()
+
+    private fun speedsOf(id: String): List<SlowCamera.Speed> {
+        val found = SlowCamera.speeds(this, id, BuildConfig.DEBUG)
+        if (found.isNotEmpty()) slowSeen[id] = found
+        return (slowSeen[id] ?: emptyList()).filter { !SlowCamera.refused(this, it) }
+    }
 
     private fun slowSpeeds(): List<SlowCamera.Speed> {
         val main = try {
@@ -555,19 +561,19 @@ class MainActivity : ComponentActivity() {
         } catch (e: IllegalArgumentException) {
             null
         } ?: return emptyList()
+        val own = speedsOf(main)
+        if (own.isNotEmpty() || front) return own
         // Some phones put the fast mode of the main lens on a number of its own.
-        val twins = if (front) emptyList() else (2..9).map(Int::toString).filter { id ->
+        return (2..9).map(Int::toString).filter { id ->
             val c = traits(id)
             id != main && c?.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_BACK &&
                 mainFocal > 0 && abs((fieldFactor(c) ?: 0f) * 43.27f / mainFocal - 1) < 0.1f
-        }
-        return (listOf(main) + twins).flatMap { SlowCamera.speeds(this, it, BuildConfig.DEBUG) }
-            .filter { it !in slowBad }.sortedWith(compareBy({ it.fps }, { if (it.burst) 0 else 1 })).distinctBy { it.fps }
+        }.map(::speedsOf).firstOrNull { it.isNotEmpty() } ?: emptyList()
     }
 
     private fun startSlow() {
         val wide = if (front) null else backLenses.firstOrNull { it.ratio in 0.3f..0.85f && it.parent == null }?.id
-        val wideSpeeds = wide?.let { SlowCamera.speeds(this, it, BuildConfig.DEBUG) }?.filter { it !in slowBad } ?: emptyList()
+        val wideSpeeds = wide?.let(::speedsOf) ?: emptyList()
         slowMin = if (wideSpeeds.isEmpty()) 1f else ZoomPlan.WIDEST
         slowWide = slowMin < 1f && zoom < 0.995f
         val speeds = if (slowWide) wideSpeeds else slowSpeeds()
@@ -578,7 +584,7 @@ class MainActivity : ComponentActivity() {
         zoom = zoom.coerceAtLeast(slowMin)
         val speed = speeds.minByOrNull { abs(it.fps - prefs.slowFps) }
         if (speed == null) {
-            say("Slow motion did not start on this camera.\nPlease send the lens info from Settings.")
+            say("This camera has no slow motion that works here.\nPlease send the lens info from Settings.")
             buildOptions()
             syncUi()
             return
@@ -595,8 +601,19 @@ class MainActivity : ComponentActivity() {
                 syncUi()
             },
             onFail = { why ->
+                prefs.lensReport += "\nSlow motion view on camera ${speed.camera}: $why"
+                slowReady = false
+                say("The camera does not answer. Close LumaCam and open it again, or restart the phone.")
+                syncUi()
+            },
+            onRefused = { why ->
                 prefs.lensReport += "\nSlow motion ${speed.fps}@${speed.size.height}p on camera ${speed.camera}: $why"
-                slowBad += speed
+                SlowCamera.refuse(this, speed)
+                slowRolling = false
+                slowReady = false
+                val next = slowSpeeds().minByOrNull { abs(it.fps - speed.fps) }
+                if (next != null) prefs.slowFps = next.fps
+                toast(if (next == null) "This camera refuses slow motion" else "${speed.fps} fps is refused by this phone. Switched to ${next.fps} fps, press again.")
                 bind()
             },
             onLight = { i, s ->
@@ -615,6 +632,7 @@ class MainActivity : ComponentActivity() {
         slowReady = false
         slowRolling = false
         slowView.visibility = View.GONE
+        shutter.isEnabled = true
     }
 
     private val slowClock = object : Runnable {
@@ -629,9 +647,12 @@ class MainActivity : ComponentActivity() {
     private fun recordSlow() {
         val cam = slow ?: return
         slowRolling = true
-        slowSince = android.os.SystemClock.elapsedRealtime()
+        shutter.isEnabled = false
+        say("Starting slow motion…")
         syncUi()
         cam.record(held) { error ->
+            shutter.isEnabled = true
+            slowSince = android.os.SystemClock.elapsedRealtime()
             if (error != null) {
                 slowRolling = false
                 say(null)
