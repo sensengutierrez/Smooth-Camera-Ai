@@ -152,25 +152,6 @@ fun Context.sliderRow(
     addView(value, lp(dp(76), WRAP))
 }
 
-/** Sizes itself to the largest centred box of the given width:height ratio. */
-class RatioFrame(context: Context) : FrameLayout(context) {
-    var ratio = 3f / 4f
-        set(v) {
-            field = v
-            requestLayout()
-        }
-
-    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        val w = MeasureSpec.getSize(widthSpec)
-        val h = MeasureSpec.getSize(heightSpec)
-        val tw = minOf(w, (h * ratio).toInt())
-        val th = minOf(h, (tw / ratio).toInt())
-        super.onMeasure(
-            MeasureSpec.makeMeasureSpec(tw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(th, MeasureSpec.EXACTLY),
-        )
-    }
-}
-
 /** Rule-of-thirds lines plus the tap-to-focus ring. */
 class OverlayView(context: Context) : View(context) {
     var grid = false

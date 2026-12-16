@@ -69,23 +69,29 @@ def mode(m, wait=5):
         i += 1 if j > i else -1
         tap(order[i], 4)
     mode.now = m; time.sleep(wait)
-mode.now = "PHOTO"
+mode.now = "PHOTO"; mode.shape = "4:3"
 shot("01_start")
 tap("All controls"); shot("02_menu"); tap("All controls", 1)
 tap("AI and style"); tap("iPhone style"); shot("03_style"); tap("AI and style", 1)
 tap("Take photo", 15); note("style:\n" + media())
 mode("PORTRAIT"); shot("04_portrait_ai"); tap("Take photo", 20)
-tap("Focus spot", 3); shot("05_portrait_spot")
+tap("Blur settings", 2); shot("04b_portrait_panel"); tap("Focus spot", 3); shot("05_portrait_spot")
 adb("shell", "input", "tap", "300", "500"); time.sleep(1); adb("shell", "input", "tap", "300", "500"); time.sleep(3)
 shot("06_spot_moved"); tap("Take photo", 15)
 mode("NIGHT"); shot("07_night"); tap("Take photo", 30); shot("08_night_done"); note("photos:\n" + media())
 mode("VIDEO"); rec("09_video")
 mode("CINEMATIC"); shot("10_cinematic"); rec("11_cinematic_rec")
-mode("SLO-MO"); shot("12_slow")
+mode("SLO-MO"); shot("12_slow"); rec("12b_slow_rec", 9); tap("Zoom 2×", 3); shot("12c_slow_zoom")
 mode("TIME-LAPSE"); shot("13_lapse"); tap("5×", 2)
 rec("14_lapse_rec", 40); note("video:\n" + media())
-mode("PHOTO"); tap("Switch camera", 6); mode("PORTRAIT"); tap("AI subject", 4); shot("15_front_portrait")
+mode("PHOTO"); tap("Switch camera", 6); mode("PORTRAIT"); tap("AI", 4); shot("15_front_portrait")
 tap("Take photo", 20); tap("Switch camera", 5); mode("PHOTO")
+for s in ("Full", "16:9", "1:1", "4:3"):
+    if mode.shape != s:
+        tap("Shape " + mode.shape, 2)
+        if s == "Full": shot("15b_shapes")
+        tap("Shape " + s, 6); shot("15c_" + s.replace(":", "x")); tap("Take photo", 9); mode.shape = s
+mode("VIDEO"); tap("Shape 16:9", 2); tap("Shape 1:1", 6); rec("15d_square_video"); tap("Shape 1:1", 2); tap("Shape Full", 6); rec("15e_full_video"); tap("Shape Full", 2); tap("Shape 16:9", 5); mode("PHOTO")
 tap("Lens effects", 2); tap("Planet", 4); shot("16_planet")
 tap("Tunnel", 3); tap("Lens effects", 2); shot("16a_tunnel"); tap("Take photo", 12); tap("Lens effects", 2)
 tap("Fisheye", 3); tap("Dark corners", 3); tap("Lens effects", 2); shot("16b_fish_dark"); tap("Take photo", 12); tap("Lens effects", 2)

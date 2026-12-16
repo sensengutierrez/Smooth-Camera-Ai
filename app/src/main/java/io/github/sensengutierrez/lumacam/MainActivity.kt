@@ -20,7 +20,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
-import android.util.Range
+import android.util.Rational
 import android.util.Size
 import android.view.GestureDetector
 import android.view.Gravity
@@ -49,20 +49,17 @@ import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.DynamicRange
-import androidx.camera.core.ExperimentalSessionConfig
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.MirrorMode
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.ViewPort
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.video.ExperimentalHighSpeedVideo
 import androidx.camera.video.FallbackStrategy
-import androidx.camera.video.HighSpeedVideoSessionConfig
 import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
@@ -117,6 +114,13 @@ class MainActivity : ComponentActivity() {
     private var spotY = 0.45f
     private var world: WorldShot? = null
     private var slowRates = emptyList<Int>()
+    private var slow: SlowCamera? = null
+    private var slowReady = false
+    private var slowRolling = false
+    private var slowSince = 0L
+    private val rolling get() = recording != null || slowRolling
+    private var boundShape = 0f
+    private var shapesOpen = false
     @Volatile private var framesSeen = 0
     private var fx = Fx.NONE
     private var developing = 0
@@ -146,7 +150,11 @@ class MainActivity : ComponentActivity() {
     @Volatile private var lastIso = 100
     @Volatile private var lastShutterNs = 10_000_000L
 
-    private lateinit var frame: RatioFrame
+    private lateinit var root: FrameLayout
+    private lateinit var stage: FrameLayout
+    private lateinit var frame: FrameLayout
+    private lateinit var slowView: android.view.TextureView
+    private lateinit var shapeBox: LinearLayout
     private lateinit var previewView: PreviewView
     private lateinit var overlay: OverlayView
     private lateinit var message: TextView
@@ -200,7 +208,7 @@ class MainActivity : ComponentActivity() {
     private val rotationListener by lazy {
         object : OrientationEventListener(this) {
             override fun onOrientationChanged(deg: Int) {
-                if (deg == ORIENTATION_UNKNOWN || recording != null) return
+                if (deg == ORIENTATION_UNKNOWN || rolling) return
                 val rotation = when (deg) {
                     in 45 until 135 -> Surface.ROTATION_270
                     in 135 until 225 -> Surface.ROTATION_180
@@ -235,7 +243,7 @@ class MainActivity : ComponentActivity() {
         refreshThumb()
         if (provider != null) {
             val changed = videoMode && (boundUhd != prefs.uhdVideo || boundStabilize != prefs.stabilize)
-            if (changed && recording == null) bind()
+            if ((changed || (mode == Mode.SLOW && slow == null)) && !rolling) bind()
         } else if (hasCamera()) {
             startCamera()
         }
@@ -248,6 +256,11 @@ class MainActivity : ComponentActivity() {
         cancelCountdown()
         recording?.stop()
         if (world != null) endWorld(keep = false)
+        if (slow != null) {
+            stopSlow()
+            message.removeCallbacks(slowClock)
+            say(null)
+        }
     }
 
     override fun onDestroy() {
@@ -341,7 +354,9 @@ class MainActivity : ComponentActivity() {
             val side = if (c?.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_FRONT) " front" else ""
             "$id (${c?.let(::fieldFactor)?.let { "${(it * 43.27f).roundToInt()} mm" } ?: "?"}$side)"
         }
-        return listed + more("Inside other cameras", parts) + more("Not listed by the phone", hidden)
+        val fast = (listOf("0") + (known + hidden).filter { it != "0" && it != "1" }).distinct()
+            .joinToString("\n") { "Slow motion, " + SlowCamera.describe(this, it) }
+        return listed + more("Inside other cameras", parts) + more("Not listed by the phone", hidden) + "\n" + fast
     }
 
     private val cameras by lazy { getSystemService(CameraManager::class.java) }
@@ -403,21 +418,33 @@ class MainActivity : ComponentActivity() {
 
     /** A lens inside another camera can fail without any error, just by sending no pictures. */
     private val lensCheck = Runnable {
-        if (lensId != null && framesSeen == 0 && recording == null && !isDestroyed) dropLens()
+        if (lensId != null && framesSeen == 0 && !rolling && !isDestroyed) dropLens()
     }
 
     private fun bind() {
         val p = provider ?: return
         resetPro()
+        stopSlow()
         p.unbindAll()
         camera = null
         framesSeen = 0
         info.removeCallbacks(lensCheck)
         if (lensId != null) info.postDelayed(lensCheck, 4000)
-        val ratio = if (videoMode) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+        // Square and 4:3 video come from the taller picture.
+        val tallVideo = videoMode && boundShape > 0.6f
+        val ratio = if (videoMode && !tallVideo) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
         else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
         val resolution = ResolutionSelector.Builder().setAspectRatioStrategy(ratio).build()
-        frame.ratio = if (videoMode) 9f / 16f else 3f / 4f
+        boundShape = shape()
+        placeFrame()
+        previewView.visibility = if (mode == Mode.SLOW) View.INVISIBLE else View.VISIBLE
+        if (mode == Mode.SLOW) {
+            imageCapture = null
+            videoCapture = null
+            preview = null
+            startSlow()
+            return
+        }
 
         val previewBuilder = Preview.Builder().setResolutionSelector(resolution)
         Camera2Interop.Extender(previewBuilder).setSessionCaptureCallback(
@@ -436,32 +463,20 @@ class MainActivity : ComponentActivity() {
         // The emulator test can switch the effect off to tell its own camera problems from ours.
         if (!(BuildConfig.DEBUG && intent.getBooleanExtra("plain", false))) group.addEffect(effect)
         preview = pv
+        // One crop for the viewfinder, photos and video alike.
+        if (abs(boundShape - (if (videoMode && !tallVideo) 9f / 16f else 3f / 4f)) > 0.01f) {
+            group.setViewPort(
+                ViewPort.Builder(Rational((boundShape * 3000).roundToInt(), 3000), Surface.ROTATION_0).build(),
+            )
+        }
         imageCapture = null
         videoCapture = null
-        slowRates = emptyList()
-        if (mode == Mode.SLOW) {
-            camera = try {
-                bindSlow(p, pv)
-            } catch (e: Exception) {
-                Log.e(TAG, "slow motion", e)
-                null
-            }
-            if (camera != null) {
-                say(null)
-                bound()
-                return
-            }
-            videoCapture = null
-            slowRates = emptyList()
-            p.unbindAll()
-            say("This phone does not offer slow motion to apps")
-        }
         if (videoMode) {
             boundUhd = prefs.uhdVideo
             boundStabilize = prefs.stabilize
             val wanted = if (boundUhd) listOf(Quality.UHD, Quality.FHD, Quality.HD) else listOf(Quality.FHD, Quality.HD)
             val recorder = Recorder.Builder()
-                .setAspectRatio(AspectRatio.RATIO_16_9)
+                .setAspectRatio(if (tallVideo) AspectRatio.RATIO_4_3 else AspectRatio.RATIO_16_9)
                 .setQualitySelector(
                     QualitySelector.fromOrderedList(wanted, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)),
                 ).build()
@@ -474,7 +489,7 @@ class MainActivity : ComponentActivity() {
                 // The AI's outline is found in the mirrored preview, so the video has to match it.
                 .setMirrorMode(if (mode == Mode.CINEMATIC) MirrorMode.MIRROR_MODE_ON_FRONT_ONLY else MirrorMode.MIRROR_MODE_OFF)
                 .build()
-            if (mode != Mode.SLOW) videoCapture = vc
+            videoCapture = vc
             group.addUseCase(vc)
         } else {
             val ic = ImageCapture.Builder()
@@ -498,30 +513,110 @@ class MainActivity : ComponentActivity() {
         bound()
     }
 
-    /** Slow motion runs on a special camera session without our live effects. Null when the phone has none. */
-    @kotlin.OptIn(ExperimentalSessionConfig::class, ExperimentalHighSpeedVideo::class)
-    private fun bindSlow(p: ProcessCameraProvider, pv: Preview): Camera? {
-        val info = p.getCameraInfo(selector())
-        val caps = Recorder.getHighSpeedVideoCapabilities(info) ?: return null
-        fun video(q: Quality) = VideoCapture.withOutput(Recorder.Builder().setQualitySelector(QualitySelector.from(q)).build())
-        // Every speed with the best picture size that reaches it.
-        val best = sortedMapOf<Int, Pair<Quality, Range<Int>>>()
-        for (q in listOf(Quality.FHD, Quality.HD, Quality.SD).filter { it in caps.getSupportedQualities(DynamicRange.SDR) }) {
-            val probe = HighSpeedVideoSessionConfig.Builder(video(q)).setPreview(pv).setSlowMotionEnabled(true).build()
-            for (r in info.getSupportedFrameRateRanges(probe)) {
-                if (r.lower == r.upper && r.upper >= 60) best.putIfAbsent(r.upper, q to r)
+    /** Every way this phone has of filming fast; the first use of one that fails takes it off the list. */
+    private val slowBad = HashSet<SlowCamera.Speed>()
+
+    private fun slowSpeeds(): List<SlowCamera.Speed> {
+        val main = try {
+            provider?.getCameraInfo(if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA)
+                ?.let { Camera2CameraInfo.from(it).cameraId }
+        } catch (e: IllegalArgumentException) {
+            null
+        } ?: return emptyList()
+        // Some phones put the fast mode of the main lens on a number of its own.
+        val twins = if (front) emptyList() else (2..9).map(Int::toString).filter { id ->
+            val c = traits(id)
+            id != main && c?.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_BACK &&
+                mainFocal > 0 && abs((fieldFactor(c) ?: 0f) * 43.27f / mainFocal - 1) < 0.1f
+        }
+        return (listOf(main) + twins).flatMap { SlowCamera.speeds(this, it, BuildConfig.DEBUG) }
+            .filter { it !in slowBad }.sortedWith(compareBy({ it.fps }, { if (it.burst) 0 else 1 })).distinctBy { it.fps }
+    }
+
+    private fun startSlow() {
+        val speeds = slowSpeeds()
+        slowRates = speeds.map { it.fps }
+        lensId = null
+        plan = ZoomPlan(null, 1f, ZoomPlan.MAX, canStretch = false)
+        dial.stops = plan.stops
+        zoom = zoom.coerceAtLeast(1f)
+        val speed = speeds.minByOrNull { abs(it.fps - prefs.slowFps) }
+        if (speed == null) {
+            say("Slow motion did not start on this camera.\nPlease send the lens info from Settings.")
+            buildOptions()
+            syncUi()
+            return
+        }
+        slowView.visibility = View.VISIBLE
+        slowReady = false
+        say("Starting…")
+        slow = SlowCamera(this, slowView, speed,
+            onReady = {
+                slowReady = true
+                say(null)
+                applyFlash()
+                setZoom(zoom)
+                syncUi()
+            },
+            onFail = { why ->
+                prefs.lensReport += "\nSlow motion ${speed.fps}@${speed.size.height}p on camera ${speed.camera}: $why"
+                slowBad += speed
+                bind()
+            },
+            onLight = { i, s ->
+                lastIso = i
+                lastShutterNs = s
+            },
+        ).also { it.open() }
+        buildZoomRow()
+        buildOptions()
+        syncUi()
+    }
+
+    private fun stopSlow() {
+        slow?.close()
+        slow = null
+        slowReady = false
+        slowRolling = false
+        slowView.visibility = View.GONE
+    }
+
+    private val slowClock = object : Runnable {
+        override fun run() {
+            if (!slowRolling) return
+            val s = (android.os.SystemClock.elapsedRealtime() - slowSince) / 1000
+            say(String.format(Locale.US, "●  %02d:%02d  ·  slow", s / 60, s % 60))
+            message.postDelayed(this, 1000)
+        }
+    }
+
+    private fun recordSlow() {
+        val cam = slow ?: return
+        slowRolling = true
+        slowSince = android.os.SystemClock.elapsedRealtime()
+        syncUi()
+        cam.record(held) { error ->
+            if (error != null) {
+                slowRolling = false
+                say(null)
+                toast("Slow motion failed: $error")
+                syncUi()
+            } else {
+                slowClock.run()
             }
         }
-        if (best.isEmpty()) return null
-        slowRates = best.keys.toList()
-        val fps = slowRates.minByOrNull { abs(it - prefs.slowFps) } ?: return null
-        val (quality, range) = best.getValue(fps)
-        val vc = video(quality)
-        val config = HighSpeedVideoSessionConfig.Builder(vc).setPreview(pv)
-            .setFrameRateRange(range).setSlowMotionEnabled(true).build()
-        val cam = p.bindToLifecycle(this, selector(), config)
-        videoCapture = vc
-        return cam
+    }
+
+    private fun endSlow() {
+        shutter.isEnabled = false
+        slow?.stopRecording { saved ->
+            slowRolling = false
+            shutter.isEnabled = true
+            say(null)
+            if (!saved) toast("Too short, nothing was saved")
+            syncUi()
+            refreshThumb()
+        }
     }
 
     private fun bound() {
@@ -542,6 +637,7 @@ class MainActivity : ComponentActivity() {
             2 -> ImageCapture.FLASH_MODE_ON
             else -> ImageCapture.FLASH_MODE_OFF
         }
+        slow?.setTorch(flash == 2)
         val cam = camera ?: return
         if (cam.cameraInfo.hasFlashUnit()) cam.cameraControl.enableTorch(videoMode && flash == 2)
     }
@@ -553,16 +649,18 @@ class MainActivity : ComponentActivity() {
             cancelCountdown()
             return
         }
-        if (recording != null) {
-            shutter.isEnabled = false
-            recording?.stop()
+        if (rolling) {
+            if (slowRolling) endSlow() else {
+                shutter.isEnabled = false
+                recording?.stop()
+            }
             return
         }
         if (world != null) {
             endWorld(keep = true)
             return
         }
-        if (camera == null || saving) return
+        if (saving || (camera == null && !slowReady)) return
         if (prefs.lutId != null && lut == null) {
             toast("LUT is still loading")
             return
@@ -597,7 +695,7 @@ class MainActivity : ComponentActivity() {
         big.visibility = View.GONE
     }
 
-    private fun fire() = if (mode == Mode.WORLD) startWorld() else if (videoMode) startRecording() else takePhoto()
+    private fun fire() = if (mode == Mode.WORLD) startWorld() else if (mode == Mode.SLOW) recordSlow() else if (videoMode) startRecording() else takePhoto()
 
     private fun lockLight(on: Boolean) {
         val cam = camera ?: return
@@ -830,7 +928,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 developing--
-                if (developing == 0 && recording == null) say(null)
+                if (developing == 0 && !rolling) say(null)
                 if (remark != null) toast(remark)
                 refreshThumb()
             }
@@ -859,10 +957,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("MissingPermission")
     private fun startRecording() {
         val vc = videoCapture
-        if (vc == null) {
-            if (mode == Mode.SLOW) toast("This phone does not offer slow motion to apps")
-            return
-        }
+        if (vc == null) return
         val speed = if (mode == Mode.LAPSE) prefs.lapseSpeed else 0
         processor.prepareLapse(speed)
         val values = ContentValues().apply {
@@ -874,7 +969,7 @@ class MainActivity : ComponentActivity() {
             .setContentValues(values).build()
         var pending = vc.output.prepareRecording(this, options)
         // Sound cannot be sped up or slowed down along with the picture.
-        if (mode == Mode.LAPSE || mode == Mode.SLOW) Unit
+        if (mode == Mode.LAPSE) Unit
         else if (hasMic()) pending = pending.withAudioEnabled() else toast("Recording without sound (no microphone permission)")
         recording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
             when (event) {
@@ -1321,12 +1416,16 @@ class MainActivity : ComponentActivity() {
             Mode.SLOW -> slowRates
             else -> emptyList()
         }
-        optionRow.visibility = if (values.isEmpty() || recording != null) View.GONE else View.VISIBLE
+        if (mode.blurs) {
+            buildBlurOptions()
+            return
+        }
+        optionRow.visibility = if (values.isEmpty() || rolling) View.GONE else View.VISIBLE
         val now = if (mode == Mode.LAPSE) prefs.lapseSpeed else slowRates.minByOrNull { abs(it - prefs.slowFps) }
         for (v in values) {
             val name = if (mode == Mode.LAPSE) "$v×" else "$v fps"
             optionRow.addView(pill(name) {
-                if (recording != null) return@pill
+                if (rolling) return@pill
                 if (mode == Mode.LAPSE) {
                     prefs.lapseSpeed = v
                     buildOptions()
@@ -1339,6 +1438,87 @@ class MainActivity : ComponentActivity() {
                 background = if (v == now) glass(22, 0x40FFFFFF) else null
                 setPadding(dp(4), 0, dp(4), 0)
             }, lp(if (mode == Mode.LAPSE) dp(48) else dp(72), dp(44)))
+        }
+    }
+
+    /** The kinds of blur stay in reach all the time; the last button opens the sliders. */
+    private fun buildBlurOptions() {
+        fun add(text: String, on: Boolean, width: Int, action: () -> Unit) = optionRow.addView(pill(text, action).apply {
+            highlight(on)
+            background = if (on) glass(22, 0x40FFFFFF) else null
+            setPadding(dp(4), 0, dp(4), 0)
+        }, lp(dp(width), dp(44)))
+        fun kind(text: String, value: Int) = add(text, prefs.blurMode == value, 62) {
+            prefs.blurMode = value
+            applyDof()
+            buildOptions()
+            if (panel == Panel.BLUR) showPanel(Panel.BLUR)
+        }
+        kind("AI", 0)
+        kind("Spot", 1)
+        kind("Off", 2)
+        add("Blur settings", panel == Panel.BLUR, 110) { togglePanel(Panel.BLUR) }
+        optionRow.visibility = if (rolling) View.GONE else View.VISIBLE
+    }
+
+    /** Width over height of the picture as seen on the upright phone. */
+    private fun shape(m: Mode = mode): Float = when {
+        m == Mode.WORLD -> 3f / 4f
+        m == Mode.SLOW -> 9f / 16f
+        else -> when (if (m.video) prefs.videoShape else prefs.photoShape) {
+            0 -> {
+                val w = root.width - root.paddingLeft - root.paddingRight
+                val h = root.height - root.paddingTop - root.paddingBottom
+                if (w > 0 && h > 0) (w.toFloat() / h).coerceIn(0.4f, 0.75f) else 9f / 19.5f
+            }
+            1 -> 3f / 4f
+            2 -> 9f / 16f
+            else -> 1f
+        }
+    }
+
+    /** Puts the viewfinder between the controls when it fits there, and behind them when it is taller. */
+    private fun placeFrame() {
+        val w = root.width - root.paddingLeft - root.paddingRight
+        val h = root.height - root.paddingTop - root.paddingBottom
+        if (w <= 0 || h <= 0 || stage.height == 0) return
+        val r = if (boundShape > 0) boundShape else shape()
+        var fw = w
+        var fh = (w / r).roundToInt()
+        if (fh > h) {
+            fh = h
+            fw = (h * r).roundToInt()
+        }
+        val top = if (fh <= stage.height) stage.top + (stage.height - fh) / 2 else minOf(stage.top, h - fh)
+        val old = frame.layoutParams as FrameLayout.LayoutParams
+        if (old.width == fw && old.height == fh && old.topMargin == top) return
+        frame.layoutParams = FrameLayout.LayoutParams(fw, fh, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = top }
+    }
+
+    /** The picture-shape button at the side: shows the current one, opens into all four. */
+    private fun buildShapes() {
+        shapeBox.removeAllViews()
+        val now = if (videoMode) prefs.videoShape else prefs.photoShape
+        fun add(i: Int, action: () -> Unit) = shapeBox.addView(pill(SHAPES[i], action).apply {
+            contentDescription = "Shape ${SHAPES[i]}"
+            highlight(i == now)
+            background = if (shapesOpen && i == now) glass(22, 0x40FFFFFF) else null
+            setPadding(dp(2), 0, dp(2), 0)
+        }, lp(dp(50), dp(44)))
+        if (!shapesOpen) {
+            add(now) {
+                shapesOpen = true
+                buildShapes()
+            }
+            return
+        }
+        for (i in SHAPES.indices) add(i) {
+            shapesOpen = false
+            if (i != now && !rolling && !saving) {
+                if (videoMode) prefs.videoShape = i else prefs.photoShape = i
+                bind()
+            }
+            buildShapes()
         }
     }
 
@@ -1379,7 +1559,7 @@ class MainActivity : ComponentActivity() {
             Triple("Steady", R.drawable.ic_steady) { prefs.stabilize = !prefs.stabilize; rebindVideo() },
             Triple("Mirror", R.drawable.ic_flip) { prefs.mirrorSelfie = !prefs.mirrorSelfie; syncUi() },
             Triple("Settings", R.drawable.ic_settings) {
-                if (recording == null) startActivity(Intent(this, SettingsActivity::class.java))
+                if (!rolling) startActivity(Intent(this, SettingsActivity::class.java))
             },
         )
         for (part in all.chunked(4)) {
@@ -1401,7 +1581,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun rebindVideo() {
-        if (videoMode && recording == null) bind() else syncUi()
+        if (videoMode && !rolling) bind() else syncUi()
     }
 
     // ---------------------------------------------------------------- updates
@@ -1425,10 +1605,12 @@ class MainActivity : ComponentActivity() {
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
     private fun buildUi() {
-        val root = column().apply {
+        root = FrameLayout(this).apply {
             setBackgroundColor(INK)
             fitsSystemWindows = true
         }
+        // The viewfinder lies underneath, so that tall pictures can reach behind the controls.
+        val controls = column()
 
         // Top: live exposure on the left, quick switches in one glass capsule on the right.
         val top = row().apply { setPadding(dp(18), dp(6), dp(12), dp(6)) }
@@ -1446,10 +1628,11 @@ class MainActivity : ComponentActivity() {
         menuBtn = icon(R.drawable.ic_menu, "All controls") { togglePanel(Panel.MENU) }
         for (v in listOf(hdrBtn, flashBtn, aiBtn, lutBtn, fxBtn, menuBtn)) capsule.addView(v, lp(dp(44), dp(46)))
         top.addView(capsule, lp(WRAP, WRAP))
-        root.addView(top, lp(MATCH, WRAP))
+        controls.addView(top, lp(MATCH, WRAP))
 
-        val stage = FrameLayout(this)
-        frame = RatioFrame(this)
+        stage = FrameLayout(this)
+        frame = FrameLayout(this)
+        slowView = android.view.TextureView(this).apply { visibility = View.GONE }
         previewView = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
         overlay = OverlayView(this)
         message = label("", 15f).apply {
@@ -1467,9 +1650,14 @@ class MainActivity : ComponentActivity() {
             highlight(true)
         }
         frame.addView(previewView, FrameLayout.LayoutParams(MATCH, MATCH))
+        frame.addView(slowView, FrameLayout.LayoutParams(MATCH, MATCH))
         frame.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
         frame.addView(big, FrameLayout.LayoutParams(MATCH, MATCH))
-        stage.addView(frame, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
+        root.addView(frame, FrameLayout.LayoutParams(MATCH, MATCH))
+        root.addView(controls, FrameLayout.LayoutParams(MATCH, MATCH))
+        stage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> root.post(::placeFrame) }
+        shapeBox = column().apply { background = glass(25, 0x8C101216.toInt()) }
+        stage.addView(shapeBox, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = dp(8) })
         val notes = column().apply { gravity = Gravity.CENTER_HORIZONTAL }
         notes.addView(message, lp(WRAP, WRAP, margin = dp(6)))
         notes.addView(updateBtn, lp(WRAP, WRAP, margin = dp(6)))
@@ -1504,10 +1692,10 @@ class MainActivity : ComponentActivity() {
         lower.addView(optionRow, lp(WRAP, WRAP))
         lower.addView(zoomControl, lp(MATCH, WRAP))
         stage.addView(lower, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
-        root.addView(stage, lp(MATCH, 0, 1f))
+        controls.addView(stage, lp(MATCH, 0, 1f))
 
         shutter = ShutterButton(this).apply { setOnClickListener { onShutter() } }
-        root.addView(shutter, LinearLayout.LayoutParams(dp(82), dp(82)).apply {
+        controls.addView(shutter, LinearLayout.LayoutParams(dp(82), dp(82)).apply {
             gravity = Gravity.CENTER_HORIZONTAL
             topMargin = dp(14)
             bottomMargin = dp(14)
@@ -1555,7 +1743,7 @@ class MainActivity : ComponentActivity() {
         bottom.addView(thumb, lp(dp(52), dp(52)))
         bottom.addView(modeScroll, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(12), 0, dp(12), 0) })
         bottom.addView(flipBtn, lp(dp(52), dp(52)))
-        root.addView(bottom, lp(MATCH, WRAP))
+        controls.addView(bottom, lp(MATCH, WRAP))
         setContentView(root)
         setupGestures()
         syncUi()
@@ -1565,7 +1753,7 @@ class MainActivity : ComponentActivity() {
     /** Refreshes the exposure readout once a second. */
     private val readout = object : Runnable {
         override fun run() {
-            info.text = if (camera == null) "" else "ISO $lastIso\n${shutterLabel(lastShutterNs)}"
+            info.text = if (camera == null && !slowReady) "" else "ISO $lastIso\n${shutterLabel(lastShutterNs)}"
             info.postDelayed(this, 1000)
         }
     }
@@ -1574,7 +1762,7 @@ class MainActivity : ComponentActivity() {
     private fun setupGestures() {
         val scale = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(d: ScaleGestureDetector): Boolean {
-                if (camera == null || mode == Mode.WORLD) return false
+                if ((camera == null && !slowReady) || mode == Mode.WORLD) return false
                 setZoom(zoom * d.scaleFactor)
                 if (panel == Panel.NONE) zoomControl.peek()
                 return true
@@ -1615,10 +1803,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setMode(next: Mode) {
-        if (next == mode || recording != null || saving || world != null) return
+        if (next == mode || rolling || saving || world != null) return
         cancelCountdown()
         // The turn is made with the back camera, and as wide as it goes.
-        val rebind = next.kind != mode.kind || (next == Mode.WORLD && front)
+        val rebind = next.kind != mode.kind || (next == Mode.WORLD && front) || shape(next) != boundShape
         if (next == Mode.WORLD) front = false
         mode = next
         if (developing == 0) say(null)
@@ -1627,7 +1815,8 @@ class MainActivity : ComponentActivity() {
             fx = Fx.NONE
         }
         applyFx()
-        showPanel(if (mode.blurs) Panel.BLUR else Panel.NONE)
+        shapesOpen = false
+        showPanel(Panel.NONE)
         buildOptions()
         if (provider != null && rebind) bind() else {
             camera?.let(::readZoomRange)
@@ -1687,8 +1876,15 @@ class MainActivity : ComponentActivity() {
 
     /** Brings lens, digital zoom and wide stretch in line with [zoom]. */
     private fun applyZoom() {
+        slow?.let {
+            zoom = zoom.coerceIn(1f, ZoomPlan.MAX)
+            it.setZoom(zoom)
+            dial.zoom = zoom
+            updateZoomChips()
+            return
+        }
         val cam = camera ?: return
-        val step = plan.at(zoom, lockedTo = if (recording != null || saving) lensId != null else null)
+        val step = plan.at(zoom, lockedTo = if (rolling || saving) lensId != null else null)
         zoom = step.zoom
         val lens = if (step.useWide) backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.id else null
         if (!front && lens != lensId) {
@@ -1709,7 +1905,7 @@ class MainActivity : ComponentActivity() {
 
     private fun buildZoomRow() {
         zoomRow.removeAllViews()
-        if (camera == null) return
+        if (camera == null && slow == null) return
         for (stop in plan.stops) {
             val v = pill("") { setZoom(stop) }.apply {
                 tag = stop
@@ -1736,7 +1932,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun syncUi() {
-        val busy = recording != null || world != null
+        val busy = rolling || world != null
         zoomControl.visibility = if (mode == Mode.WORLD) View.INVISIBLE else View.VISIBLE
         val photo = mode == Mode.PHOTO
         val flash = prefs.flash
@@ -1746,6 +1942,9 @@ class MainActivity : ComponentActivity() {
         hdrBtn.alpha = if (photo) 1f else 0.35f
         flashBtn.highlight(flashOn)
         val effects = mode != Mode.SLOW
+        shapeBox.visibility = if (busy || mode == Mode.SLOW || mode == Mode.WORLD || panel != Panel.NONE) View.GONE else View.VISIBLE
+        buildShapes()
+        if (mode.blurs) buildOptions()
         fun usable(v: View, on: Boolean) {
             v.isEnabled = on
             v.alpha = if (on) 1f else 0.35f
@@ -1816,6 +2015,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private val SHAPES = listOf("Full", "4:3", "16:9", "1:1")
         private const val NIGHT_SHOTS = 5
         private val LAPSE_SPEEDS = listOf(2, 5, 10, 15, 30, 60)
         private const val TAG = "LumaCam"

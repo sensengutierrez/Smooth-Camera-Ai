@@ -75,6 +75,13 @@ class Prefs(context: Context) {
     var curve: Int
         get() = p.getInt("fx_curve", 60)
         set(v) = p.edit { putInt("fx_curve", v) }
+    /** Picture shapes: 0 full screen, 1 4:3, 2 16:9, 3 square. */
+    var photoShape: Int
+        get() = p.getInt("photo_shape", 1)
+        set(v) = p.edit { putInt("photo_shape", v) }
+    var videoShape: Int
+        get() = p.getInt("video_shape", 2)
+        set(v) = p.edit { putInt("video_shape", v) }
     var lensReport: String
         get() = p.getString("lens_report", null) ?: ""
         set(v) = p.edit { putString("lens_report", v) }
