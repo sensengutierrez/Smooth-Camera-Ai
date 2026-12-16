@@ -17,9 +17,8 @@ android {
         minSdk = 29
         targetSdk = 34
         versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
+        versionName = "2.0.$buildNumber"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "REPO", "\"$repoSlug\"")
     }
 

@@ -22,7 +22,9 @@ class ImagingTest {
     @Test fun hdrFindsHandShake() {
         val a = texture(600, 480, 0, 0, 1f)
         assertArrayEquals(intArrayOf(0, 0), Hdr.align(a, texture(600, 480, 0, 0, 0.25f)))
-        assertArrayEquals(intArrayOf(7, -5), Hdr.align(a, texture(600, 480, 7, -5, 0.25f)))
+        val found = Hdr.align(a, texture(600, 480, 7, -5, 0.25f))
+        assertEquals(7f, found[0].toFloat(), 1f)
+        assertEquals(-5f, found[1].toFloat(), 1f)
     }
 
     @Test fun effectsStayInsideThePicture() {

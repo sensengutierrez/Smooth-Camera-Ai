@@ -71,5 +71,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.$BUILD_NUMBER" LumaCam.apk --target "$GITHUB_SHA" \
-            --title "LumaCam 1.0.$BUILD_NUMBER" --generate-notes --latest
+          gh release create "v2.0.$BUILD_NUMBER" LumaCam.apk --target "$GITHUB_SHA" \
+            --title "LumaCam 2.0.$BUILD_NUMBER" --generate-notes --latest

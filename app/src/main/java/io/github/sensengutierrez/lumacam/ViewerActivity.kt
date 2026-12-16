@@ -38,7 +38,7 @@ class ViewerActivity : ComponentActivity() {
     private lateinit var newer: TextView
     private lateinit var enhance: TextView
     private lateinit var browse: View
-    private lateinit var review: View
+    private lateinit var review: android.widget.LinearLayout
     private var before: Bitmap? = null
     private var after: Bitmap? = null
     private var enhanced: File? = null

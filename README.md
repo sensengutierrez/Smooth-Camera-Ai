@@ -1,6 +1,9 @@
 # LumaCam
 
-An Android camera with live LUT looks for photos and video, and manual controls. Android 10 or newer.
+An Android camera with live LUT looks for photos and video. Android 10 or newer.
+
+Portrait blur, three-shot HDR, AI Enhance, fisheye and planet lens effects (photo and video), and manual controls.
+The AI (Google ML Kit) runs on the phone; photos are not uploaded.
 
 - **Download:** newest APK under [Releases](../../releases/latest). The app offers later updates by itself.
 - **LUTs:** 3D `.cube` files. In the app: LUT, then + Add LUT. The folder is set in Settings.

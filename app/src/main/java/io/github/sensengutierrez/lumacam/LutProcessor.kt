@@ -21,8 +21,12 @@ import androidx.core.util.Consumer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executor
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sign
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 class LutEffect(processor: LutProcessor, onError: Consumer<Throwable>) :
@@ -57,6 +61,7 @@ class LutProcessor : SurfaceProcessor {
     private var spinning = false
     private var spin = 0f
     private var spinTime = 0L
+    private var uprightDegrees = 90
     private val texMatrix = FloatArray(16)
     private val outMatrix = FloatArray(16)
 
@@ -87,6 +92,20 @@ class LutProcessor : SurfaceProcessor {
         zoomOut = out
         spinning = spins
         if (!spins) spin = 0f
+    }
+
+    /** How far the sensor picture must be turned clockwise to stand upright, from how the phone is held. */
+    fun setUpright(degrees: Int) = handler.post { uprightDegrees = degrees }
+
+    /**
+     * Direction of "up" in an output, as (x, y) with y pointing up. Output buffers are not always upright: CameraX
+     * leaves the turning of shared preview and video buffers to whoever shows them.
+     */
+    private fun up(output: SurfaceOutput): FloatArray {
+        val a = Math.toRadians(uprightDegrees.toDouble())
+        val v = floatArrayOf(-sin(a).toFloat(), -cos(a).toFloat())
+        output.sensorToBufferTransform.mapVectors(v)
+        return if (abs(v[0]) > abs(v[1])) floatArrayOf(sign(v[0]), 0f) else floatArrayOf(0f, if (v[1] > 0) -1f else 1f)
     }
 
     /** The planet's current turn, so that a photo matches what was on screen. */
@@ -158,14 +177,14 @@ class LutProcessor : SurfaceProcessor {
                 continue
             }
             output.updateTransformMatrix(outMatrix, texMatrix)
-            draw(output.size.width, output.size.height)
+            draw(output.size.width, output.size.height, up(output))
             EGLExt.eglPresentationTimeANDROID(display, surface, texture.timestamp)
             EGL14.eglSwapBuffers(display, surface)
         }
         EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
     }
 
-    private fun draw(width: Int, height: Int) {
+    private fun draw(width: Int, height: Int, up: FloatArray) {
         GLES30.glViewport(0, 0, width, height)
         GLES30.glUseProgram(program)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -184,8 +203,11 @@ class LutProcessor : SurfaceProcessor {
         GLES30.glUniform3f(loc("uMin"), min[0], min[1], min[2])
         GLES30.glUniform3f(loc("uMax"), max[0], max[1], max[2])
         val side = minOf(width, height).toFloat()
-        val nx = width / side
-        val ny = height / side
+        val sideways = up[0] != 0f
+        val nx = (if (sideways) height else width) / side
+        val ny = (if (sideways) width else height) / side
+        GLES30.glUniform2f(loc("uUp"), up[0], up[1])
+        GLES30.glUniform2f(loc("uBuffer"), width / side, height / side)
         val corner = hypot(nx, ny)
         GLES30.glUniform1i(loc("uFx"), fx.ordinal)
         GLES30.glUniform2f(loc("uHalf"), nx, ny)
@@ -334,7 +356,9 @@ uniform float uStrength;
 uniform float uSize;
 uniform mat4 uMatrix;
 uniform int uFx;          // same formulas as Warp.kt
-uniform vec2 uHalf;
+uniform vec2 uHalf;       // half size of the upright picture
+uniform vec2 uBuffer;     // half size of the buffer
+uniform vec2 uUp;
 uniform float uRim;
 uniform float uPlanet;
 uniform float uTall;
@@ -348,16 +372,21 @@ const float BEND = 1.2;
 vec3 camera(vec2 uv) {
   return texture(uCamera, (uMatrix * vec4(uv, 0.0, 1.0)).xy).rgb;
 }
+vec3 upright(vec2 uv) {
+  vec2 q = (uv - 0.5) * 2.0 * uHalf;
+  return camera((q.x * vec2(uUp.y, -uUp.x) + q.y * uUp) / (2.0 * uBuffer) + 0.5);
+}
 vec3 scene() {
   if (uFx == 0) return camera(vUv);
-  vec2 p = (vUv - 0.5) * 2.0 * uHalf;   // y points up here
+  vec2 b = (vUv - 0.5) * 2.0 * uBuffer;
+  vec2 p = vec2(dot(b, vec2(uUp.y, -uUp.x)), dot(b, uUp));   // x right, y up
   float r = length(p);
   if (uFx == 1) {
     float a = r / uRim;
     float k = r < 1e-5 ? BEND / tan(BEND) : tan(min(a, 1.0) * BEND) / tan(BEND) / a;
     vec2 uv = p * k / (2.0 * uHalf) + 0.5;
     bool inside = all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)));
-    return inside ? camera(uv) * smoothstep(1.0, 0.99, a) : vec3(0.0);
+    return inside ? upright(uv) * smoothstep(1.0, 0.99, a) : vec3(0.0);
   }
   float t = (atan(p.x, p.y) + uSpin) / PI;
   t -= 2.0 * floor((t + 1.0) / 2.0);
@@ -365,7 +394,7 @@ vec3 scene() {
   float side = a <= 0.5 ? a : 0.5 - (a - 0.5) * 0.56;
   vec2 uv = vec2(0.5 + (t < 0.0 ? -side : side), 2.0 / PI * atan(r / uPlanet) / uTall);
   float seam = 0.5 * smoothstep(0.72, 1.0, a);
-  return mix(camera(uv), camera(vec2(1.0 - uv.x, uv.y)), seam);
+  return mix(upright(uv), upright(vec2(1.0 - uv.x, uv.y)), seam);
 }
 vec3 slice(vec2 rg, float z) {
   vec2 tile = vec2(mod(z, uGrid.x), floor(z / uGrid.x));

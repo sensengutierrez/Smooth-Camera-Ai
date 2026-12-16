@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
     private val videoMode get() = mode == Mode.VIDEO
     private var fx = Fx.NONE
     private var developing = 0
+    private var held = Surface.ROTATION_0
     private var front = false
     private var lensId: String? = null
     private var backLenses = emptyList<Lens>()
@@ -175,10 +176,18 @@ class MainActivity : ComponentActivity() {
                     in 225 until 315 -> Surface.ROTATION_90
                     else -> Surface.ROTATION_0
                 }
-                imageCapture?.targetRotation = rotation
-                videoCapture?.targetRotation = rotation
+                if (rotation == held) return
+                held = rotation
+                turnOutputs()
             }
         }
+    }
+
+    /** Tells everything that makes pictures how the phone is held. */
+    private fun turnOutputs() {
+        imageCapture?.targetRotation = held
+        videoCapture?.targetRotation = held
+        camera?.let { processor.setUpright(it.cameraInfo.getSensorRotationDegrees(held)) }
     }
 
     override fun onStart() {
@@ -359,6 +368,7 @@ class MainActivity : ComponentActivity() {
             }
             toast("This camera mode is not supported: ${e.message}")
         }
+        turnOutputs()
         applyFlash()
         applyFx()
         buildZoomRow()
@@ -584,7 +594,8 @@ class MainActivity : ComponentActivity() {
             when (event) {
                 is VideoRecordEvent.Status -> {
                     val s = event.recordingStats.recordedDurationNanos / 1_000_000_000
-                    message.text = String.format(Locale.US, "●  %02d:%02d", s / 60, s % 60)
+                    val text = String.format(Locale.US, "●  %02d:%02d", s / 60, s % 60)
+                    if (message.text.toString() != text) message.text = text
                 }
                 is VideoRecordEvent.Finalize -> {
                     recording = null

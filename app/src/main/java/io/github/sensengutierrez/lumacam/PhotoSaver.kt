@@ -99,7 +99,7 @@ object PhotoSaver {
             val dst = Bitmap.createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888)
             val dark = Enhance.isDark(Bands.shrink(BitmapPix(small), 64))
             val scene = Ai.scene(Ai.labels(small), person != null, dark)
-            Enhance.apply(BitmapPix(out), BitmapPix(dst), scene, person)
+            Enhance.apply(BitmapPix(out), BitmapPix(dst), scene, person.takeIf { scene == Scene.PEOPLE })
             out.recycle()
             out = dst
             if (remark == null) remark = "Enhanced: ${scene.title}"

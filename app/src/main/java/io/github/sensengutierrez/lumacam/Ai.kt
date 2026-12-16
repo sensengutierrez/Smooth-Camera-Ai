@@ -36,7 +36,9 @@ object Ai {
             .sortedByDescending { it.confidence }.map { it.text }
 
     fun scene(labels: List<String>, hasPerson: Boolean, dark: Boolean): Scene {
-        if (hasPerson) return Scene.PEOPLE
+        // The person finder alone can be fooled by round objects such as cups.
+        val food = labels.take(4).any { it in FOOD }
+        if (hasPerson && !food) return Scene.PEOPLE
         if (dark) return Scene.NIGHT
         for (l in labels) {
             if (l in FOOD) return Scene.FOOD
