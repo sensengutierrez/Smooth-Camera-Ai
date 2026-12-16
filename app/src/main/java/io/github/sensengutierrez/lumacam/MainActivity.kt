@@ -390,6 +390,7 @@ class MainActivity : ComponentActivity() {
 
     /** The lens did not deliver: forget it, so that the dial stops offering it. */
     private fun dropLens() {
+        prefs.lensReport += "\nLens $lensId did not open (${camera?.cameraInfo?.cameraState?.value})"
         backLenses = backLenses.filter { it.id != lensId }
         lensId = null
         zoom = 1f
