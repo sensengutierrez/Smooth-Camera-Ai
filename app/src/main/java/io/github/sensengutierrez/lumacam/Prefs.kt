@@ -49,6 +49,9 @@ class Prefs(context: Context) {
     var spin: Boolean
         get() = p.getBoolean("fx_spin", false)
         set(v) = p.edit { putBoolean("fx_spin", v) }
+    var lensReport: String
+        get() = p.getString("lens_report", null) ?: ""
+        set(v) = p.edit { putString("lens_report", v) }
     var autoUpdateCheck: Boolean
         get() = p.getBoolean("auto_update", true)
         set(v) = p.edit { putBoolean("auto_update", v) }

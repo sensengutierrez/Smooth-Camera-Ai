@@ -61,6 +61,16 @@ class SettingsActivity : ComponentActivity() {
         list.toggle("Video stabilization", "Used when the phone offers it", prefs.stabilize) { prefs.stabilize = it }
         list.toggle("Mirror selfies", "Save selfies the way you see them", prefs.mirrorSelfie) { prefs.mirrorSelfie = it }
 
+        if (prefs.lensReport.isNotEmpty()) {
+            list.section("Lenses this phone offers")
+            list.addView(label(prefs.lensReport, 13f, MUTED))
+            list.button("Share lens info") {
+                val text = "${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}, " +
+                    "LumaCam ${BuildConfig.VERSION_NAME}\n${prefs.lensReport}"
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share"))
+            }
+        }
+
         list.section("Updates")
         list.addView(label("LumaCam ${BuildConfig.VERSION_NAME}", 15f))
         updateStatus = label("", 13f, MUTED)

@@ -102,6 +102,10 @@ class MainActivity : ComponentActivity() {
     private var front = false
     private var lensId: String? = null
     private var backLenses = emptyList<Lens>()
+    private var mainFocal = 0f
+    private var plan = ZoomPlan(null, 1f, 1f, false)
+    private var zoom = 1f
+    private var stretch = 1f
     private var panel = Panel.NONE
     private var countdown = 0
     private var saving = false
@@ -132,6 +136,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var fxBtn: ImageView
     private lateinit var menuBtn: ImageView
     private lateinit var zoomRow: LinearLayout
+    private lateinit var dial: ZoomDial
+    private lateinit var zoomControl: ZoomControl
     private lateinit var panelBox: FrameLayout
     private lateinit var modeTabs: Map<Mode, TextView>
     private val tiles = HashMap<String, Tile>()
@@ -252,7 +258,10 @@ class MainActivity : ComponentActivity() {
             starting = false
             if (isDestroyed) return@addListener
             try {
-                provider = future.get().also { backLenses = findBackLenses(it) }
+                provider = future.get().also {
+                    backLenses = findBackLenses(it)
+                    prefs.lensReport = lensReport(it)
+                }
                 bind()
             } catch (e: Exception) {
                 Log.e(TAG, "camera start", e)
@@ -270,6 +279,9 @@ class MainActivity : ComponentActivity() {
         }
         val mainId = Camera2CameraInfo.from(main).cameraId
         val base = fieldFactor(main) ?: return listOf(Lens(mainId, 1f))
+        mainFocal = base * 43.27f
+        // The emulator has no ultrawide, so its test borrows the front camera as one.
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("fakewide", false)) return listOf(Lens("1", 0.6f), Lens(mainId, 1f))
         return p.availableCameraInfos
             .filter { it.lensFacing == CameraSelector.LENS_FACING_BACK }
             .mapNotNull { info ->
@@ -281,6 +293,15 @@ class MainActivity : ComponentActivity() {
             .filter { it.id == mainId || abs(it.ratio - 1f) > 0.15f }
             .distinctBy { (it.ratio * 10).roundToInt() }
             .sortedBy { it.ratio }
+    }
+
+    /** What the phone shows to apps, for Settings: some phones hide their extra lenses. */
+    private fun lensReport(p: ProcessCameraProvider): String = p.availableCameraInfos.joinToString("\n") { info ->
+        val id = Camera2CameraInfo.from(info).cameraId
+        val side = if (info.lensFacing == CameraSelector.LENS_FACING_FRONT) "front" else "back"
+        val mm = fieldFactor(info)?.let { "${(it * 43.27f).roundToInt()} mm" } ?: "unknown lens"
+        val z = info.zoomState.value
+        "Camera $id: $side, $mm, zoom ${zoomText(z?.minZoomRatio ?: 1f)}-${zoomText(z?.maxZoomRatio ?: 1f)}×"
     }
 
     private fun fieldFactor(info: CameraInfo): Float? {
@@ -355,13 +376,14 @@ class MainActivity : ComponentActivity() {
             group.addUseCase(ic)
         }
         try {
-            camera = p.bindToLifecycle(this, selector(), group.build()).also { cam ->
-                cam.cameraInfo.zoomState.observe(this) { updateZoomChips(it.zoomRatio) }
-            }
+            camera = p.bindToLifecycle(this, selector(), group.build())
         } catch (e: Exception) {
             Log.e(TAG, "bind", e)
             if (lensId != null) {
+                // Not usable after all: forget it, so that the dial stops offering it.
+                backLenses = backLenses.filter { it.id != lensId }
                 lensId = null
+                zoom = 1f
                 toast("That lens is not available here")
                 bind()
                 return
@@ -371,6 +393,7 @@ class MainActivity : ComponentActivity() {
         turnOutputs()
         applyFlash()
         applyFx()
+        camera?.let(::readZoomRange)
         buildZoomRow()
         syncUi()
         if (panel == Panel.PRO) showPanel(Panel.PRO)
@@ -444,6 +467,7 @@ class MainActivity : ComponentActivity() {
         fx = fx,
         zoomOut = prefs.zoomOut / 100f,
         spin = processor.spinNow,
+        stretch = stretch,
     )
 
     private fun takePhoto() {
@@ -889,12 +913,10 @@ class MainActivity : ComponentActivity() {
     private fun chooseFx(value: Fx) {
         fx = value
         applyFx()
+        camera?.let(::readZoomRange)
+        buildZoomRow()
         // Both effects want as much of the scene as the phone can see.
-        val wide = backLenses.minByOrNull { it.ratio }
-        if (value != Fx.NONE && !front && lensId == null && wide != null && wide.ratio < 0.85f && recording == null) {
-            lensId = wide.id
-            bind()
-        }
+        if (value != Fx.NONE) setZoom(plan.min)
         showPanel(Panel.FX)
     }
 
@@ -1052,9 +1074,17 @@ class MainActivity : ComponentActivity() {
             visibility = View.GONE
         }
         zoomRow = row().apply { gravity = Gravity.CENTER }
+        dial = ZoomDial(this)
+        zoomControl = ZoomControl(this, zoomRow, dial).apply {
+            addView(zoomRow, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                .apply { bottomMargin = dp(8) })
+            addView(dial, FrameLayout.LayoutParams(MATCH, dp(150), Gravity.BOTTOM))
+            onZoom = ::setZoom
+            zoomNow = { zoom }
+        }
         lower.addView(panelBox, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
-        lower.addView(zoomRow, lp(WRAP, WRAP))
-        stage.addView(lower, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { bottomMargin = dp(8) })
+        lower.addView(zoomControl, lp(MATCH, WRAP))
+        stage.addView(lower, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         root.addView(stage, lp(MATCH, 0, 1f))
 
         shutter = ShutterButton(this).apply { setOnClickListener { onShutter() } }
@@ -1089,6 +1119,7 @@ class MainActivity : ComponentActivity() {
         flipBtn = icon(R.drawable.ic_flip, "Switch camera") {
             front = !front
             lensId = null
+            zoom = 1f
             bind()
         }.apply {
             background = glass(26)
@@ -1115,10 +1146,9 @@ class MainActivity : ComponentActivity() {
     private fun setupGestures() {
         val scale = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(d: ScaleGestureDetector): Boolean {
-                val cam = camera ?: return false
-                val z = cam.cameraInfo.zoomState.value ?: return false
-                val top = minOf(z.maxZoomRatio, MAX_ZOOM)
-                cam.cameraControl.setZoomRatio((z.zoomRatio * d.scaleFactor).coerceIn(z.minZoomRatio, top))
+                if (camera == null) return false
+                setZoom(zoom * d.scaleFactor)
+                if (panel == Panel.NONE) zoomControl.peek()
                 return true
             }
         })
@@ -1179,49 +1209,74 @@ class MainActivity : ComponentActivity() {
             Panel.NONE -> null
         }?.let(panelBox::addView)
         panelBox.visibility = if (p == Panel.NONE) View.GONE else View.VISIBLE
+        if (p != Panel.NONE) zoomControl.close()
         syncUi()
+    }
+
+    /** Works out what the current camera can do; called whenever the camera or the lens effect changes. */
+    private fun readZoomRange(cam: Camera) {
+        val state = cam.cameraInfo.zoomState.value
+        val wide = if (front) null else backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.ratio
+        // While the ultrawide is in use, the main lens is assumed to reach the dial's end like it does itself.
+        val mainMin = if (lensId == null) state?.minZoomRatio ?: 1f else 1f
+        val mainMax = if (lensId == null) state?.maxZoomRatio ?: 1f else ZoomPlan.MAX
+        plan = ZoomPlan(wide, mainMin, mainMax, canStretch = fx == Fx.NONE)
+        dial.stops = plan.stops
+        dial.mainFocal = if (front) 0f else mainFocal
+        applyZoom()
+    }
+
+    private fun setZoom(value: Float) {
+        zoom = value
+        applyZoom()
+    }
+
+    /** Brings lens, digital zoom and wide stretch in line with [zoom]. */
+    private fun applyZoom() {
+        val cam = camera ?: return
+        val step = plan.at(zoom, lockedTo = if (recording != null || saving) lensId != null else null)
+        zoom = step.zoom
+        val lens = if (step.useWide) backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.id else null
+        if (!front && lens != lensId) {
+            lensId = lens
+            bind() // comes back here through readZoomRange
+            return
+        }
+        stretch = step.stretch
+        processor.setStretch(stretch)
+        val state = cam.cameraInfo.zoomState.value
+        if (state != null) {
+            cam.cameraControl.setZoomRatio(step.cameraRatio.coerceIn(state.minZoomRatio, state.maxZoomRatio))
+        }
+        dial.zoom = zoom
+        updateZoomChips()
     }
 
     private fun buildZoomRow() {
         zoomRow.removeAllViews()
-        val cam = camera ?: return
-        val max = cam.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
-        val min = cam.cameraInfo.zoomState.value?.minZoomRatio ?: 1f
-        val base = if (front) 1f else backLenses.firstOrNull { it.id == lensId }?.ratio ?: 1f
-        // Other lenses first, then digital steps on the main one.
-        if (!front) for (l in backLenses) if (l.ratio < 0.85f) zoomChip(l.ratio, l.ratio, l.id, 1f)
-        if (lensId == null && min < 0.95f) zoomChip(min, min, null, min)
-        for (z in floatArrayOf(1f, 2f, 3f, MAX_ZOOM)) {
-            if (lensId != null || z <= max) zoomChip(z, z, null, z)
-        }
-        updateZoomChips((cam.cameraInfo.zoomState.value?.zoomRatio ?: 1f), base)
-    }
-
-    private fun zoomChip(tag: Float, shown: Float, lens: String?, ratio: Float) {
-        val v = pill(zoomText(shown)) {
-            if (recording != null && lens != lensId) return@pill
-            if (lens != lensId && !front) {
-                lensId = lens
-                bind()
+        if (camera == null) return
+        for (stop in plan.stops) {
+            val v = pill("") { setZoom(stop) }.apply {
+                tag = stop
+                minWidth = dp(44)
+                setPadding(dp(4), 0, dp(4), 0)
+                contentDescription = "Zoom ${zoomText(stop)}×"
+                // Long press belongs to the dial.
+                isLongClickable = false
             }
-            camera?.cameraControl?.setZoomRatio(ratio)
+            zoomRow.addView(v, lp(dp(46), dp(44), margin = dp(3)))
         }
-        v.tag = tag
-        zoomRow.addView(v, lp(WRAP, dp(44), margin = dp(3)))
+        updateZoomChips()
     }
 
-    private fun zoomText(z: Float) =
-        if (abs(z - z.roundToInt()) < 0.05f) "${z.roundToInt()}×" else String.format(Locale.US, "%.1f×", z)
-
-    private fun updateZoomChips(
-        ratio: Float, base: Float = if (front) 1f else backLenses.firstOrNull { it.id == lensId }?.ratio ?: 1f,
-    ) {
-        val now = ratio * base
+    private fun updateZoomChips() {
         val chips = (0 until zoomRow.childCount).map { zoomRow.getChildAt(it) as TextView }
-        val active = chips.lastOrNull { (it.tag as Float) <= now + 0.01f } ?: chips.firstOrNull()
+        val active = chips.lastOrNull { (it.tag as Float) <= zoom + 0.01f } ?: chips.firstOrNull()
         for (c in chips) {
             c.highlight(c === active)
-            c.text = zoomText(if (c === active) now else c.tag as Float)
+            c.text = if (c === active) zoomText(zoom) + "×" else zoomText(c.tag as Float)
+            c.background = if (c === active) glass(22, 0xCC1C2128.toInt()) else null
+            c.setShadowLayer(6f, 0f, 1f, 0x99000000.toInt())
         }
     }
 
@@ -1292,7 +1347,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val TAG = "LumaCam"
-        private const val MAX_ZOOM = 5f
         private val ISO_STEPS = listOf(
             50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000,
             5000, 6400, 8000, 10000, 12800,

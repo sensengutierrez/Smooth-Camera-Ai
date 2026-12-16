@@ -32,8 +32,10 @@ class Recipe(
     val fx: Fx = Fx.NONE,
     val zoomOut: Float = 1f,
     val spin: Float = 0f,
+    /** Above 1 for the 0.5x look. */
+    val stretch: Float = 1f,
 ) {
-    val plain get() = (lut == null || lutStrength <= 0f) && !enhance && blur == null && fx == Fx.NONE
+    val plain get() = (lut == null || lutStrength <= 0f) && !enhance && blur == null && fx == Fx.NONE && stretch <= 1.001f
 }
 
 /** One exposure: the JPEG and its brightness relative to the normal shot. */
@@ -114,11 +116,11 @@ object PhotoSaver {
                 pix.write(y, rows, buf)
             }
         }
-        if (recipe.fx != Fx.NONE) {
+        if (recipe.fx != Fx.NONE || recipe.stretch > 1.001f) {
             val pix = BitmapPix(out)
             val copy = ArrayPix(pix.w, pix.h)
             pix.read(0, pix.h, copy.px)
-            Warp.apply(copy, pix, recipe.fx, recipe.zoomOut, recipe.spin)
+            Warp.apply(copy, pix, recipe.fx, recipe.zoomOut, recipe.spin, recipe.stretch)
         }
         return out to remark
     }

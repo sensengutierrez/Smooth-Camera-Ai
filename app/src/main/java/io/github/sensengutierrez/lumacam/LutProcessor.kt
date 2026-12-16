@@ -59,6 +59,7 @@ class LutProcessor : SurfaceProcessor {
     private var fx = Fx.NONE
     private var zoomOut = 1f
     private var spinning = false
+    private var stretch = 1f
     private var spin = 0f
     private var spinTime = 0L
     private var uprightDegrees = 90
@@ -86,6 +87,9 @@ class LutProcessor : SurfaceProcessor {
     }
 
     fun setStrength(value: Float) = handler.post { strength = value }
+
+    /** 1 is the plain lens; above 1 shrinks the middle and widens the edges (see Warp.squeeze). */
+    fun setStretch(value: Float) = handler.post { stretch = value }
 
     fun setFx(value: Fx, out: Float, spins: Boolean) = handler.post {
         fx = value
@@ -210,6 +214,7 @@ class LutProcessor : SurfaceProcessor {
         GLES30.glUniform2f(loc("uBuffer"), width / side, height / side)
         val corner = hypot(nx, ny)
         GLES30.glUniform1i(loc("uFx"), fx.ordinal)
+        GLES30.glUniform1f(loc("uStretch"), stretch)
         GLES30.glUniform2f(loc("uHalf"), nx, ny)
         GLES30.glUniform1f(loc("uRim"), corner + (1f - corner) * zoomOut)
         GLES30.glUniform1f(loc("uPlanet"), 0.95f + (0.26f - 0.95f) * zoomOut)
@@ -355,6 +360,7 @@ uniform vec2 uGrid;
 uniform float uStrength;
 uniform float uSize;
 uniform mat4 uMatrix;
+uniform float uStretch;
 uniform int uFx;          // same formulas as Warp.kt
 uniform vec2 uHalf;       // half size of the upright picture
 uniform vec2 uBuffer;     // half size of the buffer
@@ -377,7 +383,10 @@ vec3 upright(vec2 uv) {
   return camera((q.x * vec2(uUp.y, -uUp.x) + q.y * uUp) / (2.0 * uBuffer) + 0.5);
 }
 vec3 scene() {
-  if (uFx == 0) return camera(vUv);
+  if (uFx == 0) {
+    vec2 q = vUv * 2.0 - 1.0;
+    return camera(q * (uStretch - (uStretch - 1.0) * q * q) * 0.5 + 0.5);
+  }
   vec2 b = (vUv - 0.5) * 2.0 * uBuffer;
   vec2 p = vec2(dot(b, vec2(uUp.y, -uUp.x)), dot(b, uUp));   // x right, y up
   float r = length(p);

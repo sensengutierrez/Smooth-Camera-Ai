@@ -59,4 +59,30 @@ class ImagingTest {
         assertTrue(luma(p) > luma(dark.px[100 * 200 + 100]))
         assertEquals((p ushr 16 and 255).toFloat(), (p and 255).toFloat(), 2f)
     }
+
+    @Test fun zoomPicksTheRightLens() {
+        val p = ZoomPlan(0.62f, 1f, 8f, true)
+        assertEquals(listOf(0.5f, 0.62f, 1f, 2f, 3f, 5f), p.stops)
+        p.at(0.5f).let { assertTrue(it.useWide); assertEquals(1f, it.cameraRatio, 0.001f); assertEquals(1.24f, it.stretch, 0.001f) }
+        p.at(0.8f).let { assertTrue(it.useWide); assertEquals(0.8f / 0.62f, it.cameraRatio, 0.001f); assertEquals(1f, it.stretch, 0f) }
+        p.at(1f).let { assertFalse(it.useWide); assertEquals(1f, it.cameraRatio, 0f) }
+        assertEquals(5f, p.at(9f).zoom, 0f)
+        // Lenses stay put while recording.
+        p.at(0.5f, lockedTo = false).let { assertFalse(it.useWide); assertEquals(1f, it.zoom, 0f); assertEquals(1f, it.stretch, 0f) }
+        p.at(2f, lockedTo = true).let { assertTrue(it.useWide); assertEquals(2f / 0.62f, it.cameraRatio, 0.001f) }
+        // A main camera that reaches the ultrawide by itself, and one without any ultrawide.
+        ZoomPlan(null, 0.6f, 10f, true).at(0.5f).let { assertFalse(it.useWide); assertEquals(0.6f, it.cameraRatio, 0f); assertEquals(1.2f, it.stretch, 0.001f) }
+        assertEquals(1f, ZoomPlan(null, 1f, 4f, true).min, 0f)
+    }
+
+    @Test fun halfZoomKeepsTheWholeView() {
+        val out = FloatArray(3)
+        val w = Warp(Fx.NONE, 1f, 300, 400, stretch = 1.2f)
+        for (t in listOf(0f, 0.5f, 1f)) {
+            assertTrue(w.map(t, t, out))
+            assertEquals(t, out[0], 0.0001f)
+        }
+        w.map(0.55f, 0.5f, out)
+        assertEquals(0.56f, out[0], 0.001f)
+    }
 }

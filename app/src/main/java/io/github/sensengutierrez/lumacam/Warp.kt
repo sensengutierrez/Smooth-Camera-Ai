@@ -13,7 +13,7 @@ enum class Fx { NONE, FISHEYE, PLANET }
  * The two lens effects. LutProcessor's shader contains the same formulas, so a photo matches its preview.
  * [zoomOut] runs from 0 (effect fills the frame) to 1 (the whole circle or planet is visible).
  */
-class Warp(private val fx: Fx, private val zoomOut: Float, w: Int, h: Int, private val spin: Float = 0f) {
+class Warp(private val fx: Fx, private val zoomOut: Float, w: Int, h: Int, private val spin: Float = 0f, private val stretch: Float = 1f) {
     private val nx = w.toFloat() / minOf(w, h)
     private val ny = h.toFloat() / minOf(w, h)
     private val rim = hypot(nx, ny) + (1f - hypot(nx, ny)) * zoomOut
@@ -31,8 +31,8 @@ class Warp(private val fx: Fx, private val zoomOut: Float, w: Int, h: Int, priva
         out[2] = 0f
         when (fx) {
             Fx.NONE -> {
-                out[0] = u
-                out[1] = v
+                out[0] = squeeze(u)
+                out[1] = squeeze(v)
             }
             Fx.FISHEYE -> {
                 val a = r / rim
@@ -57,14 +57,23 @@ class Warp(private val fx: Fx, private val zoomOut: Float, w: Int, h: Int, priva
         return out[0] in 0f..1f && out[1] in 0f..1f
     }
 
+    /**
+     * The 0.5x look: the middle shrinks by [stretch] while the edges stay where the lens ends, like the stretched
+     * corners of a wider lens. Each axis on its own, so level and upright lines stay straight.
+     */
+    private fun squeeze(t: Float): Float {
+        val q = t * 2 - 1
+        return q * (stretch - (stretch - 1) * q * q) * 0.5f + 0.5f
+    }
+
     companion object {
         const val BEND = 1.2f
 
         /** [src] must hold the whole picture, because any output row can need any input row. */
-        fun apply(src: ArrayPix, dst: Pix, fx: Fx, zoomOut: Float, spin: Float) {
+        fun apply(src: ArrayPix, dst: Pix, fx: Fx, zoomOut: Float, spin: Float, stretch: Float = 1f) {
             val w = src.w
             val h = src.h
-            val warp = Warp(fx, zoomOut, w, h, spin)
+            val warp = Warp(fx, zoomOut, w, h, spin, stretch)
             Bands.run(h, 16, { IntArray(w * 16) }) { buf, y0, rows ->
                 val at = FloatArray(3)
                 val acc = FloatArray(3)
