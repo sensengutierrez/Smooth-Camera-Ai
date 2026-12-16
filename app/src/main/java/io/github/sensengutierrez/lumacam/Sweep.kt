@@ -1,0 +1,246 @@
+package io.github.sensengutierrez.lumacam
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.atan
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+
+/**
+ * Builds a 360 degree panorama from frames taken while turning on the spot. Every frame comes with the phone's
+ * attitude as a row-major 3x3 matrix from phone axes (x right, y up, z out of the screen) to world axes (z up).
+ * [tanX] and [tanY] are the tangents of half the lens's view across and up.
+ */
+class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600) {
+    val h = w / 2
+    private val px = IntArray(w * h)
+    private val weight = FloatArray(w * h)
+    private val done = BooleanArray(w)
+    private var fixAz = 0f
+    private var fixEl = 0f
+    var frames = 0
+        private set
+
+    fun add(frame: ArrayPix, r: FloatArray) {
+        val az = azimuth(r)
+        if (frames > 0) align(frame, r, az)
+        val reach = (REACH / 360f * w).toInt()
+        val middle = ((az + fixAz) / TURN * w).toInt()
+        val out = FloatArray(2)
+        for (dx in -reach..reach) {
+            val x = Math.floorMod(middle + dx, w)
+            val near = 1 - abs(dx) / (reach + 1f)
+            val k0 = near * near * near
+            for (y in 0 until h) {
+                if (!project(r, azOf(x) - fixAz, elOf(y) - fixEl, out)) continue
+                // Fade towards the frame's upper and lower ends, which the next frame may see differently.
+                val edge = smooth(0f, 0.04f, minOf(out[1], 1 - out[1]))
+                val k = k0 * (0.02f + 0.98f * edge)
+                val i = y * w + x
+                val t = k / (weight[i] + k)
+                weight[i] += k
+                px[i] = mix(px[i], sample(frame, out[0], out[1]), t)
+            }
+            if (near > 0.3f) done[x] = true
+        }
+        frames++
+    }
+
+    /** Share of the circle that is covered. */
+    fun covered() = done.count { it } / w.toFloat()
+
+    /** Nudges the frame so that it matches what is there already; sensors alone are a degree or two off. */
+    private fun align(frame: ArrayPix, r: FloatArray, az: Float) {
+        val pts = ArrayList<FloatArray>()
+        val out = FloatArray(2)
+        for (i in -14..14) for (j in -12..12) {
+            val a = az + fixAz + i * 1.5f * RAD
+            val e = j * 3f * RAD
+            val x = Math.floorMod((a / TURN * w).toInt(), w)
+            val y = ((0.5f - e / PI.toFloat()) * h).toInt().coerceIn(0, h - 1)
+            if (weight[y * w + x] > 0.05f) pts += floatArrayOf(azOf(x), elOf(y), luma(px[y * w + x]))
+        }
+        if (pts.size < 60) return
+        fun cost(da: Float, de: Float): Float {
+            var sum = 0f
+            var n = 0
+            var bias = 0f
+            val diff = FloatArray(pts.size)
+            for (p in pts) {
+                if (!project(r, p[0] - da, p[1] - de, out)) continue
+                val d = luma(sample(frame, out[0], out[1])) - p[2]
+                diff[n++] = d
+                bias += d
+            }
+            if (n < pts.size / 2) return Float.MAX_VALUE
+            bias /= n
+            for (i in 0 until n) sum += minOf(abs(diff[i] - bias), 0.25f)
+            return sum / n
+        }
+        var bestA = fixAz
+        var bestE = fixEl
+        val start = cost(bestA, bestE)
+        var best = start
+        for (step in floatArrayOf(0.8f, 0.3f, 0.1f)) {
+            val a0 = bestA
+            val e0 = bestE
+            for (i in -3..3) for (j in -3..3) {
+                val a = a0 + i * step * RAD
+                val e = e0 + j * step * RAD
+                val c = cost(a, e)
+                if (c < best) {
+                    best = c
+                    bestA = a
+                    bestE = e
+                }
+            }
+        }
+        // Plain walls give no hold: only believe a clear improvement, and never wander far.
+        if (best < start * 0.93f && abs(bestA) < 12 * RAD && abs(bestE) < 8 * RAD) {
+            fixAz = bestA
+            fixEl = bestE
+        }
+    }
+
+    private fun azOf(x: Int) = (x + 0.5f) / w * TURN
+    private fun elOf(y: Int) = (0.5f - (y + 0.5f) / h) * PI.toFloat()
+
+    private fun project(r: FloatArray, az: Float, el: Float, out: FloatArray): Boolean {
+        val c = cos(el)
+        val dx = c * sin(az)
+        val dy = c * cos(az)
+        val dz = sin(el)
+        val z = -(r[2] * dx + r[5] * dy + r[8] * dz)
+        if (z < 0.1f) return false
+        out[0] = 0.5f + (r[0] * dx + r[3] * dy + r[6] * dz) / z / (2 * tanX)
+        out[1] = 0.5f - (r[1] * dx + r[4] * dy + r[7] * dz) / z / (2 * tanY)
+        return out[0] in 0f..1f && out[1] in 0f..1f
+    }
+
+    /** The whole sphere. What the camera never saw (straight up and down) is filled with calm colour. */
+    fun finish(): ArrayPix {
+        val seen = BooleanArray(w * h) { weight[it] > 0f }
+        // Columns that were missed take the nearest seen column.
+        val has = BooleanArray(w) { x -> (0 until h).any { seen[it * w + x] } }
+        if (has.any { it }) for (x in 0 until w) if (!has[x]) {
+            var d = 1
+            while (d < w && !has[Math.floorMod(x - d, w)] && !has[(x + d) % w]) d++
+            val s = if (has[Math.floorMod(x - d, w)]) Math.floorMod(x - d, w) else (x + d) % w
+            for (y in 0 until h) {
+                px[y * w + x] = px[y * w + s]
+                seen[y * w + x] = seen[y * w + s]
+            }
+        }
+        fill(seen, fromTop = true)
+        fill(seen, fromTop = false)
+        return ArrayPix(w, h, px)
+    }
+
+    private fun fill(seen: BooleanArray, fromTop: Boolean) {
+        val edge = IntArray(w)
+        val sums = Array(3) { DoubleArray(w * 3 + 1) }
+        val colour = Array(3) { FloatArray(w) }
+        for (x in 0 until w) {
+            var y = if (fromTop) 0 else h - 1
+            val step = if (fromTop) 1 else -1
+            while (y in 0 until h && !seen[y * w + x]) y += step
+            edge[x] = y
+            val at = (y + step * 6).coerceIn(0, h - 1)
+            var n = 0
+            for (k in 0..11) {
+                val yy = at + step * k
+                if (yy !in 0 until h || !seen[yy * w + x]) continue
+                for (c in 0..2) colour[c][x] += (px[yy * w + x] ushr (16 - 8 * c) and 255).toFloat()
+                n++
+            }
+            if (n > 0) for (c in 0..2) colour[c][x] /= n.toFloat()
+        }
+        if (fromTop) {
+            // A tower that leaves the picture must not smear across the sky: pull odd columns towards the usual colour.
+            val usual = FloatArray(3) { c -> colour[c].sortedArray()[w / 2] }
+            for (x in 0 until w) {
+                val off = (0..2).maxOf { abs(colour[it][x] - usual[it]) }
+                val k = 0.85f * smooth(25f, 60f, off)
+                for (c in 0..2) colour[c][x] += (usual[c] - colour[c][x]) * k
+            }
+        }
+        for (c in 0..2) for (i in 0 until w * 3) sums[c][i + 1] = sums[c][i] + colour[c][i % w]
+        for (x in 0 until w) {
+            val gap = if (fromTop) edge[x] else h - 1 - edge[x]
+            for (k in -10 until gap) {
+                // k counts from the seen part outwards; negative values soften the border.
+                val y = if (fromTop) edge[x] - 1 - k else edge[x] + 1 + k
+                if (y !in 0 until h) continue
+                val far = (k + 10f) / (gap + 10f)
+                val r = (4 + (w / 2 - 5) * far * far).toInt()
+                val a = x + w - r
+                val b = x + w + r + 1
+                fun v(c: Int) = ((sums[c][b] - sums[c][a]) / (b - a)).toFloat()
+                val i = y * w + x
+                px[i] = if (k >= 0) rgb(v(0), v(1), v(2)) else mix(px[i], rgb(v(0), v(1), v(2)), (k + 11) / 11f)
+            }
+        }
+    }
+
+    companion object {
+        private const val RAD = (PI / 180).toFloat()
+        private const val TURN = (2 * PI).toFloat()
+        /** Degrees a frame contributes to either side of where it looks; frames come every [STEP] degrees. */
+        private const val REACH = 7f
+        const val STEP = 5f
+
+        /** Where the back camera looks, clockwise from the world's y axis, in radians. */
+        fun azimuth(r: FloatArray) = atan2(-r[2], -r[5])
+        fun elevation(r: FloatArray) = asin((-r[8]).coerceIn(-1f, 1f))
+
+        /**
+         * Rolls the panorama up. The planet has the ground in the middle and [front] (radians) at the top; the
+         * tunnel has the sky in the middle and [front] at the bottom.
+         */
+        fun roll(pano: ArrayPix, dst: Pix, front: Float, tunnel: Boolean) {
+            val w = dst.w
+            val h = dst.h
+            val half = minOf(w, h) / 2f
+            val horizon = if (tunnel) 0.82f else 0.5f
+            Bands.run(h, 16, { IntArray(w * 16) }) { buf, y0, rows ->
+                for (j in 0 until rows) for (x in 0 until w) {
+                    var r = 0
+                    var g = 0
+                    var b = 0
+                    for (s in 0..3) {
+                        val dx = (x + (if (s and 1 == 0) 0.25f else 0.75f) - w / 2f) / half
+                        val dy = (y0 + j + (if (s and 2 == 0) 0.25f else 0.75f) - h / 2f) / half
+                        val a = 2 * atan(hypot(dx, dy) / horizon) / PI.toFloat()
+                        val v = if (tunnel) a else 1 - a
+                        // Seen from inside the tunnel, right stays right.
+                        val az = front + if (tunnel) atan2(dx, dy) else atan2(dx, -dy)
+                        val u = az / TURN - kotlin.math.floor(az / TURN)
+                        val p = sample(pano, u, v)
+                        r += p ushr 16 and 255
+                        g += p ushr 8 and 255
+                        b += p and 255
+                    }
+                    buf[j * w + x] = rgb(r / 4f, g / 4f, b / 4f)
+                }
+                dst.write(y0, rows, buf)
+            }
+        }
+
+        private fun mix(p: Int, q: Int, t: Float): Int = rgb(
+            (p ushr 16 and 255) + ((q ushr 16 and 255) - (p ushr 16 and 255)) * t,
+            (p ushr 8 and 255) + ((q ushr 8 and 255) - (p ushr 8 and 255)) * t,
+            (p and 255) + ((q and 255) - (p and 255)) * t,
+        )
+
+        private fun sample(s: ArrayPix, u: Float, v: Float): Int {
+            val x = (u * s.w - 0.5f).coerceIn(0f, s.w - 1.001f)
+            val y = (v * s.h - 0.5f).coerceIn(0f, s.h - 1.001f)
+            val i = y.toInt() * s.w + x.toInt()
+            val ax = x - x.toInt()
+            return mix(mix(s.px[i], s.px[i + 1], ax), mix(s.px[i + s.w], s.px[i + s.w + 1], ax), y - y.toInt())
+        }
+    }
+}

@@ -1,0 +1,159 @@
+package io.github.sensengutierrez.lumacam
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import java.nio.ByteBuffer
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * One turn on the spot: picks frames from the live picture by the direction the phone points in and hands them to a
+ * [Sweep]. Callbacks arrive on the main thread.
+ */
+class WorldShot(
+    context: Context, tanX: Float, tanY: Float, private val worker: Executor, private val pretend: Boolean,
+    private val onTurn: (degrees: Int, tooFast: Boolean) -> Unit, private val onFull: () -> Unit,
+) : SensorEventListener, FrameTap {
+    private val sensors = context.getSystemService(SensorManager::class.java)
+    private val sensor: Sensor? = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+    private val main = Handler(Looper.getMainLooper())
+    private val sweep = Sweep(tanX, tanY)
+    private val waiting = AtomicInteger()
+
+    private val times = LongArray(64)
+    private val turns = Array(64) { FloatArray(9) }
+    private var head = 0
+
+    private var lastAz = 0f
+    private var lastTick = 0L
+    private var turned = 0f
+    private var lowest = 0f
+    private var highest = 0f
+    private var takenAt = -1000f
+    @Volatile private var open = true
+
+    /** Direction the turn began in, in radians. */
+    var front = 0f
+        private set
+    val available get() = sensor != null || pretend
+
+    fun start() {
+        if (sensor != null && !pretend) sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
+    }
+
+    /** Stops taking frames. [done] gets the sphere, or null when too little was seen. */
+    fun stop(done: (ArrayPix?) -> Unit) {
+        open = false
+        sensors.unregisterListener(this)
+        worker.execute {
+            val result = try {
+                if (sweep.covered() < 0.3f) null else sweep.finish()
+            } catch (e: Throwable) {
+                Log.e("LumaCam", "world", e)
+                null
+            }
+            Log.i("LumaCam", "world: ${sweep.frames} frames, covered ${sweep.covered()}")
+            done(result)
+        }
+    }
+
+    override fun onSensorChanged(e: SensorEvent) = synchronized(times) {
+        head = (head + 1) % times.size
+        times[head] = e.timestamp
+        SensorManager.getRotationMatrixFromVector(turns[head], e.values)
+    }
+
+    override fun onAccuracyChanged(s: Sensor?, accuracy: Int) = Unit
+
+    /** The attitude when the frame was exposed. Camera clocks differ between phones, so the plausible one is used. */
+    private fun attitude(frameTime: Long): FloatArray? {
+        if (pretend) {
+            val t = SystemClock.elapsedRealtime() / 1000.0 * 14 * PI / 180
+            val c = cos(t).toFloat()
+            val s = sin(t).toFloat()
+            return floatArrayOf(c, 0f, -s, -s, 0f, -c, 0f, 1f, 0f)
+        }
+        val now = SystemClock.elapsedRealtimeNanos()
+        val age = listOf(now - frameTime, System.nanoTime() - frameTime).firstOrNull { it in 0..500_000_000L } ?: 60_000_000L
+        val at = now - age
+        synchronized(times) {
+            val i = times.indices.filter { times[it] != 0L }.minByOrNull { abs(times[it] - at) } ?: return null
+            return turns[i].clone()
+        }
+    }
+
+    private var pending: FloatArray? = null
+
+    override fun wants(time: Long): Boolean {
+        if (!open) return false
+        val r = attitude(time) ?: return false
+        // Straight up or down there is no direction to speak of.
+        if (abs(Sweep.elevation(r)) > 1.2f) return false
+        val az = Sweep.azimuth(r)
+        val now = SystemClock.elapsedRealtime()
+        if (lastTick == 0L) {
+            front = az
+            lastAz = az
+            lastTick = now
+        }
+        var d = az - lastAz
+        if (d > PI) d -= (2 * PI).toFloat()
+        if (d < -PI) d += (2 * PI).toFloat()
+        val fast = abs(d) * 180 / PI / ((now - lastTick).coerceAtLeast(1) / 1000.0) > 55
+        lastAz = az
+        lastTick = now
+        turned += d * 180 / PI.toFloat()
+        lowest = minOf(lowest, turned)
+        highest = maxOf(highest, turned)
+        val seen = highest - lowest
+        main.post { if (open) onTurn(seen.toInt().coerceAtMost(360), fast) }
+        if (seen >= 364f) {
+            if (open) main.post { if (open) onFull() }
+        }
+        // Only new ground, and not more than the stitching can keep up with.
+        val fresh = takenAt == -1000f || turned >= highest - 0.01f && turned - takenAt >= Sweep.STEP ||
+            turned <= lowest + 0.01f && takenAt - turned >= Sweep.STEP
+        if (!fresh || waiting.get() > 4) return false
+        takenAt = turned
+        pending = r
+        return true
+    }
+
+    override fun frame(px: ByteBuffer, w: Int, h: Int) {
+        val r = pending ?: return
+        waiting.incrementAndGet()
+        worker.execute {
+            try {
+                val pix = ArrayPix(w, h)
+                px.asIntBuffer().get(pix.px)
+                // Bytes are R, G, B, A.
+                for (i in pix.px.indices) {
+                    val p = pix.px[i]
+                    pix.px[i] = (255 shl 24) or (p and 255 shl 16) or (p and 0xFF00) or (p ushr 16 and 255)
+                }
+                sweep.add(pix, r)
+            } catch (e: Throwable) {
+                Log.e("LumaCam", "world frame", e)
+            } finally {
+                waiting.decrementAndGet()
+            }
+        }
+    }
+}
+
+/** Someone who needs frames of the live picture, upright and without effects. Called on the GL thread. */
+interface FrameTap {
+    fun wants(time: Long): Boolean
+    fun frame(px: ByteBuffer, w: Int, h: Int)
+}

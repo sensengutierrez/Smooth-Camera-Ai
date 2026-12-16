@@ -41,6 +41,7 @@ class Recipe(
     /** All shots have the same exposure and are averaged. */
     val night: Boolean = false,
     val fx: Fx = Fx.NONE,
+    val curve: Float = 0.6f,
     val zoomOut: Float = 1f,
     val spin: Float = 0f,
     /** Above 1 for the 0.5x look. */
@@ -107,6 +108,32 @@ object PhotoSaver {
         return remark
     }
 
+    /** Finishes a full turn: saves it rolled into a planet, as a tunnel, and as the flat panorama. */
+    fun saveWorld(context: Context, sphere: ArrayPix, front: Float, recipe: Recipe) {
+        val stamp = stamp()
+        val raw = Bitmap.createBitmap(sphere.w, sphere.h, Bitmap.Config.ARGB_8888)
+        raw.setPixels(sphere.px, 0, sphere.w, 0, 0, sphere.w, sphere.h)
+        val (done, _) = develop(raw, recipe)
+        done.getPixels(sphere.px, 0, sphere.w, 0, 0, sphere.w, sphere.h)
+        val file = File(context.cacheDir, "world.jpg")
+        fun keep(b: Bitmap, name: String) {
+            write(b, file)
+            publish(context, file, name)
+        }
+        // The flat version without the filled-in top and bottom.
+        val flat = Bitmap.createBitmap(done, 0, done.height / 4, done.width, done.height / 2)
+        keep(flat, "IMG_${stamp}_panorama")
+        flat.recycle()
+        if (done !== flat) done.recycle()
+        val out = Bitmap.createBitmap(2160, 2700, Bitmap.Config.ARGB_8888)
+        Sweep.roll(sphere, BitmapPix(out), front, tunnel = true)
+        keep(out, "IMG_${stamp}_tunnel")
+        Sweep.roll(sphere, BitmapPix(out), front, tunnel = false)
+        keep(out, "IMG_${stamp}_planet")
+        out.recycle()
+        file.delete()
+    }
+
     /** Applies [recipe] to an upright picture. The returned bitmap may be [img] itself. */
     fun develop(img: Bitmap, recipe: Recipe): Pair<Bitmap, String?> {
         var out = img
@@ -157,7 +184,7 @@ object PhotoSaver {
             val pix = BitmapPix(out)
             val copy = ArrayPix(pix.w, pix.h)
             pix.read(0, pix.h, copy.px)
-            Warp.apply(copy, pix, recipe.fx, recipe.zoomOut, recipe.spin, recipe.stretch)
+            Warp.apply(copy, pix, recipe.fx, recipe.zoomOut, recipe.spin, recipe.stretch, recipe.curve)
         }
         return out to remark
     }

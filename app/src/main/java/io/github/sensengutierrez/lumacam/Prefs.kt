@@ -71,6 +71,10 @@ class Prefs(context: Context) {
     var slowFps: Int
         get() = p.getInt("slow_fps", 120)
         set(v) = p.edit { putInt("slow_fps", v) }
+    /** Strength of the fisheye bulge, 0..100. */
+    var curve: Int
+        get() = p.getInt("fx_curve", 60)
+        set(v) = p.edit { putInt("fx_curve", v) }
     var lensReport: String
         get() = p.getString("lens_report", null) ?: ""
         set(v) = p.edit { putString("lens_report", v) }

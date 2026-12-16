@@ -30,7 +30,7 @@ class ZoomPlan(private val wide: Float?, private val mainMin: Float, mainMax: Fl
 
     /** The stops printed on the dial and offered as buttons. */
     val stops: List<Float>
-        get() = (listOf(min, optical) + listOf(1f, 2f, 3f, 5f)).filter { it in min..max }
+        get() = (listOf(min) + listOf(1f, 2f, 3f, 5f)).filter { it in min..max }
             .distinctBy { (it * 10).roundToInt() }.sorted()
 
     companion object {

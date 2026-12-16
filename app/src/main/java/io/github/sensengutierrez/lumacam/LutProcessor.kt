@@ -64,6 +64,9 @@ class LutProcessor : SurfaceProcessor {
     private var spinTime = 0L
     private var uprightDegrees = 90
 
+    private var curve = 0.6f
+    private var tap: FrameTap? = null
+
     // Live background blur.
     private var dof = Dof.OFF
     private var dofStrength = 0.5f
@@ -112,8 +115,9 @@ class LutProcessor : SurfaceProcessor {
     /** 1 is the plain lens; above 1 shrinks the middle and widens the edges (see Warp.squeeze). */
     fun setStretch(value: Float) = handler.post { stretch = value }
 
-    fun setFx(value: Fx, out: Float, spins: Boolean) = handler.post {
+    fun setFx(value: Fx, out: Float, spins: Boolean, curved: Float) = handler.post {
         fx = value
+        curve = curved
         zoomOut = out
         spinning = spins
         if (!spins) spin = 0f
@@ -130,6 +134,26 @@ class LutProcessor : SurfaceProcessor {
         focusX = x
         focusY = y
         focusSize = size
+    }
+
+    /** Lets [value] look at upright frames of the preview; null ends that. */
+    fun setTap(value: FrameTap?) = handler.post { tap = value }
+
+    private fun serveTap(t: FrameTap, w: Int, h: Int, up: FloatArray) {
+        val sideways = up[0] != 0f
+        val uw = if (sideways) h else w
+        val uh = if (sideways) w else h
+        val gh = minOf(1200, uh)
+        val gw = gh * uw / uh / 4 * 4
+        EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
+        val to = targets(gw, gh)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, to.fbo[0])
+        draw(w, h, up, PASS_UPRIGHT, null, gw, gh)
+        val px = ByteBuffer.allocateDirect(gw * gh * 4).order(ByteOrder.nativeOrder())
+        GLES30.glReadPixels(0, 0, gw, gh, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, px)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        px.position(0)
+        t.frame(px, gw, gh)
     }
 
     /** Holds video frames back until [startLapse], because the recorder ignores frames from before its start. */
@@ -238,6 +262,7 @@ class LutProcessor : SurfaceProcessor {
             val up = up(output)
             val w = output.size.width
             val h = output.size.height
+            if (!isVideo) tap?.let { if (it.wants(texture.timestamp)) serveTap(it, w, h, up) }
             val blur = dof != Dof.OFF && fx == Fx.NONE
             if (blur && dof == Dof.SUBJECT && !isVideo) askForMask(w, h, up)
             val small = if (blur) drawBlur(w, h, up) else null
@@ -406,8 +431,9 @@ class LutProcessor : SurfaceProcessor {
         GLES30.glUniform1f(loc("uStretch"), stretch)
         GLES30.glUniform2f(loc("uHalf"), nx, ny)
         GLES30.glUniform1f(loc("uRim"), if (fx == Fx.ACTION) corner else corner + (1f - corner) * zoomOut)
-        GLES30.glUniform1f(loc("uBend"), Warp.bend(fx, zoomOut))
-        GLES30.glUniform1f(loc("uPlanet"), 0.95f + (0.26f - 0.95f) * zoomOut)
+        GLES30.glUniform1f(loc("uBend"), Warp.bend(fx, curve))
+        GLES30.glUniform1f(loc("uPlanet"), Warp.globe(fx, zoomOut))
+        GLES30.glUniform1f(loc("uShade"), Warp.shade(fx, zoomOut))
         GLES30.glUniform1f(loc("uTall"), (1 + 0.45f * (ny / nx - 1)).coerceIn(1f, 1.35f))
         GLES30.glUniform1f(loc("uSpin"), spin)
         quad()
@@ -579,6 +605,7 @@ uniform vec2 uBuffer;     // half size of the buffer
 uniform vec2 uUp;
 uniform float uRim;
 uniform float uBend;
+uniform float uShade;
 uniform float uPlanet;
 uniform float uTall;
 uniform float uSpin;
@@ -624,13 +651,14 @@ vec3 scene() {
     float k = r < 1e-5 ? uBend / tan(uBend) : tan(min(a, 1.0) * uBend) / tan(uBend) / a;
     vec2 uv = p * k / (2.0 * uHalf) + 0.5;
     bool inside = all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)));
-    return inside ? upright(uv) * (uFx == 3 ? 1.0 : smoothstep(1.0, 0.99, a)) : vec3(0.0);
+    return inside ? upright(uv) * (uFx == 3 ? 1.0 : (1.0 - uShade * smoothstep(0.86, 1.0, a)) * smoothstep(1.0, 0.995, a)) : vec3(0.0);
   }
-  float t = (atan(p.x, p.y) + uSpin) / PI;
+  float t = (atan(p.x, uFx == 4 ? -p.y : p.y) + uSpin) / PI;
   t -= 2.0 * floor((t + 1.0) / 2.0);
   float a = abs(t);
   float side = a <= 0.5 ? a : 0.5 - (a - 0.5) * 0.3;
   vec2 uv = vec2(0.5 + (t < 0.0 ? -side : side), 2.0 / PI * atan(r / uPlanet) / uTall);
+  if (uFx == 4) uv.y = 1.0 - uv.y;
   float seam = 0.5 * smoothstep(0.72, 1.0, a);
   return mix(upright(uv), upright(vec2(1.0 - uv.x, uv.y)), seam);
 }

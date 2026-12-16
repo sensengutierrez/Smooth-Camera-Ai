@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
     /** Modes with the same [kind] run on the same camera setup, so switching between them is instant. */
     private enum class Mode(val title: String, val kind: Int) {
         LAPSE("TIME-LAPSE", 1), SLOW("SLO-MO", 3), CINEMATIC("CINEMATIC", 2), VIDEO("VIDEO", 1),
-        PHOTO("PHOTO", 0), PORTRAIT("PORTRAIT", 0), NIGHT("NIGHT", 0);
+        PHOTO("PHOTO", 0), PORTRAIT("PORTRAIT", 0), NIGHT("NIGHT", 0), WORLD("WORLD", 0);
 
         val video get() = kind != 0
         val blurs get() = this == PORTRAIT || this == CINEMATIC
@@ -115,6 +115,7 @@ class MainActivity : ComponentActivity() {
     private val videoMode get() = mode.video
     private var spotX = 0.5f
     private var spotY = 0.45f
+    private var world: WorldShot? = null
     private var slowRates = emptyList<Int>()
     @Volatile private var framesSeen = 0
     private var fx = Fx.NONE
@@ -215,6 +216,7 @@ class MainActivity : ComponentActivity() {
 
     /** Tells everything that makes pictures how the phone is held. */
     private fun turnOutputs() {
+        val held = if (mode == Mode.WORLD) Surface.ROTATION_0 else held
         imageCapture?.targetRotation = held
         videoCapture?.targetRotation = held
         camera?.let { processor.setUpright(it.cameraInfo.getSensorRotationDegrees(held)) }
@@ -245,6 +247,7 @@ class MainActivity : ComponentActivity() {
         info.removeCallbacks(readout)
         cancelCountdown()
         recording?.stop()
+        if (world != null) endWorld(keep = false)
     }
 
     override fun onDestroy() {
@@ -555,6 +558,10 @@ class MainActivity : ComponentActivity() {
             recording?.stop()
             return
         }
+        if (world != null) {
+            endWorld(keep = true)
+            return
+        }
         if (camera == null || saving) return
         if (prefs.lutId != null && lut == null) {
             toast("LUT is still loading")
@@ -590,7 +597,84 @@ class MainActivity : ComponentActivity() {
         big.visibility = View.GONE
     }
 
-    private fun fire() = if (videoMode) startRecording() else takePhoto()
+    private fun fire() = if (mode == Mode.WORLD) startWorld() else if (videoMode) startRecording() else takePhoto()
+
+    private fun lockLight(on: Boolean) {
+        val cam = camera ?: return
+        val b = CaptureRequestOptions.Builder()
+        if (on) {
+            b.setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, true)
+            b.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_LOCK, true)
+        }
+        Camera2CameraControl.from(cam.cameraControl).setCaptureRequestOptions(b.build())
+    }
+
+    private fun startWorld() {
+        val cam = camera ?: return
+        if (developing > 0) {
+            toast("Still working on the last photo")
+            return
+        }
+        val c = Camera2CameraInfo.from(cam.cameraInfo)
+        val focal = c.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+        val size = c.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
+        val ratio = cam.cameraInfo.zoomState.value?.zoomRatio ?: 1f
+        // The preview is the full 4:3 sensor; its long side is upright.
+        val tanY = if (focal == null || size == null) 0.7f else maxOf(size.width, size.height) / 2 / focal / ratio
+        val shot = WorldShot(
+            this, tanY * 0.75f, tanY, io, BuildConfig.DEBUG && intent.getBooleanExtra("turn", false),
+            onTurn = { deg, fast ->
+                val text = if (fast) "Slower…  $deg°" else "Turn slowly on the spot  $deg° / 360°"
+                if (message.text.toString() != text) message.text = text
+            },
+            onFull = { endWorld(keep = true) },
+        )
+        if (!shot.available) {
+            toast("This phone has no gyroscope, which WORLD needs")
+            return
+        }
+        world = shot
+        showPanel(Panel.NONE)
+        say("Turn slowly on the spot")
+        lockLight(true)
+        shot.start()
+        processor.setTap(shot)
+        syncUi()
+    }
+
+    private fun endWorld(keep: Boolean) {
+        val shot = world ?: return
+        world = null
+        processor.setTap(null)
+        lockLight(false)
+        val recipe = Recipe(
+            lut = lut, lutStrength = prefs.lutStrength / 100f, enhance = prefs.aiEnhance,
+            phoneStyle = if (prefs.phoneStyle) prefs.clarity / 100f else null,
+        )
+        if (keep) {
+            developing++
+            say("Building your world…")
+        } else {
+            say(null)
+        }
+        shot.stop { sphere ->
+            var problem: String? = if (sphere == null) "Turn further around to make a world" else null
+            if (keep && sphere != null) try {
+                PhotoSaver.saveWorld(applicationContext, sphere, shot.front, recipe)
+            } catch (e: Throwable) {
+                Log.e(TAG, "world", e)
+                problem = "World was not saved: ${e.message}"
+            }
+            runOnUiThread {
+                if (!keep || isDestroyed) return@runOnUiThread
+                developing--
+                say(null)
+                toast(problem ?: "Saved as planet, tunnel and panorama")
+                refreshThumb()
+            }
+        }
+        syncUi()
+    }
 
     private fun recipe() = Recipe(
         lut = lut,
@@ -606,6 +690,7 @@ class MainActivity : ComponentActivity() {
         keepNormal = prefs.keepNormal && (prefs.phoneStyle || fx != Fx.NONE || (mode == Mode.PORTRAIT && prefs.blurMode != 2)),
         night = mode == Mode.NIGHT,
         fx = fx,
+        curve = prefs.curve / 100f,
         zoomOut = prefs.zoomOut / 100f,
         spin = processor.spinNow,
         stretch = stretch,
@@ -1089,7 +1174,7 @@ class MainActivity : ComponentActivity() {
     // ---------------------------------------------------------------- lens effects and menu
 
     private fun applyFx() {
-        processor.setFx(fx, prefs.zoomOut / 100f, prefs.spin && fx == Fx.PLANET)
+        processor.setFx(fx, prefs.zoomOut / 100f, prefs.spin && (fx == Fx.PLANET || fx == Fx.TUNNEL), prefs.curve / 100f)
         applyDof()
     }
 
@@ -1112,24 +1197,42 @@ class MainActivity : ComponentActivity() {
         add(R.drawable.ic_grid, "Normal", "no effect", Fx.NONE)
         add(R.drawable.ic_action, "Action", "wide, full", Fx.ACTION)
         add(R.drawable.ic_fisheye, "Fisheye", "round view", Fx.FISHEYE)
-        add(R.drawable.ic_planet, "Planet", "walk on a world", Fx.PLANET)
+        add(R.drawable.ic_planet, "Planet", "small world", Fx.PLANET)
+        add(R.drawable.ic_tunnel, "Tunnel", "sky inside", Fx.TUNNEL)
         box.addView(line)
         fun switch(text: String, on: Boolean, action: () -> Unit) = pill(text) {
             action()
             showPanel(Panel.FX)
         }.apply { highlight(on) }
-        if (fx == Fx.FISHEYE || fx == Fx.PLANET) {
+        if (fx == Fx.FISHEYE || fx == Fx.PLANET || fx == Fx.TUNNEL) {
             val sizes = row().apply { gravity = Gravity.CENTER }
             fun size(name: String, value: Int) = sizes.addView(
                 switch(name, prefs.zoomOut == value) { prefs.zoomOut = value; applyFx() }, lp(WRAP, dp(44), margin = dp(3)),
             )
-            size("Full frame", 0)
-            size(if (fx == Fx.FISHEYE) "Small circle" else "Small planet", 100)
+            if (fx == Fx.FISHEYE) {
+                size("Full frame", 0)
+                size("Dark corners", 50)
+                size("Small circle", 100)
+            } else {
+                size("Large", 0)
+                size("Medium", 50)
+                size("Small", 100)
+            }
             box.addView(sizes)
             box.addView(sliderRow("Zoom out", 100, prefs.zoomOut, { if (it == 100) "Full" else "$it%" }) {
                 prefs.zoomOut = it
                 applyFx()
             })
+        }
+        if (fx == Fx.FISHEYE) {
+            box.addView(sliderRow("Bulge", 100, prefs.curve, { if (it == 100) "Max" else "$it%" }) {
+                prefs.curve = it
+                applyFx()
+            })
+        }
+        if (fx == Fx.PLANET || fx == Fx.TUNNEL) {
+            box.addView(label("Works live and in video from one view. For a full 360° world, use the WORLD mode.", 12f, MUTED)
+                .apply { setPadding(dp(6), dp(2), dp(6), dp(2)) })
         }
         if (fx != Fx.NONE && !videoMode) {
             val line2 = row().apply { gravity = Gravity.CENTER }
@@ -1143,7 +1246,7 @@ class MainActivity : ComponentActivity() {
         if (fx != Fx.NONE && videoMode && !prefs.stabilize) {
             box.addView(label("Turn on Steady in the menu for smoother rides.", 12f, MUTED).apply { setPadding(dp(6), dp(2), dp(6), dp(2)) })
         }
-        if (fx == Fx.PLANET) {
+        if (fx == Fx.PLANET || fx == Fx.TUNNEL) {
             box.addView(pill(if (prefs.spin) "Spin: on" else "Spin: off") {
                 prefs.spin = !prefs.spin
                 applyFx()
@@ -1471,7 +1574,7 @@ class MainActivity : ComponentActivity() {
     private fun setupGestures() {
         val scale = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(d: ScaleGestureDetector): Boolean {
-                if (camera == null) return false
+                if (camera == null || mode == Mode.WORLD) return false
                 setZoom(zoom * d.scaleFactor)
                 if (panel == Panel.NONE) zoomControl.peek()
                 return true
@@ -1512,13 +1615,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setMode(next: Mode) {
-        if (next == mode || recording != null || saving) return
+        if (next == mode || recording != null || saving || world != null) return
         cancelCountdown()
-        val rebind = next.kind != mode.kind
+        // The turn is made with the back camera, and as wide as it goes.
+        val rebind = next.kind != mode.kind || (next == Mode.WORLD && front)
+        if (next == Mode.WORLD) front = false
         mode = next
         if (developing == 0) say(null)
         if (mode == Mode.PORTRAIT && !previews.isShutdown) previews.execute { Ai.warmUp() }
-        if ((mode.blurs || mode == Mode.SLOW) && fx != Fx.NONE) {
+        if ((mode.blurs || mode == Mode.SLOW || mode == Mode.WORLD) && fx != Fx.NONE) {
             fx = Fx.NONE
         }
         applyFx()
@@ -1526,7 +1631,13 @@ class MainActivity : ComponentActivity() {
         buildOptions()
         if (provider != null && rebind) bind() else {
             camera?.let(::readZoomRange)
+            buildZoomRow()
             syncUi()
+        }
+        if (mode == Mode.WORLD) {
+            turnOutputs()
+            setZoom(plan.min)
+            say("Hold the phone upright, tilt it a little down, press the button and turn all the way around")
         }
         centreMode()
     }
@@ -1563,7 +1674,7 @@ class MainActivity : ComponentActivity() {
         // While the ultrawide is in use, the main lens is assumed to reach the dial's end like it does itself.
         val mainMin = if (lensId == null) state?.minZoomRatio ?: 1f else 1f
         val mainMax = if (lensId == null) state?.maxZoomRatio ?: 1f else ZoomPlan.MAX
-        plan = ZoomPlan(wide, mainMin, mainMax, canStretch = fx == Fx.NONE)
+        plan = ZoomPlan(wide, mainMin, mainMax, canStretch = mode != Mode.SLOW && mode != Mode.WORLD)
         dial.stops = plan.stops
         dial.mainFocal = if (front) 0f else mainFocal
         applyZoom()
@@ -1585,7 +1696,8 @@ class MainActivity : ComponentActivity() {
             bind() // comes back here through readZoomRange
             return
         }
-        stretch = step.stretch
+        // Lens effects already bend in everything the lens sees.
+        stretch = if (fx == Fx.NONE) step.stretch else 1f
         processor.setStretch(stretch)
         val state = cam.cameraInfo.zoomState.value
         if (state != null) {
@@ -1624,7 +1736,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun syncUi() {
-        val busy = recording != null
+        val busy = recording != null || world != null
+        zoomControl.visibility = if (mode == Mode.WORLD) View.INVISIBLE else View.VISIBLE
         val photo = mode == Mode.PHOTO
         val flash = prefs.flash
         val flashOn = if (videoMode) flash == 2 else flash != 0
@@ -1641,7 +1754,7 @@ class MainActivity : ComponentActivity() {
         aiBtn.highlight(styled && !videoMode)
         usable(aiBtn, !videoMode)
         usable(lutBtn, effects)
-        usable(fxBtn, effects)
+        usable(fxBtn, effects && mode != Mode.WORLD)
         optionRow.visibility = if (optionRow.childCount == 0 || busy) View.GONE else View.VISIBLE
         lutBtn.highlight(lut != null && effects)
         fxBtn.highlight(fx != Fx.NONE)
@@ -1673,12 +1786,13 @@ class MainActivity : ComponentActivity() {
         tiles["Settings"]?.show(false, "LUT folder", !busy)
         shutter.video = videoMode
         shutter.recording = busy
-        shutter.contentDescription = if (!videoMode) "Take photo" else if (busy) "Stop recording" else "Start recording"
+        shutter.contentDescription = if (mode == Mode.WORLD) (if (busy) "Finish turn" else "Start turn") else if (!videoMode) "Take photo" else if (busy) "Stop recording" else "Start recording"
         for (v in modeTabs.values + flipBtn) {
             v.isEnabled = !busy
             v.alpha = if (busy) 0.35f else 1f
         }
         thumb.isEnabled = !busy
+        if (mode == Mode.WORLD) usable(flipBtn, false)
     }
 
     private fun refreshThumb() {

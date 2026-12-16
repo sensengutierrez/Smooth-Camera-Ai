@@ -28,7 +28,7 @@ class ImagingTest {
     }
 
     @Test fun effectsStayInsideThePicture() {
-        val out = FloatArray(3)
+        val out = FloatArray(4)
         for (fx in Fx.entries) for (zoom in listOf(0f, 0.5f, 1f)) for ((w, h) in listOf(300 to 400, 900 to 1600, 1600 to 900)) {
             val warp = Warp(fx, zoom, w, h)
             for (i in 0..20) for (j in 0..20) if (warp.map(i / 20f, j / 20f, out)) {
@@ -62,7 +62,7 @@ class ImagingTest {
 
     @Test fun zoomPicksTheRightLens() {
         val p = ZoomPlan(0.62f, 1f, 8f, true)
-        assertEquals(listOf(0.5f, 0.62f, 1f, 2f, 3f, 5f), p.stops)
+        assertEquals(listOf(0.5f, 1f, 2f, 3f, 5f), p.stops)
         p.at(0.5f).let { assertTrue(it.useWide); assertEquals(1f, it.cameraRatio, 0.001f); assertEquals(1.24f, it.stretch, 0.001f) }
         p.at(0.8f).let { assertTrue(it.useWide); assertEquals(0.8f / 0.62f, it.cameraRatio, 0.001f); assertEquals(1f, it.stretch, 0f) }
         p.at(1f).let { assertFalse(it.useWide); assertEquals(1f, it.cameraRatio, 0f) }
@@ -76,7 +76,7 @@ class ImagingTest {
     }
 
     @Test fun halfZoomKeepsTheWholeView() {
-        val out = FloatArray(3)
+        val out = FloatArray(4)
         val w = Warp(Fx.NONE, 1f, 300, 400, stretch = 1.2f)
         for (t in listOf(0f, 0.5f, 1f)) {
             assertTrue(w.map(t, t, out))
@@ -124,7 +124,7 @@ class ImagingTest {
     }
 
     @Test fun actionLensFillsTheFrame() {
-        val out = FloatArray(3)
+        val out = FloatArray(4)
         for (u in listOf(0.001f, 0.5f, 0.999f)) for (v in listOf(0.001f, 0.5f, 0.999f)) assertTrue(Warp(Fx.ACTION, 1f, 1080, 1920).map(u, v, out))
     }
 
@@ -135,5 +135,32 @@ class ImagingTest {
         Enhance.apply(src, dst, Scene.GENERAL, null, Enhance.phoneStyle(0.5f))
         fun sat(p: Int) = 1 - (p and 255) / (p ushr 16 and 255).toFloat()
         assertTrue("${sat(face)} -> ${sat(dst.px[32 * 64 + 12])}", sat(dst.px[32 * 64 + 12]) < sat(face) + 0.04f)
+    }
+
+    @Test fun sweepCoversTheCircleAndKeepsDirections() {
+        // A red pole straight north in a grey world, seen while turning once around.
+        val sweep = Sweep(0.8f, 1.07f, 720)
+        for (i in 0 until 72) {
+            val a = Math.toRadians(i * 5.0)
+            val c = kotlin.math.cos(a).toFloat()
+            val s = kotlin.math.sin(a).toFloat()
+            val r = floatArrayOf(c, 0f, -s, -s, 0f, -c, 0f, 1f, 0f)
+            val f = ArrayPix(150, 200, IntArray(30000) {
+                val x = ((it % 150 + 0.5f) / 150 - 0.5f) * 1.6f
+                val off = Math.toDegrees(a + kotlin.math.atan(x.toDouble()))
+                val d = off - 360 * Math.round(off / 360)
+                if (kotlin.math.abs(d) < 4) rgb(220f, 20f, 20f) else rgb(120f, 120f, 120f)
+            })
+            sweep.add(f, r)
+        }
+        assertEquals(1f, sweep.covered(), 0f)
+        val p = sweep.finish()
+        assertTrue(p.px[180 * 720 + 2] and 255 < 70)
+        assertTrue(p.px[180 * 720 + 360] and 255 > 100)
+        val out = ArrayPix(100, 100)
+        Sweep.roll(p, out, 0f, tunnel = false)
+        assertTrue("pole on top", out.px[8 * 100 + 50] and 255 < 80)
+        Sweep.roll(p, out, 0f, tunnel = true)
+        assertTrue("pole at the bottom", out.px[92 * 100 + 50] and 255 < 80)
     }
 }
