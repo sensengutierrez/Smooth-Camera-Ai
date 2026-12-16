@@ -162,7 +162,9 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
         }
         val wide = w - gap
         if (wide < w / 40) return null
-        fun good(y: Int) = (0 until wide).count { weight[y * w + (start + it) % w] > 0f } > wide * 0.97f
+        // Slices skipped in a hasty turn are borrowed from their neighbours below; they must not spoil the rest.
+        val taken = (0 until wide).map { (start + it) % w }.filter { done[it] }
+        fun good(y: Int) = taken.count { weight[y * w + it] > 0f } > taken.size * 0.97f
         val middle = (0 until h).filter(::good)
         if (middle.isEmpty()) return null
         val centre = middle[middle.size / 2]

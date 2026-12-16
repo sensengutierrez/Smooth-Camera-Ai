@@ -206,6 +206,7 @@ class ImagingTest {
     @Test fun flatPanoramaKeepsOnlyWhatWasSeen() {
         val sweep = Sweep(0.5f, 0.67f, 1440, 45f)
         for (i in 0..18) {
+            if (i == 7 || i == 8 || i == 9) continue // turned too fast here
             val a = Math.toRadians(-20 + i * 5.0)
             val c = kotlin.math.cos(a).toFloat()
             val s = kotlin.math.sin(a).toFloat()
