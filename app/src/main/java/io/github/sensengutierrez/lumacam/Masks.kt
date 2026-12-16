@@ -77,6 +77,48 @@ object Masks {
         return Plane(raw.w, raw.h, FloatArray(n) { if (near.v[it] > 0.02f) raw.v[it] else 0f })
     }
 
+    /**
+     * Joins two finders' answers: what the second one adds must touch the first one's subject. Small gaps that the
+     * subject fully surrounds are closed, since they are nearly always a part of it that the AI missed.
+     */
+    fun join(main: Plane, extra: Plane?): Plane {
+        val w = main.w
+        val h = main.h
+        val v = FloatArray(w * h) { maxOf(main.v[it], extra?.at(it % w, it / w, w, h) ?: 0f) }
+        val both = clean(Plane(w, h, v)) ?: main
+        val seen = BooleanArray(w * h)
+        val stack = IntArray(w * h)
+        for (start in v.indices) {
+            if (seen[start] || both.v[start] >= 0.5f) continue
+            var top = 0
+            var open = false
+            val members = ArrayList<Int>()
+            stack[top++] = start
+            seen[start] = true
+            while (top > 0) {
+                val i = stack[--top]
+                members += i
+                val x = i % w
+                val y = i / w
+                if (x == 0 || y == 0 || x == w - 1 || y == h - 1) open = true
+                for ((dx, dy) in SIDES) {
+                    val nx = x + dx
+                    val ny = y + dy
+                    if (nx !in 0 until w || ny !in 0 until h) continue
+                    val j = ny * w + nx
+                    if (!seen[j] && both.v[j] < 0.5f) {
+                        seen[j] = true
+                        stack[top++] = j
+                    }
+                }
+            }
+            if (!open && members.size < v.size * 0.02f) for (i in members) both.v[i] = 1f
+        }
+        return both
+    }
+
+    private val SIDES = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
+
     /** 1 around ([fx], [fy]), fading out: the portrait blur that needs no AI. Positions and [size] are 0..1. */
     fun focus(fx: Float, fy: Float, size: Float, u: Float, v: Float, aspect: Float): Float {
         // Distances in units of the shorter side, so the spot stays round.

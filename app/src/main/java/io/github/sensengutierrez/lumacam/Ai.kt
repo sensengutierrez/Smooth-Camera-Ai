@@ -57,7 +57,9 @@ object Ai {
             Log.i("LumaCam", "subject finder not available: ${e.message}")
             null
         }
-        return any?.let(Masks::clean) ?: person(small)?.let(Masks::clean)
+        val person = person(small)?.let(Masks::clean)
+        val subject = any?.let(Masks::clean) ?: return person
+        return Masks.join(subject, person)
     }
 
     /** Probability of "person" per pixel, or null when nobody is there. [small] must be upright. */

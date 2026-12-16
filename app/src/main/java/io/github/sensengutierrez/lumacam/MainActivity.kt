@@ -278,6 +278,7 @@ class MainActivity : ComponentActivity() {
         if (starting) return
         starting = true
         message.visibility = View.GONE
+        HiddenLens.install(applicationContext, if (BuildConfig.DEBUG && intent.getBooleanExtra("fakewide", false)) "1" else null)
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
             starting = false
@@ -408,7 +409,7 @@ class MainActivity : ComponentActivity() {
         camera = null
         framesSeen = 0
         info.removeCallbacks(lensCheck)
-        if (backLenses.any { it.id == lensId && it.parent != null }) info.postDelayed(lensCheck, 4000)
+        if (lensId != null) info.postDelayed(lensCheck, 4000)
         val ratio = if (videoMode) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
         else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
         val resolution = ResolutionSelector.Builder().setAspectRatioStrategy(ratio).build()
@@ -594,14 +595,14 @@ class MainActivity : ComponentActivity() {
         lut = lut,
         lutStrength = prefs.lutStrength / 100f,
         enhance = prefs.aiEnhance,
-        blur = if (mode == Mode.PORTRAIT && prefs.blurMode != 2) prefs.portraitBlur / 100f else null,
+        blur = if (mode == Mode.PORTRAIT && fx == Fx.NONE && prefs.blurMode != 2) prefs.portraitBlur / 100f else null,
         blurByAi = prefs.blurMode == 0,
         // The spot follows what the viewfinder shows, which is mirrored for the front camera.
         focusX = spot().first.let { if (front && !prefs.mirrorSelfie) 1 - it else it },
         focusY = spot().second,
         focusSize = prefs.focusSize / 100f,
         phoneStyle = if (prefs.phoneStyle) prefs.clarity / 100f else null,
-        keepNormal = prefs.keepNormal && (prefs.phoneStyle || (mode == Mode.PORTRAIT && prefs.blurMode != 2)),
+        keepNormal = prefs.keepNormal && (prefs.phoneStyle || fx != Fx.NONE || (mode == Mode.PORTRAIT && prefs.blurMode != 2)),
         night = mode == Mode.NIGHT,
         fx = fx,
         zoomOut = prefs.zoomOut / 100f,
@@ -1096,7 +1097,7 @@ class MainActivity : ComponentActivity() {
         applyFx()
         camera?.let(::readZoomRange)
         buildZoomRow()
-        // Both effects want as much of the scene as the phone can see.
+        // They all want as much of the scene as the phone can see.
         if (value != Fx.NONE) setZoom(plan.min)
         showPanel(Panel.FX)
     }
@@ -1108,14 +1109,38 @@ class MainActivity : ComponentActivity() {
             line.addView(Tile(this, res, name) { chooseFx(value) }.apply { show(fx == value, hint) }, lp(0, WRAP, 1f, dp(3)))
         }
         add(R.drawable.ic_grid, "Normal", "no effect", Fx.NONE)
+        add(R.drawable.ic_action, "Action", "wide, full", Fx.ACTION)
         add(R.drawable.ic_fisheye, "Fisheye", "round view", Fx.FISHEYE)
         add(R.drawable.ic_planet, "Planet", "walk on a world", Fx.PLANET)
         box.addView(line)
-        if (fx != Fx.NONE) {
+        fun switch(text: String, on: Boolean, action: () -> Unit) = pill(text) {
+            action()
+            showPanel(Panel.FX)
+        }.apply { highlight(on) }
+        if (fx == Fx.FISHEYE || fx == Fx.PLANET) {
+            val sizes = row().apply { gravity = Gravity.CENTER }
+            fun size(name: String, value: Int) = sizes.addView(
+                switch(name, prefs.zoomOut == value) { prefs.zoomOut = value; applyFx() }, lp(WRAP, dp(44), margin = dp(3)),
+            )
+            size("Full frame", 0)
+            size(if (fx == Fx.FISHEYE) "Small circle" else "Small planet", 100)
+            box.addView(sizes)
             box.addView(sliderRow("Zoom out", 100, prefs.zoomOut, { if (it == 100) "Full" else "$it%" }) {
                 prefs.zoomOut = it
                 applyFx()
             })
+        }
+        if (fx != Fx.NONE && !videoMode) {
+            val line2 = row().apply { gravity = Gravity.CENTER }
+            val finish = if (prefs.phoneStyle) "iPhone style" else if (prefs.aiEnhance) "AI Enhance" else "Normal"
+            line2.addView(pill("Finish: $finish") { showPanel(Panel.STYLE) }, lp(WRAP, dp(44), margin = dp(3)))
+            line2.addView(switch(if (prefs.keepNormal) "Normal copy: on" else "Normal copy: off", prefs.keepNormal) {
+                prefs.keepNormal = !prefs.keepNormal
+            }, lp(WRAP, dp(44), margin = dp(3)))
+            box.addView(line2)
+        }
+        if (fx != Fx.NONE && videoMode && !prefs.stabilize) {
+            box.addView(label("Turn on Steady in the menu for smoother rides.", 12f, MUTED).apply { setPadding(dp(6), dp(2), dp(6), dp(2)) })
         }
         if (fx == Fx.PLANET) {
             box.addView(pill(if (prefs.spin) "Spin: on" else "Spin: off") {
@@ -1636,7 +1661,7 @@ class MainActivity : ComponentActivity() {
             !videoMode,
         )
         tiles["LUT"]?.show(lut != null, lutItems.firstOrNull { it.id == prefs.lutId }?.name ?: "Original")
-        tiles["Lens FX"]?.show(fx != Fx.NONE, fx.name.lowercase().replaceFirstChar(Char::uppercase), effects)
+        tiles["Lens FX"]?.show(fx != Fx.NONE, fx.title, effects)
         val manual = iso != null || shutterNs != null || focus != null ||
             whiteBalance != CameraMetadata.CONTROL_AWB_MODE_AUTO
         tiles["Pro"]?.show(manual, if (manual) "Manual" else "Auto")

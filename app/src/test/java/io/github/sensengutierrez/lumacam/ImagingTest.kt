@@ -114,4 +114,26 @@ class ImagingTest {
         for (i in 1..5) Night.add(base, shot(), i)
         assertTrue("$before -> ${noise(base)}", noise(base) < before * 0.55)
     }
+
+    @Test fun joinClosesGapsInsideTheSubject() {
+        val w = 100
+        val ring = Plane(w, w, FloatArray(w * w) { if (it % w in 20..70 && it / w in 20..70 && !(it % w in 40..48 && it / w in 40..48)) 1f else 0f })
+        val m = Masks.join(ring, null)
+        assertEquals(1f, m.v[44 * w + 44], 0f)
+        assertEquals(0f, m.v[5 * w + 5], 0f)
+    }
+
+    @Test fun actionLensFillsTheFrame() {
+        val out = FloatArray(3)
+        for (u in listOf(0.001f, 0.5f, 0.999f)) for (v in listOf(0.001f, 0.5f, 0.999f)) assertTrue(Warp(Fx.ACTION, 1f, 1080, 1920).map(u, v, out))
+    }
+
+    @Test fun skinKeepsItsColour() {
+        val face = rgb(170f, 125f, 105f)
+        val src = ArrayPix(64, 64, IntArray(4096) { if (it % 64 < 32) face else rgb(40f, 45f, 50f) })
+        val dst = ArrayPix(64, 64)
+        Enhance.apply(src, dst, Scene.GENERAL, null, Enhance.phoneStyle(0.5f))
+        fun sat(p: Int) = 1 - (p and 255) / (p ushr 16 and 255).toFloat()
+        assertTrue("${sat(face)} -> ${sat(dst.px[32 * 64 + 12])}", sat(dst.px[32 * 64 + 12]) < sat(face) + 0.04f)
+    }
 }

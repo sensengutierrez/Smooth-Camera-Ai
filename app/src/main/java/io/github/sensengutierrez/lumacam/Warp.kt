@@ -7,16 +7,18 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.tan
 
-enum class Fx { NONE, FISHEYE, PLANET }
+enum class Fx(val title: String) { NONE("None"), FISHEYE("Fisheye"), PLANET("Planet"), ACTION("Action") }
 
 /**
- * The two lens effects. LutProcessor's shader contains the same formulas, so a photo matches its preview.
+ * The lens effects. LutProcessor's shader contains the same formulas, so a photo matches its preview.
  * [zoomOut] runs from 0 (effect fills the frame) to 1 (the whole circle or planet is visible).
  */
 class Warp(private val fx: Fx, private val zoomOut: Float, w: Int, h: Int, private val spin: Float = 0f, private val stretch: Float = 1f) {
     private val nx = w.toFloat() / minOf(w, h)
     private val ny = h.toFloat() / minOf(w, h)
-    private val rim = hypot(nx, ny) + (1f - hypot(nx, ny)) * zoomOut
+    private val action = fx == Fx.ACTION
+    private val bend = bend(fx, zoomOut)
+    private val rim = if (action) hypot(nx, ny) else hypot(nx, ny) + (1f - hypot(nx, ny)) * zoomOut
     private val tall = (1 + 0.45f * (ny / nx - 1)).coerceIn(1f, 1.35f)
     private val planet = 0.95f + (0.26f - 0.95f) * zoomOut
 
@@ -34,10 +36,11 @@ class Warp(private val fx: Fx, private val zoomOut: Float, w: Int, h: Int, priva
                 out[0] = squeeze(u)
                 out[1] = squeeze(v)
             }
-            Fx.FISHEYE -> {
+            // Action is the same bend, but light and always filling the frame, as on an action camera.
+            Fx.FISHEYE, Fx.ACTION -> {
                 val a = r / rim
                 if (a > 1f) return false
-                val k = if (r < 1e-5f) BEND / tan(BEND) else tan(a * BEND) / tan(BEND) / a
+                val k = if (r < 1e-5f) bend / tan(bend) else tan(a * bend) / tan(bend) / a
                 out[0] = x * k / (2 * nx) + 0.5f
                 out[1] = y * k / (2 * ny) + 0.5f
             }
@@ -48,7 +51,7 @@ class Warp(private val fx: Fx, private val zoomOut: Float, w: Int, h: Int, priva
                 // The scene stands on the upper half. The lower half is only its side edges, folded back and stretched,
                 // so a person in the middle appears once.
                 val a = abs(t)
-                val side = if (a <= 0.5f) a else 0.5f - (a - 0.5f) * 0.56f
+                val side = if (a <= 0.5f) a else 0.5f - (a - 0.5f) * 0.3f
                 out[0] = 0.5f + if (t < 0) -side else side
                 out[1] = 1f - 2f / PI.toFloat() * atan(r / planet) / tall
                 out[2] = 0.5f * smooth(0.72f, 1f, a)
@@ -67,7 +70,8 @@ class Warp(private val fx: Fx, private val zoomOut: Float, w: Int, h: Int, priva
     }
 
     companion object {
-        const val BEND = 1.2f
+        /** Strength of the fisheye curve. Filling the frame uses a lighter one, which keeps more of the view. */
+        fun bend(fx: Fx, zoomOut: Float) = if (fx == Fx.ACTION) 0.65f else 0.9f + 0.3f * zoomOut
 
         /** [src] must hold the whole picture, because any output row can need any input row. */
         fun apply(src: ArrayPix, dst: Pix, fx: Fx, zoomOut: Float, spin: Float, stretch: Float = 1f) {

@@ -48,7 +48,8 @@ object Enhance {
         val median = ((sorted[n / 2] - lo) / span).coerceIn(0.02f, 0.98f)
         val target = if (scene == Scene.NIGHT) 0.34f else 0.46f
         // Move the middle tone only part of the way: a dark mood should stay a mood.
-        val gamma = (ln(median + (target - median) * 0.55f) / ln(median)).coerceIn(0.6f, 1.25f)
+        val gamma = (ln(median + (target - median) * 0.55f) / ln(median))
+            .coerceIn(0.6f, if (amounts == null) 1.25f else 1.02f)
 
         // Gentle white balance from the near-grey parts of the picture.
         val sum = FloatArray(3)
@@ -145,7 +146,15 @@ object Enhance {
                 val mn = minOf(cr, cg, cb)
                 val sat = if (mx > 0f) (mx - mn) / mx else 0f
                 // Vibrance: muted colours gain more than strong ones.
-                val k = 1 + r.vivid * (1 - sat)
+                var k = 1 + r.vivid * (1 - sat)
+                // Darkening the black point and lifting contrast redden skin, so skin keeps the colour it came with.
+                val skin = skin(p)
+                if (skin > 0f && sat > 0.01f) {
+                    val top0 = maxOf(p ushr 16 and 255, p ushr 8 and 255, p and 255)
+                    val low0 = minOf(p ushr 16 and 255, p ushr 8 and 255, p and 255)
+                    val was = (top0 - low0) / top0.coerceAtLeast(1).toFloat()
+                    k += (minOf(k, was / sat) * 0.97f - k) * skin
+                }
                 val nl = 0.299f * cr + 0.587f * cg + 0.114f * cb
                 s.out[j * w + x] = rgb(
                     (nl + (cr - nl) * k) * 255, (nl + (cg - nl) * k) * 255, (nl + (cb - nl) * k) * 255,
@@ -153,6 +162,17 @@ object Enhance {
             }
             dst.write(y0, rows, s.out)
         }
+    }
+
+    /** 0..1: how much a pixel has the hue that skin of any shade shares. */
+    fun skin(p: Int): Float {
+        val r = (p ushr 16 and 255).toFloat()
+        val g = (p ushr 8 and 255).toFloat()
+        val b = (p and 255).toFloat()
+        if (r <= g || r <= b || r < 35f) return 0f
+        val sat = (r - minOf(g, b)) / r
+        val hue = (g - b) / (r - minOf(g, b)) * 60f
+        return smooth(-20f, -8f, hue) * (1 - smooth(34f, 46f, hue)) * smooth(0.10f, 0.2f, sat) * (1 - smooth(0.72f, 0.85f, sat))
     }
 
     private val NEIGHBOURS = intArrayOf(-1, -1, 0, -1, 1, -1, -1, 0, 1, 0, -1, 1, 0, 1, 1, 1)

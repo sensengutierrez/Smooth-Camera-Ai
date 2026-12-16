@@ -24,7 +24,11 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.14.3 }
-      - run: gradle --no-daemon assembleDebug -q
+      - name: Build
+        run: |
+          gradle --no-daemon assembleDebug -q > build.log 2>&1 && exit 0
+          grep -E "^e: |error:|What went wrong" -A3 build.log | head -20 | while read -r l; do echo "::error::$l"; done
+          exit 1
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
