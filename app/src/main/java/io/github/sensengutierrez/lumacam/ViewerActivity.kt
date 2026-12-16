@@ -1,13 +1,16 @@
 package io.github.sensengutierrez.lumacam
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -18,6 +21,9 @@ import android.widget.VideoView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.exifinterface.media.ExifInterface
+import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executors
 
 class ViewerActivity : ComponentActivity() {
@@ -30,11 +36,18 @@ class ViewerActivity : ComponentActivity() {
     private lateinit var title: TextView
     private lateinit var older: TextView
     private lateinit var newer: TextView
+    private lateinit var enhance: TextView
+    private lateinit var browse: View
+    private lateinit var review: View
+    private var before: Bitmap? = null
+    private var after: Bitmap? = null
+    private var enhanced: File? = null
 
     private val systemDelete = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         if (it.resultCode == RESULT_OK) removed()
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = column().apply { fitsSystemWindows = true; setBackgroundColor(INK) }
@@ -60,10 +73,31 @@ class ViewerActivity : ComponentActivity() {
         val bottom = row().apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(8), dp(8), dp(12)) }
         newer = pill("‹ Newer") { show(at - 1) }
         older = pill("Older ›") { show(at + 1) }
+        enhance = pill("✦ Enhance") { enhance() }.apply { highlight(true) }
+        root.addView(enhance, lp(WRAP, dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) })
         for (v in listOf(newer, pill("Share") { share() }, pill("Delete") { confirmDelete() }, older)) {
             bottom.addView(v, lp(0, dp(48), 1f, dp(3)))
         }
         root.addView(bottom, lp(MATCH, WRAP))
+        browse = bottom
+        review = row().apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(8), dp(8), dp(12))
+            visibility = View.GONE
+        }
+        val compare = pill("Hold: before") {}
+        compare.setOnTouchListener { v, e ->
+            if (e.action == MotionEvent.ACTION_DOWN) image.setImageBitmap(before)
+            if (e.action == MotionEvent.ACTION_UP || e.action == MotionEvent.ACTION_CANCEL) {
+                image.setImageBitmap(after)
+                v.performClick()
+            }
+            true
+        }
+        for (v in listOf(pill("Discard") { endReview() }, compare, pill("Save copy") { saveEnhanced() })) {
+            review.addView(v, lp(0, dp(48), 1f, dp(3)))
+        }
+        root.addView(review, lp(MATCH, WRAP))
         setContentView(root)
 
         val start = savedInstanceState?.getString("uri") ?: intent.getStringExtra("uri")
@@ -82,7 +116,8 @@ class ViewerActivity : ComponentActivity() {
     }
 
     private fun show(index: Int) {
-        if (index !in items.indices) return
+        if (index !in items.indices || busy) return
+        enhance.visibility = if (items[index].video) View.GONE else View.VISIBLE
         at = index
         val item = items[index]
         title.text = item.name
@@ -115,7 +150,85 @@ class ViewerActivity : ComponentActivity() {
         runOnUiThread {
             if (isDestroyed || items.getOrNull(at)?.uri != uri) return@runOnUiThread
             if (bmp == null) toast("This photo cannot be opened") else image.setImageBitmap(bmp)
+            before = bmp
         }
+    }
+
+    private var busy = false
+
+    private fun enhance() {
+        val item = items.getOrNull(at) ?: return
+        if (busy || item.video) return
+        busy = true
+        enhance.text = "Enhancing…"
+        io.execute {
+            val file = File(cacheDir, "enhance.jpg")
+            var remark: String? = null
+            val error = try {
+                (contentResolver.openInputStream(item.uri) ?: throw IOException("Cannot open photo")).use { input ->
+                    file.outputStream().use { input.copyTo(it) }
+                }
+                val (done, note) = PhotoSaver.develop(
+                    PhotoSaver.upright(PhotoSaver.decode(file), ExifInterface(file)), Recipe(enhance = true),
+                )
+                PhotoSaver.write(done, file)
+                done.recycle()
+                remark = note
+                null
+            } catch (e: Throwable) {
+                e.message ?: "not enough memory"
+            }
+            val shown = if (error != null) null else ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { d, i, _ ->
+                val longest = maxOf(i.size.width, i.size.height)
+                if (longest > 4096) d.setTargetSampleSize((longest + 4095) / 4096)
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                enhance.text = "✦ Enhance"
+                if (shown == null) {
+                    busy = false
+                    toast("Could not enhance: $error")
+                    return@runOnUiThread
+                }
+                after = shown
+                enhanced = file
+                image.setImageBitmap(shown)
+                enhance.visibility = View.GONE
+                browse.visibility = View.GONE
+                review.visibility = View.VISIBLE
+                remark?.let(::toast)
+            }
+        }
+    }
+
+    private fun saveEnhanced() {
+        val file = enhanced ?: return
+        io.execute {
+            val uri = try {
+                PhotoSaver.publish(applicationContext, file)
+            } catch (e: IOException) {
+                null
+            }
+            val list = MediaRepo.list(this)
+            runOnUiThread {
+                endReview()
+                toast(if (uri == null) "Could not save the copy" else "Enhanced copy saved")
+                if (uri != null) {
+                    items = list
+                    show(list.indexOfFirst { it.uri == uri }.coerceAtLeast(0))
+                }
+            }
+        }
+    }
+
+    private fun endReview() {
+        busy = false
+        after = null
+        enhanced = null
+        image.setImageBitmap(before)
+        enhance.visibility = View.VISIBLE
+        browse.visibility = View.VISIBLE
+        review.visibility = View.GONE
     }
 
     private fun zoom() {

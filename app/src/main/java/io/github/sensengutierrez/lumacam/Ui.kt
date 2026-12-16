@@ -11,11 +11,12 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 
-const val INK = 0xFF0B0D10.toInt()
+const val INK = 0xFF000000.toInt()
 const val PAPER = 0xFFF4EDE2.toInt()
 const val MUTED = 0xFFA9A49B.toInt()
 const val AMBER = 0xFFFFB454.toInt()
@@ -65,6 +66,61 @@ fun lp(w: Int, h: Int, weight: Float = 0f, margin: Int = 0) =
 
 const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+
+/** A round or square icon button with a 44dp touch target. */
+fun Context.icon(res: Int, name: String, onClick: () -> Unit) = ImageView(this).apply {
+    setImageResource(res)
+    contentDescription = name
+    val p = dp(10)
+    setPadding(p, p, p, p)
+    imageTintList = ColorStateList.valueOf(PAPER)
+    background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), null, GradientDrawable().apply {
+        cornerRadius = dp(22).toFloat()
+        setColor(-1)
+    })
+    setOnClickListener { onClick() }
+}
+
+fun ImageView.highlight(on: Boolean) {
+    imageTintList = ColorStateList.valueOf(if (on) AMBER else PAPER)
+    isSelected = on
+}
+
+/** A menu box: icon, name and current value. */
+class Tile(context: Context, res: Int, name: String, onClick: () -> Unit) : LinearLayout(context) {
+    private val image = ImageView(context).apply { setImageResource(res) }
+    private val title = context.label(name, 12f)
+    private val value = context.label("", 11f, MUTED)
+
+    init {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER
+        minimumHeight = context.dp(80)
+        setPadding(context.dp(4), context.dp(8), context.dp(4), context.dp(8))
+        addView(image, LayoutParams(context.dp(24), context.dp(24)))
+        addView(title, LayoutParams(WRAP, WRAP).apply { topMargin = context.dp(4) })
+        addView(value, LayoutParams(WRAP, WRAP))
+        title.maxLines = 1
+        value.maxLines = 1
+        contentDescription = name
+        isFocusable = true
+        setOnClickListener { onClick() }
+        show(false, "")
+    }
+
+    fun show(on: Boolean, state: String, enabled: Boolean = true) {
+        isSelected = on
+        isEnabled = enabled
+        alpha = if (enabled) 1f else 0.35f
+        val tint = if (on) AMBER else PAPER
+        image.imageTintList = ColorStateList.valueOf(tint)
+        title.setTextColor(tint)
+        value.text = state
+        background = RippleDrawable(
+            ColorStateList.valueOf(0x40FFFFFF), context.glass(18, if (on) 0x40FFB454 else 0x33FFFFFF), null,
+        )
+    }
+}
 
 /** "Label ---o--- value" control. [onChange] runs only for changes made by the person. */
 fun Context.sliderRow(

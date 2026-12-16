@@ -1,0 +1,60 @@
+package io.github.sensengutierrez.lumacam
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+class ImagingTest {
+    private fun texture(w: Int, h: Int, dx: Int, dy: Int, gain: Float) = ArrayPix(w, h).also {
+        val big = java.util.Random(4).let { r -> FloatArray(64 * 64) { r.nextFloat() } }
+        val plane = Plane(64, 64, big).blur(1)
+        for (y in 0 until h) for (x in 0 until w) {
+            val v = plane.at((x - dx + 60).coerceIn(0, 719), (y - dy + 60).coerceIn(0, 719), 720, 720)
+                .let { t -> ((t - 0.5f) * 4 + 0.5f).coerceIn(0.05f, 0.95f) }
+            val g = toSrgb(TO_LINEAR[(v * 255).toInt()] * gain) * 255
+            it.px[y * w + x] = rgb(g, g, g)
+        }
+    }
+
+    @Test fun hdrFindsHandShake() {
+        val a = texture(600, 480, 0, 0, 1f)
+        assertArrayEquals(intArrayOf(0, 0), Hdr.align(a, texture(600, 480, 0, 0, 0.25f)))
+        assertArrayEquals(intArrayOf(7, -5), Hdr.align(a, texture(600, 480, 7, -5, 0.25f)))
+    }
+
+    @Test fun effectsStayInsideThePicture() {
+        val out = FloatArray(3)
+        for (fx in Fx.entries) for (zoom in listOf(0f, 0.5f, 1f)) for ((w, h) in listOf(300 to 400, 900 to 1600, 1600 to 900)) {
+            val warp = Warp(fx, zoom, w, h)
+            for (i in 0..20) for (j in 0..20) if (warp.map(i / 20f, j / 20f, out)) {
+                assertTrue(out[0] in 0f..1f && out[1] in 0f..1f)
+            }
+            assertTrue(warp.map(0.5f, 0.5001f, out))
+            if (fx == Fx.PLANET) assertTrue("ground is in the middle", out[1] > 0.99f)
+        }
+        assertFalse(Warp(Fx.FISHEYE, 1f, 300, 400).map(0.02f, 0.02f, out))
+        // The middle of the scene stands on top of the planet.
+        assertTrue(Warp(Fx.PLANET, 1f, 300, 400).map(0.5f, 0.3f, out))
+        assertEquals(0.5f, out[0], 0.01f)
+    }
+
+    @Test fun portraitKeepsThePersonSharp() {
+        val img = ArrayPix(400, 400, IntArray(160000) { if ((it % 400 / 4 + it / 400 / 4) % 2 == 0) rgb(230f, 230f, 230f) else rgb(20f, 20f, 20f) })
+        val before = img.px.clone()
+        Portrait.blurBackground(img, Plane(40, 40, FloatArray(1600) { if (it % 40 < 20) 1f else 0f }), 1f)
+        assertEquals(before[200 * 400 + 60], img.px[200 * 400 + 60])
+        assertTrue(abs((img.px[200 * 400 + 340] and 255) - (img.px[200 * 400 + 344] and 255)) < 12)
+    }
+
+    @Test fun enhanceBrightensDarkAndKeepsGrey() {
+        val dark = ArrayPix(200, 200, IntArray(40000) { val v = 20f + it % 200 * 0.2f; rgb(v, v, v) })
+        val out = ArrayPix(200, 200)
+        Enhance.apply(dark, out, Scene.NIGHT, null)
+        val p = out.px[100 * 200 + 100]
+        assertTrue(luma(p) > luma(dark.px[100 * 200 + 100]))
+        assertEquals((p ushr 16 and 255).toFloat(), (p and 255).toFloat(), 2f)
+    }
+}

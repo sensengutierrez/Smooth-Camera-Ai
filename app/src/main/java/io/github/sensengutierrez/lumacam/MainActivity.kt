@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
@@ -73,7 +74,8 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalCamera2Interop::class)
 class MainActivity : ComponentActivity() {
-    private enum class Panel { NONE, LUT, PRO }
+    private enum class Panel { NONE, MENU, LUT, PRO, FX, BLUR }
+    private enum class Mode(val title: String) { VIDEO("VIDEO"), PHOTO("PHOTO"), PORTRAIT("PORTRAIT") }
     private class Lens(val id: String, val ratio: Float)
 
     private lateinit var prefs: Prefs
@@ -82,6 +84,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var effect: LutEffect
     private val io = Executors.newSingleThreadExecutor()
     private val net = Executors.newSingleThreadExecutor()
+    private val previews = Executors.newSingleThreadExecutor()
+    private val lutPreviews = HashMap<String, Bitmap>()
 
     private var provider: ProcessCameraProvider? = null
     private var camera: Camera? = null
@@ -90,7 +94,10 @@ class MainActivity : ComponentActivity() {
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
 
-    private var videoMode = false
+    private var mode = Mode.PHOTO
+    private val videoMode get() = mode == Mode.VIDEO
+    private var fx = Fx.NONE
+    private var developing = 0
     private var front = false
     private var lensId: String? = null
     private var backLenses = emptyList<Lens>()
@@ -117,18 +124,18 @@ class MainActivity : ComponentActivity() {
     private lateinit var overlay: OverlayView
     private lateinit var message: TextView
     private lateinit var big: TextView
-    private lateinit var flashBtn: TextView
-    private lateinit var timerBtn: TextView
-    private lateinit var gridBtn: TextView
+    private lateinit var info: TextView
+    private lateinit var hdrBtn: ImageView
+    private lateinit var flashBtn: ImageView
+    private lateinit var lutBtn: ImageView
+    private lateinit var fxBtn: ImageView
+    private lateinit var menuBtn: ImageView
     private lateinit var zoomRow: LinearLayout
     private lateinit var panelBox: FrameLayout
-    private lateinit var photoTab: TextView
-    private lateinit var videoTab: TextView
-    private lateinit var lutBtn: TextView
-    private lateinit var proBtn: TextView
-    private lateinit var settingsBtn: TextView
+    private lateinit var modeTabs: Map<Mode, TextView>
+    private val tiles = HashMap<String, Tile>()
     private lateinit var shutter: ShutterButton
-    private lateinit var flipBtn: TextView
+    private lateinit var flipBtn: ImageView
     private lateinit var thumb: ImageView
     private lateinit var updateBtn: TextView
 
@@ -177,6 +184,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         rotationListener.enable()
+        info.post(readout)
     }
 
     override fun onResume() {
@@ -194,6 +202,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         rotationListener.disable()
+        info.removeCallbacks(readout)
         cancelCountdown()
         recording?.stop()
     }
@@ -204,6 +213,7 @@ class MainActivity : ComponentActivity() {
         processor.release()
         io.shutdown()
         net.shutdown()
+        previews.shutdownNow()
     }
 
     // ---------------------------------------------------------------- camera
@@ -350,6 +360,7 @@ class MainActivity : ComponentActivity() {
             toast("This camera mode is not supported: ${e.message}")
         }
         applyFlash()
+        applyFx()
         buildZoomRow()
         syncUi()
         if (panel == Panel.PRO) showPanel(Panel.PRO)
@@ -415,44 +426,135 @@ class MainActivity : ComponentActivity() {
 
     private fun fire() = if (videoMode) startRecording() else takePhoto()
 
+    private fun recipe() = Recipe(
+        lut = lut,
+        lutStrength = prefs.lutStrength / 100f,
+        enhance = prefs.aiEnhance,
+        blur = if (mode == Mode.PORTRAIT) prefs.portraitBlur / 100f else null,
+        fx = fx,
+        zoomOut = prefs.zoomOut / 100f,
+        spin = processor.spinNow,
+    )
+
     private fun takePhoto() {
-        val ic = imageCapture ?: return
         saving = true
         shutter.isEnabled = false
+        val recipe = recipe()
+        val plan = hdrPlan()
+        if (plan == null) {
+            capture { file, error ->
+                flashFrame()
+                photoDone()
+                if (file != null) develop(listOf(Shot(file)), recipe) else toast("Photo failed: $error")
+            }
+        } else {
+            say("HDR · hold still")
+            imageCapture?.flashMode = ImageCapture.FLASH_MODE_OFF
+            bracket(plan, 0, ArrayList(), recipe)
+        }
+    }
+
+    /** Exposure steps for the three HDR shots, or null when a single shot is wanted or the phone cannot do it. */
+    private fun hdrPlan(): IntArray? {
+        val cam = camera ?: return null
+        if (!prefs.hdr || mode != Mode.PHOTO || iso != null || shutterNs != null) return null
+        val ev = cam.cameraInfo.exposureState
+        if (!ev.isExposureCompensationSupported) return null
+        val two = (2f / ev.exposureCompensationStep.toFloat()).roundToInt()
+        val now = ev.exposureCompensationIndex
+        val lo = (now - two).coerceAtLeast(ev.exposureCompensationRange.lower)
+        val hi = (now + two).coerceAtMost(ev.exposureCompensationRange.upper)
+        return if (lo < now && hi > now) intArrayOf(now, lo, hi) else null
+    }
+
+    private fun bracket(plan: IntArray, at: Int, shots: ArrayList<Shot>, recipe: Recipe) {
+        val cam = camera
+        fun finish() {
+            cam?.cameraControl?.setExposureCompensationIndex(plan[0])
+            applyFlash()
+            photoDone()
+            if (shots.isNotEmpty()) develop(shots, recipe) else {
+                say(null)
+                toast("HDR photo failed")
+            }
+        }
+        if (cam == null || at == plan.size) {
+            finish()
+            return
+        }
+        val step = cam.cameraInfo.exposureState.exposureCompensationStep.toFloat()
+        // The future completes once the camera really runs at the new exposure.
+        cam.cameraControl.setExposureCompensationIndex(plan[at]).addListener({
+            capture { file, error ->
+                if (file == null) {
+                    Log.w(TAG, "hdr shot: $error")
+                    finish()
+                } else {
+                    flashFrame()
+                    shots += Shot(file, (plan[at] - plan[0]) * step)
+                    bracket(plan, at + 1, shots, recipe)
+                }
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    /** Takes one JPEG into the cache. The answer arrives on the main thread. */
+    private fun capture(done: (File?, String?) -> Unit) {
+        val ic = imageCapture
+        if (ic == null) {
+            done(null, "camera is busy")
+            return
+        }
         val file = File(cacheDir, "shot_${System.nanoTime()}.jpg")
         val meta = ImageCapture.Metadata().apply { isReversedHorizontal = front && prefs.mirrorSelfie }
         val options = ImageCapture.OutputFileOptions.Builder(file).setMetadata(meta).build()
-        val useLut = lut
-        val strength = prefs.lutStrength / 100f
-        ic.takePicture(options, io, object : ImageCapture.OnImageSavedCallback {
-            override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                // Already on the io thread. The next shot can be taken while this one is processed.
-                runOnUiThread {
-                    flashFrame()
-                    photoDone()
-                }
-                try {
-                    PhotoSaver.save(applicationContext, file, useLut, strength)
-                    runOnUiThread { refreshThumb() }
-                } catch (e: Exception) {
-                    Log.e(TAG, "save", e)
-                    runOnUiThread { toast("Photo was not saved: ${e.message}") }
-                } catch (e: OutOfMemoryError) {
-                    runOnUiThread { toast("Not enough memory to apply the LUT") }
-                } finally {
-                    file.delete()
-                }
-            }
-
+        ic.takePicture(options, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
+            override fun onImageSaved(result: ImageCapture.OutputFileResults) = done(file, null)
             override fun onError(e: ImageCaptureException) {
                 Log.e(TAG, "capture", e)
                 file.delete()
-                runOnUiThread {
-                    photoDone()
-                    toast("Photo failed: ${e.message}")
-                }
+                done(null, e.message)
             }
         })
+    }
+
+    /** Processes and saves in the background; the next shot can be taken meanwhile. */
+    private fun develop(shots: List<Shot>, recipe: Recipe) {
+        if (io.isShutdown) return
+        val slow = shots.size > 1 || !recipe.plain
+        developing++
+        if (slow) say("Processing…")
+        io.execute {
+            val remark = try {
+                PhotoSaver.save(applicationContext, shots, recipe)
+            } catch (e: Throwable) {
+                // Out of memory included: better the plain photo than none.
+                Log.e(TAG, "develop", e)
+                try {
+                    PhotoSaver.publish(applicationContext, shots[0].file)
+                    "Saved without effects: ${e.message}"
+                } catch (e2: Exception) {
+                    "Photo was not saved: ${e2.message}"
+                }
+            } finally {
+                shots.forEach { it.file.delete() }
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                developing--
+                if (developing == 0 && recording == null) say(null)
+                if (remark != null) toast(remark)
+                refreshThumb()
+            }
+        }
+    }
+
+    /** Shows a short state over the viewfinder; null hides it. */
+    private fun say(text: String?) {
+        message.setOnClickListener(null)
+        message.isClickable = false
+        message.text = text ?: ""
+        message.visibility = if (text == null) View.GONE else View.VISIBLE
     }
 
     private fun photoDone() {
@@ -497,10 +599,7 @@ class MainActivity : ComponentActivity() {
                 else -> Unit
             }
         }
-        message.setOnClickListener(null)
-        message.isClickable = false
-        message.text = "●  00:00"
-        message.visibility = View.VISIBLE
+        say("●  00:00")
         syncUi()
     }
 
@@ -696,27 +795,46 @@ class MainActivity : ComponentActivity() {
 
     private fun buildLutPanel(): View {
         val box = column()
-        val chips = row()
+        val strip = row()
         fun add(text: String, id: String?, long: (() -> Unit)? = null) {
-            val v = pill(text) {
-                selectLut(id)
-                showPanel(Panel.LUT)
+            val cell = column().apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                contentDescription = text
+                isSelected = prefs.lutId == id
+                setOnClickListener {
+                    selectLut(id)
+                    showPanel(Panel.LUT)
+                }
+                if (long != null) setOnLongClickListener { long(); true }
             }
-            v.highlight(prefs.lutId == id)
-            if (long != null) v.setOnLongClickListener { long(); true }
-            chips.addView(v, lp(WRAP, WRAP, margin = dp(3)))
+            val picture = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(0xFF1C2128.toInt()) }
+                clipToOutline = true
+                foreground = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(if (cell.isSelected) 2 else 1), if (cell.isSelected) AMBER else 0x33FFFFFF)
+                }
+            }
+            lutPicture(id, picture)
+            cell.addView(picture, LinearLayout.LayoutParams(dp(60), dp(60)))
+            cell.addView(label(text, 11f, if (cell.isSelected) AMBER else PAPER).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(dp(72), WRAP).apply { topMargin = dp(4) })
+            strip.addView(cell, lp(WRAP, WRAP, margin = dp(3)))
         }
-        add("Off", null)
+        add("Original", null)
         for (item in lutItems) add(item.name, item.id) { confirmDeleteLut(item) }
-        chips.addView(pill("+ Add LUT") { pickLut.launch(arrayOf("*/*")) }, lp(WRAP, WRAP, margin = dp(3)))
         val scroller = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            addView(chips)
+            addView(strip)
         }
         box.addView(scroller)
         // Bring the chosen look into view.
         scroller.post {
-            val chosen = (0 until chips.childCount).map(chips::getChildAt).firstOrNull { it.isSelected }
+            val chosen = (0 until strip.childCount).map(strip::getChildAt).firstOrNull { it.isSelected }
             if (chosen != null) scroller.scrollTo(chosen.left + chosen.width / 2 - scroller.width / 2, 0)
         }
         if (prefs.lutId != null) {
@@ -725,7 +843,123 @@ class MainActivity : ComponentActivity() {
                 processor.setStrength(it / 100f)
             })
         }
+        box.addView(pill("+ Add LUT") { pickLut.launch(arrayOf("*/*")) },
+            lp(WRAP, dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(6) })
         return box
+    }
+
+    /** Paints a small landscape through the LUT, so the strip shows what each look does. */
+    private fun lutPicture(id: String?, view: ImageView) {
+        val key = id ?: ""
+        lutPreviews[key]?.let {
+            view.setImageBitmap(it)
+            return
+        }
+        if (previews.isShutdown) return
+        previews.execute {
+            val bmp = try {
+                val pix = SampleScene.draw(96)
+                if (id != null) luts.load(id).apply(pix.px, 0, pix.px.size, 1f)
+                Bitmap.createBitmap(pix.px, pix.w, pix.h, Bitmap.Config.ARGB_8888)
+            } catch (e: Exception) {
+                return@execute
+            }
+            runOnUiThread {
+                lutPreviews[key] = bmp
+                view.setImageBitmap(bmp)
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- lens effects and menu
+
+    private fun applyFx() = processor.setFx(fx, prefs.zoomOut / 100f, prefs.spin && fx == Fx.PLANET)
+
+    private fun chooseFx(value: Fx) {
+        fx = value
+        applyFx()
+        // Both effects want as much of the scene as the phone can see.
+        val wide = backLenses.minByOrNull { it.ratio }
+        if (value != Fx.NONE && !front && lensId == null && wide != null && wide.ratio < 0.85f && recording == null) {
+            lensId = wide.id
+            bind()
+        }
+        showPanel(Panel.FX)
+    }
+
+    private fun buildFxPanel(): View {
+        val box = column()
+        val line = row()
+        fun add(res: Int, name: String, hint: String, value: Fx) {
+            line.addView(Tile(this, res, name) { chooseFx(value) }.apply { show(fx == value, hint) }, lp(0, WRAP, 1f, dp(3)))
+        }
+        add(R.drawable.ic_grid, "Normal", "no effect", Fx.NONE)
+        add(R.drawable.ic_fisheye, "Fisheye", "round view", Fx.FISHEYE)
+        add(R.drawable.ic_planet, "Planet", "walk on a world", Fx.PLANET)
+        box.addView(line)
+        if (fx != Fx.NONE) {
+            box.addView(sliderRow("Zoom out", 100, prefs.zoomOut, { if (it == 100) "Full" else "$it%" }) {
+                prefs.zoomOut = it
+                applyFx()
+            })
+        }
+        if (fx == Fx.PLANET) {
+            box.addView(pill(if (prefs.spin) "Spin: on" else "Spin: off") {
+                prefs.spin = !prefs.spin
+                applyFx()
+                showPanel(Panel.FX)
+            }.apply { highlight(prefs.spin) }, lp(WRAP, dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        }
+        return box
+    }
+
+    private fun buildBlurPanel(): View = column().apply {
+        addView(sliderRow("Blur", 100, prefs.portraitBlur, { "$it%" }) { prefs.portraitBlur = it })
+        addView(label("AI finds the person. The blur appears in the saved photo.", 12f, MUTED))
+    }
+
+    private fun buildMenu(): View {
+        val box = column()
+        tiles.clear()
+        val all = listOf<Triple<String, Int, () -> Unit>>(
+            Triple("HDR", R.drawable.ic_hdr) { prefs.hdr = !prefs.hdr; syncUi() },
+            Triple("Flash", R.drawable.ic_flash) { nextFlash() },
+            Triple("Timer", R.drawable.ic_timer) {
+                prefs.timer = when (prefs.timer) { 0 -> 3; 3 -> 10; else -> 0 }
+                syncUi()
+            },
+            Triple("AI Enhance", R.drawable.ic_enhance) { prefs.aiEnhance = !prefs.aiEnhance; syncUi() },
+            Triple("LUT", R.drawable.ic_lut) { showPanel(Panel.LUT) },
+            Triple("Lens FX", R.drawable.ic_planet) { showPanel(Panel.FX) },
+            Triple("Pro", R.drawable.ic_pro) { showPanel(Panel.PRO) },
+            Triple("Grid", R.drawable.ic_grid) { prefs.grid = !prefs.grid; syncUi() },
+            Triple("4K video", R.drawable.ic_quality) { prefs.uhdVideo = !prefs.uhdVideo; rebindVideo() },
+            Triple("Steady", R.drawable.ic_steady) { prefs.stabilize = !prefs.stabilize; rebindVideo() },
+            Triple("Mirror", R.drawable.ic_flip) { prefs.mirrorSelfie = !prefs.mirrorSelfie; syncUi() },
+            Triple("Settings", R.drawable.ic_settings) {
+                if (recording == null) startActivity(Intent(this, SettingsActivity::class.java))
+            },
+        )
+        for (part in all.chunked(4)) {
+            val line = row()
+            for ((name, res, action) in part) {
+                val tile = Tile(this, res, name, action)
+                tiles[name] = tile
+                line.addView(tile, lp(0, WRAP, 1f, dp(3)))
+            }
+            box.addView(line)
+        }
+        return box
+    }
+
+    private fun nextFlash() {
+        prefs.flash = if (videoMode) (if (prefs.flash == 2) 0 else 2) else (prefs.flash + 1) % 3
+        applyFlash()
+        syncUi()
+    }
+
+    private fun rebindVideo() {
+        if (videoMode && recording == null) bind() else syncUi()
     }
 
     // ---------------------------------------------------------------- updates
@@ -753,22 +987,22 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(INK)
             fitsSystemWindows = true
         }
-        val top = row().apply { setPadding(dp(8), dp(4), dp(8), dp(4)) }
-        flashBtn = pill("") {
-            prefs.flash = if (videoMode) (if (prefs.flash == 2) 0 else 2) else (prefs.flash + 1) % 3
-            applyFlash()
-            syncUi()
+
+        // Top: live exposure on the left, quick switches in one glass capsule on the right.
+        val top = row().apply { setPadding(dp(18), dp(6), dp(12), dp(6)) }
+        info = label("", 13f).apply { typeface = android.graphics.Typeface.MONOSPACE }
+        top.addView(info, lp(0, WRAP, 1f))
+        val capsule = row().apply {
+            background = glass(24)
+            setPadding(dp(4), 0, dp(4), 0)
         }
-        timerBtn = pill("") {
-            prefs.timer = when (prefs.timer) { 0 -> 3; 3 -> 10; else -> 0 }
-            syncUi()
-        }
-        gridBtn = pill("Grid") {
-            prefs.grid = !prefs.grid
-            syncUi()
-        }
-        settingsBtn = pill("Settings") { startActivity(Intent(this, SettingsActivity::class.java)) }
-        for (v in listOf(flashBtn, timerBtn, gridBtn, settingsBtn)) top.addView(v, lp(0, dp(44), 1f, dp(3)))
+        hdrBtn = icon(R.drawable.ic_hdr, "HDR") { prefs.hdr = !prefs.hdr; syncUi() }
+        flashBtn = icon(R.drawable.ic_flash, "Flash") { nextFlash() }
+        lutBtn = icon(R.drawable.ic_lut, "LUT looks") { togglePanel(Panel.LUT) }
+        fxBtn = icon(R.drawable.ic_planet, "Lens effects") { togglePanel(Panel.FX) }
+        menuBtn = icon(R.drawable.ic_menu, "All controls") { togglePanel(Panel.MENU) }
+        for (v in listOf(hdrBtn, flashBtn, lutBtn, fxBtn, menuBtn)) capsule.addView(v, lp(dp(46), dp(46)))
+        top.addView(capsule, lp(WRAP, WRAP))
         root.addView(top, lp(MATCH, WRAP))
 
         val stage = FrameLayout(this)
@@ -785,7 +1019,6 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             visibility = View.GONE
         }
-        zoomRow = row().apply { gravity = Gravity.CENTER }
         updateBtn = pill("") {}.apply {
             visibility = View.GONE
             highlight(true)
@@ -798,47 +1031,73 @@ class MainActivity : ComponentActivity() {
         notes.addView(message, lp(WRAP, WRAP, margin = dp(6)))
         notes.addView(updateBtn, lp(WRAP, WRAP, margin = dp(6)))
         stage.addView(notes, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        stage.addView(zoomRow, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-            .apply { bottomMargin = dp(8) })
+
+        // Panels float over the viewfinder, so opening one never shrinks the picture.
+        val lower = column().apply { gravity = Gravity.CENTER_HORIZONTAL }
+        panelBox = FrameLayout(this).apply {
+            background = glass(26, 0xE6101317.toInt())
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            isClickable = true
+            visibility = View.GONE
+        }
+        zoomRow = row().apply { gravity = Gravity.CENTER }
+        lower.addView(panelBox, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
+        lower.addView(zoomRow, lp(WRAP, WRAP))
+        stage.addView(lower, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { bottomMargin = dp(8) })
         root.addView(stage, lp(MATCH, 0, 1f))
 
-        panelBox = FrameLayout(this).apply { setPadding(dp(12), dp(6), dp(12), 0) }
-        root.addView(panelBox, lp(MATCH, WRAP))
+        shutter = ShutterButton(this).apply { setOnClickListener { onShutter() } }
+        root.addView(shutter, LinearLayout.LayoutParams(dp(82), dp(82)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(14)
+            bottomMargin = dp(14)
+        })
 
-        val modes = row().apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(6)) }
-        lutBtn = pill("LUT") { togglePanel(Panel.LUT) }
-        photoTab = pill("Photo") { setVideoMode(false) }
-        videoTab = pill("Video") { setVideoMode(true) }
-        proBtn = pill("Pro") { togglePanel(Panel.PRO) }
-        for (v in listOf(lutBtn, photoTab, videoTab, proBtn)) modes.addView(v, lp(WRAP, dp(44), margin = dp(3)))
-        root.addView(modes, lp(MATCH, WRAP))
-
-        val bottom = row().apply { setPadding(dp(20), dp(4), dp(20), dp(16)) }
+        // Bottom: last photo, modes, switch camera.
+        val bottom = row().apply { setPadding(dp(16), 0, dp(16), dp(18)) }
         thumb = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(0xFF1C2128.toInt()) }
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF1C2128.toInt()) }
             clipToOutline = true
             contentDescription = "Open gallery"
             setOnClickListener { startActivity(Intent(this@MainActivity, GalleryActivity::class.java)) }
         }
-        shutter = ShutterButton(this).apply {
-            setOnClickListener { onShutter() }
+        val modes = row().apply {
+            background = glass(26)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
         }
-        flipBtn = pill("Flip") {
+        modeTabs = Mode.entries.associateWith { m ->
+            label(m.title, 12f).apply {
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setOnClickListener { setMode(m) }
+                modes.addView(this, lp(0, dp(44), 1f))
+            }
+        }
+        flipBtn = icon(R.drawable.ic_flip, "Switch camera") {
             front = !front
             lensId = null
             bind()
+        }.apply {
+            background = glass(26)
+            setPadding(dp(13), dp(13), dp(13), dp(13))
         }
-        fun side(v: View, w: Int) = FrameLayout(this).apply {
-            addView(v, FrameLayout.LayoutParams(w, dp(56), Gravity.CENTER))
-        }
-        bottom.addView(side(thumb, dp(56)), lp(0, WRAP, 1f))
-        bottom.addView(shutter, lp(dp(76), dp(76)))
-        bottom.addView(side(flipBtn, WRAP), lp(0, WRAP, 1f))
+        bottom.addView(thumb, lp(dp(52), dp(52)))
+        bottom.addView(modes, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(12), 0, dp(12), 0) })
+        bottom.addView(flipBtn, lp(dp(52), dp(52)))
         root.addView(bottom, lp(MATCH, WRAP))
         setContentView(root)
         setupGestures()
         syncUi()
+    }
+
+    /** Refreshes the exposure readout once a second. */
+    private val readout = object : Runnable {
+        override fun run() {
+            info.text = if (camera == null) "" else "ISO $lastIso\n${shutterLabel(lastShutterNs)}"
+            info.postDelayed(this, 1000)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -847,15 +1106,27 @@ class MainActivity : ComponentActivity() {
             override fun onScale(d: ScaleGestureDetector): Boolean {
                 val cam = camera ?: return false
                 val z = cam.cameraInfo.zoomState.value ?: return false
-                cam.cameraControl.setZoomRatio((z.zoomRatio * d.scaleFactor).coerceIn(z.minZoomRatio, z.maxZoomRatio))
+                val top = minOf(z.maxZoomRatio, MAX_ZOOM)
+                cam.cameraControl.setZoomRatio((z.zoomRatio * d.scaleFactor).coerceIn(z.minZoomRatio, top))
                 return true
             }
         })
         val tap = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
+            override fun onFling(a: MotionEvent?, b: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (a == null || abs(b.x - a.x) < dp(80) || abs(vx) < 2 * abs(vy)) return false
+                val next = mode.ordinal + if (vx < 0) 1 else -1
+                Mode.entries.getOrNull(next)?.let(::setMode)
+                return true
+            }
+
             override fun onSingleTapUp(e: MotionEvent): Boolean {
+                if (panel != Panel.NONE) {
+                    showPanel(Panel.NONE)
+                    return true
+                }
                 val cam = camera ?: return false
-                if (focus != null) return false
+                if (focus != null || fx != Fx.NONE) return false
                 val point = previewView.meteringPointFactory.createPoint(e.x, e.y)
                 cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
                 overlay.showFocus(e.x, e.y)
@@ -869,11 +1140,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun setVideoMode(video: Boolean) {
-        if (video == videoMode || recording != null) return
+    private fun setMode(next: Mode) {
+        if (next == mode || recording != null || saving) return
         cancelCountdown()
-        videoMode = video
-        if (provider != null) bind() else syncUi()
+        val rebind = (next == Mode.VIDEO) != videoMode
+        mode = next
+        if (mode == Mode.PORTRAIT && fx != Fx.NONE) {
+            fx = Fx.NONE
+            applyFx()
+        }
+        showPanel(if (mode == Mode.PORTRAIT) Panel.BLUR else Panel.NONE)
+        if (provider != null && rebind) bind() else syncUi()
     }
 
     private fun togglePanel(p: Panel) = showPanel(if (panel == p) Panel.NONE else p)
@@ -881,11 +1158,16 @@ class MainActivity : ComponentActivity() {
     private fun showPanel(p: Panel) {
         panel = p
         panelBox.removeAllViews()
+        tiles.clear()
         when (p) {
-            Panel.LUT -> panelBox.addView(buildLutPanel())
-            Panel.PRO -> panelBox.addView(buildProPanel())
-            Panel.NONE -> Unit
-        }
+            Panel.MENU -> buildMenu()
+            Panel.LUT -> buildLutPanel()
+            Panel.PRO -> buildProPanel()
+            Panel.FX -> buildFxPanel()
+            Panel.BLUR -> buildBlurPanel()
+            Panel.NONE -> null
+        }?.let(panelBox::addView)
+        panelBox.visibility = if (p == Panel.NONE) View.GONE else View.VISIBLE
         syncUi()
     }
 
@@ -898,7 +1180,7 @@ class MainActivity : ComponentActivity() {
         // Other lenses first, then digital steps on the main one.
         if (!front) for (l in backLenses) if (l.ratio < 0.85f) zoomChip(l.ratio, l.ratio, l.id, 1f)
         if (lensId == null && min < 0.95f) zoomChip(min, min, null, min)
-        for (z in floatArrayOf(1f, 2f, 5f)) {
+        for (z in floatArrayOf(1f, 2f, 3f, MAX_ZOOM)) {
             if (lensId != null || z <= max) zoomChip(z, z, null, z)
         }
         updateZoomChips((cam.cameraInfo.zoomState.value?.zoomRatio ?: 1f), base)
@@ -934,23 +1216,43 @@ class MainActivity : ComponentActivity() {
 
     private fun syncUi() {
         val busy = recording != null
+        val photo = mode == Mode.PHOTO
         val flash = prefs.flash
-        flashBtn.text = if (videoMode) (if (flash == 2) "Light on" else "Light off")
-        else arrayOf("Flash off", "Flash auto", "Flash on")[flash]
-        flashBtn.highlight(if (videoMode) flash == 2 else flash != 0)
-        timerBtn.text = if (prefs.timer == 0) "Timer off" else "Timer ${prefs.timer}s"
-        timerBtn.highlight(prefs.timer != 0)
-        gridBtn.highlight(prefs.grid)
-        overlay.grid = prefs.grid
-        photoTab.highlight(!videoMode)
-        videoTab.highlight(videoMode)
-        lutBtn.text = if (lut == null) "LUT" else "LUT on"
+        val flashOn = if (videoMode) flash == 2 else flash != 0
+        hdrBtn.highlight(prefs.hdr && photo)
+        hdrBtn.isEnabled = photo
+        hdrBtn.alpha = if (photo) 1f else 0.35f
+        flashBtn.highlight(flashOn)
         lutBtn.highlight(lut != null)
-        proBtn.highlight(panel == Panel.PRO)
+        fxBtn.highlight(fx != Fx.NONE)
+        menuBtn.highlight(panel == Panel.MENU)
+        overlay.grid = prefs.grid && fx == Fx.NONE
+        for ((m, v) in modeTabs) {
+            v.setTextColor(if (m == mode) AMBER else PAPER)
+            v.isSelected = m == mode
+            v.background = if (m == mode) glass(22, 0x33FFFFFF) else null
+        }
+        fun onOff(b: Boolean) = if (b) "On" else "Off"
+        tiles["HDR"]?.show(prefs.hdr && photo, if (photo) onOff(prefs.hdr) else "Photo only", photo)
+        tiles["Flash"]?.show(flashOn, if (videoMode) onOff(flash == 2) else arrayOf("Off", "Auto", "On")[flash])
+        tiles["Timer"]?.show(prefs.timer > 0, if (prefs.timer > 0) "${prefs.timer} s" else "Off")
+        tiles["AI Enhance"]?.show(
+            prefs.aiEnhance && !videoMode, if (videoMode) "Photo only" else onOff(prefs.aiEnhance), !videoMode,
+        )
+        tiles["LUT"]?.show(lut != null, lutItems.firstOrNull { it.id == prefs.lutId }?.name ?: "Original")
+        tiles["Lens FX"]?.show(fx != Fx.NONE, fx.name.lowercase().replaceFirstChar(Char::uppercase))
+        val manual = iso != null || shutterNs != null || focus != null ||
+            whiteBalance != CameraMetadata.CONTROL_AWB_MODE_AUTO
+        tiles["Pro"]?.show(manual, if (manual) "Manual" else "Auto")
+        tiles["Grid"]?.show(prefs.grid, onOff(prefs.grid))
+        tiles["4K video"]?.show(prefs.uhdVideo, onOff(prefs.uhdVideo), !busy)
+        tiles["Steady"]?.show(prefs.stabilize, onOff(prefs.stabilize), !busy)
+        tiles["Mirror"]?.show(prefs.mirrorSelfie, "Selfie " + onOff(prefs.mirrorSelfie).lowercase())
+        tiles["Settings"]?.show(false, "LUT folder", !busy)
         shutter.video = videoMode
         shutter.recording = busy
         shutter.contentDescription = if (!videoMode) "Take photo" else if (busy) "Stop recording" else "Start recording"
-        for (v in listOf(photoTab, videoTab, flipBtn, settingsBtn, timerBtn)) {
+        for (v in modeTabs.values + flipBtn) {
             v.isEnabled = !busy
             v.alpha = if (busy) 0.35f else 1f
         }
@@ -979,6 +1281,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val TAG = "LumaCam"
+        private const val MAX_ZOOM = 5f
         private val ISO_STEPS = listOf(
             50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000,
             5000, 6400, 8000, 10000, 12800,

@@ -22,6 +22,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executor
 import kotlin.math.ceil
+import kotlin.math.hypot
 import kotlin.math.sqrt
 
 class LutEffect(processor: LutProcessor, onError: Consumer<Throwable>) :
@@ -51,6 +52,11 @@ class LutProcessor : SurfaceProcessor {
     private var currentInput: SurfaceTexture? = null
     private var lut: CubeLut? = null
     private var strength = 1f
+    private var fx = Fx.NONE
+    private var zoomOut = 1f
+    private var spinning = false
+    private var spin = 0f
+    private var spinTime = 0L
     private val texMatrix = FloatArray(16)
     private val outMatrix = FloatArray(16)
 
@@ -75,6 +81,17 @@ class LutProcessor : SurfaceProcessor {
     }
 
     fun setStrength(value: Float) = handler.post { strength = value }
+
+    fun setFx(value: Fx, out: Float, spins: Boolean) = handler.post {
+        fx = value
+        zoomOut = out
+        spinning = spins
+        if (!spins) spin = 0f
+    }
+
+    /** The planet's current turn, so that a photo matches what was on screen. */
+    @Volatile var spinNow = 0f
+        private set
 
     override fun onInputSurface(request: SurfaceRequest) {
         if (released || program == 0) {
@@ -131,6 +148,10 @@ class LutProcessor : SurfaceProcessor {
         if (texture !== currentInput) return
         cameraTex = texId
         texture.getTransformMatrix(texMatrix)
+        val dt = ((texture.timestamp - spinTime) / 1e9f).coerceIn(0f, 0.2f)
+        spinTime = texture.timestamp
+        if (spinning) spin = (spin + dt * 0.35f) % (2 * Math.PI.toFloat())
+        spinNow = spin
         for ((output, surface) in outputs.entries.toList()) {
             if (!EGL14.eglMakeCurrent(display, surface, surface, context)) {
                 Log.w(TAG, "eglMakeCurrent failed: ${EGL14.eglGetError()}")
@@ -162,6 +183,16 @@ class LutProcessor : SurfaceProcessor {
         val max = l?.domainMax ?: floatArrayOf(1f, 1f, 1f)
         GLES30.glUniform3f(loc("uMin"), min[0], min[1], min[2])
         GLES30.glUniform3f(loc("uMax"), max[0], max[1], max[2])
+        val side = minOf(width, height).toFloat()
+        val nx = width / side
+        val ny = height / side
+        val corner = hypot(nx, ny)
+        GLES30.glUniform1i(loc("uFx"), fx.ordinal)
+        GLES30.glUniform2f(loc("uHalf"), nx, ny)
+        GLES30.glUniform1f(loc("uRim"), corner + (1f - corner) * zoomOut)
+        GLES30.glUniform1f(loc("uPlanet"), 0.95f + (0.26f - 0.95f) * zoomOut)
+        GLES30.glUniform1f(loc("uTall"), (1 + 0.45f * (ny / nx - 1)).coerceIn(1f, 1.35f))
+        GLES30.glUniform1f(loc("uSpin"), spin)
         GLES30.glEnableVertexAttribArray(0)
         GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, quad)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -287,11 +318,10 @@ class LutProcessor : SurfaceProcessor {
 
         private const val VERTEX = """#version 300 es
 layout(location = 0) in vec2 aPos;
-uniform mat4 uMatrix;
 out vec2 vUv;
 void main() {
   gl_Position = vec4(aPos, 0.0, 1.0);
-  vUv = (uMatrix * vec4(aPos * 0.5 + 0.5, 0.0, 1.0)).xy;
+  vUv = aPos * 0.5 + 0.5;
 }"""
 
         private const val FRAGMENT = """#version 300 es
@@ -302,16 +332,47 @@ uniform sampler2D uLut;
 uniform vec2 uGrid;
 uniform float uStrength;
 uniform float uSize;
+uniform mat4 uMatrix;
+uniform int uFx;          // same formulas as Warp.kt
+uniform vec2 uHalf;
+uniform float uRim;
+uniform float uPlanet;
+uniform float uTall;
+uniform float uSpin;
 uniform vec3 uMin;
 uniform vec3 uMax;
 in vec2 vUv;
 out vec4 fragColor;
+const float PI = 3.14159265;
+const float BEND = 1.2;
+vec3 camera(vec2 uv) {
+  return texture(uCamera, (uMatrix * vec4(uv, 0.0, 1.0)).xy).rgb;
+}
+vec3 scene() {
+  if (uFx == 0) return camera(vUv);
+  vec2 p = (vUv - 0.5) * 2.0 * uHalf;   // y points up here
+  float r = length(p);
+  if (uFx == 1) {
+    float a = r / uRim;
+    float k = r < 1e-5 ? BEND / tan(BEND) : tan(min(a, 1.0) * BEND) / tan(BEND) / a;
+    vec2 uv = p * k / (2.0 * uHalf) + 0.5;
+    bool inside = all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)));
+    return inside ? camera(uv) * smoothstep(1.0, 0.99, a) : vec3(0.0);
+  }
+  float t = (atan(p.x, p.y) + uSpin) / PI;
+  t -= 2.0 * floor((t + 1.0) / 2.0);
+  float a = abs(t);
+  float side = a <= 0.5 ? a : 0.5 - (a - 0.5) * 0.56;
+  vec2 uv = vec2(0.5 + (t < 0.0 ? -side : side), 2.0 / PI * atan(r / uPlanet) / uTall);
+  float seam = 0.5 * smoothstep(0.72, 1.0, a);
+  return mix(camera(uv), camera(vec2(1.0 - uv.x, uv.y)), seam);
+}
 vec3 slice(vec2 rg, float z) {
   vec2 tile = vec2(mod(z, uGrid.x), floor(z / uGrid.x));
   return texture(uLut, (tile * uSize + rg + 0.5) / (uGrid * uSize)).rgb;
 }
 void main() {
-  vec3 c = texture(uCamera, vUv).rgb;
+  vec3 c = scene();
   vec3 p = clamp((c - uMin) / (uMax - uMin), 0.0, 1.0) * (uSize - 1.0);
   float z = min(floor(p.b), uSize - 2.0);
   vec3 graded = mix(slice(p.rg, z), slice(p.rg, z + 1.0), p.b - z);

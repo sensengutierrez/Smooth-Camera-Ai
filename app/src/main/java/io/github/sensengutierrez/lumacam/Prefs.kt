@@ -34,6 +34,21 @@ class Prefs(context: Context) {
     var mirrorSelfie: Boolean
         get() = p.getBoolean("mirror_selfie", false)
         set(v) = p.edit { putBoolean("mirror_selfie", v) }
+    var hdr: Boolean
+        get() = p.getBoolean("hdr", false)
+        set(v) = p.edit { putBoolean("hdr", v) }
+    var aiEnhance: Boolean
+        get() = p.getBoolean("ai_enhance", false)
+        set(v) = p.edit { putBoolean("ai_enhance", v) }
+    var portraitBlur: Int
+        get() = p.getInt("portrait_blur", 55)
+        set(v) = p.edit { putInt("portrait_blur", v) }
+    var zoomOut: Int
+        get() = p.getInt("fx_zoom_out", 100)
+        set(v) = p.edit { putInt("fx_zoom_out", v) }
+    var spin: Boolean
+        get() = p.getBoolean("fx_spin", false)
+        set(v) = p.edit { putBoolean("fx_spin", v) }
     var autoUpdateCheck: Boolean
         get() = p.getBoolean("auto_update", true)
         set(v) = p.edit { putBoolean("auto_update", v) }
