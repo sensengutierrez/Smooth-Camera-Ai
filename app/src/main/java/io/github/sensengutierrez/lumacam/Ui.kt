@@ -86,19 +86,22 @@ fun ImageView.highlight(on: Boolean) {
     isSelected = on
 }
 
-/** A menu box: icon, name and current value. */
+/** A menu entry: a round glass button with its name and current value underneath. */
 class Tile(context: Context, res: Int, name: String, onClick: () -> Unit) : LinearLayout(context) {
-    private val image = ImageView(context).apply { setImageResource(res) }
+    private val image = ImageView(context).apply {
+        setImageResource(res)
+        val p = context.dp(15)
+        setPadding(p, p, p, p)
+    }
     private val title = context.label(name, 12f)
     private val value = context.label("", 11f, MUTED)
 
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER
-        minimumHeight = context.dp(80)
-        setPadding(context.dp(4), context.dp(8), context.dp(4), context.dp(8))
-        addView(image, LayoutParams(context.dp(24), context.dp(24)))
-        addView(title, LayoutParams(WRAP, WRAP).apply { topMargin = context.dp(4) })
+        setPadding(0, context.dp(5), 0, context.dp(5))
+        addView(image, LayoutParams(context.dp(56), context.dp(56)))
+        addView(title, LayoutParams(WRAP, WRAP).apply { topMargin = context.dp(5) })
         addView(value, LayoutParams(WRAP, WRAP))
         title.maxLines = 1
         value.maxLines = 1
@@ -116,9 +119,13 @@ class Tile(context: Context, res: Int, name: String, onClick: () -> Unit) : Line
         image.imageTintList = ColorStateList.valueOf(tint)
         title.setTextColor(tint)
         value.text = state
-        background = RippleDrawable(
-            ColorStateList.valueOf(0x40FFFFFF), context.glass(18, if (on) 0x40FFB454 else 0x33FFFFFF), null,
-        )
+        image.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            if (on) intArrayOf(0x40FFB454, 0x1AFFB454) else intArrayOf(0x33FFFFFF, 0x12FFFFFF),
+        ).apply {
+            shape = GradientDrawable.OVAL
+            setStroke(maxOf(1, context.dp(1)), if (on) 0xB3FFB454.toInt() else 0x40FFFFFF)
+        }
     }
 }
 

@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
@@ -19,6 +20,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
+import android.util.Range
 import android.util.Size
 import android.view.GestureDetector
 import android.view.Gravity
@@ -47,15 +49,20 @@ import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.DynamicRange
+import androidx.camera.core.ExperimentalSessionConfig
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.MirrorMode
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.ExperimentalHighSpeedVideo
 import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.HighSpeedVideoSessionConfig
 import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
@@ -74,9 +81,19 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalCamera2Interop::class)
 class MainActivity : ComponentActivity() {
-    private enum class Panel { NONE, MENU, LUT, PRO, FX, BLUR }
-    private enum class Mode(val title: String) { VIDEO("VIDEO"), PHOTO("PHOTO"), PORTRAIT("PORTRAIT") }
-    private class Lens(val id: String, val ratio: Float)
+    private enum class Panel { NONE, MENU, LUT, PRO, FX, BLUR, STYLE }
+
+    /** Modes with the same [kind] run on the same camera setup, so switching between them is instant. */
+    private enum class Mode(val title: String, val kind: Int) {
+        LAPSE("TIME-LAPSE", 1), SLOW("SLO-MO", 3), CINEMATIC("CINEMATIC", 2), VIDEO("VIDEO", 1),
+        PHOTO("PHOTO", 0), PORTRAIT("PORTRAIT", 0), NIGHT("NIGHT", 0);
+
+        val video get() = kind != 0
+        val blurs get() = this == PORTRAIT || this == CINEMATIC
+    }
+
+    /** [parent] is set when the phone only offers this lens as a part of another camera. */
+    private class Lens(val id: String, val ratio: Float, val parent: String? = null)
 
     private lateinit var prefs: Prefs
     private lateinit var luts: LutStore
@@ -95,7 +112,11 @@ class MainActivity : ComponentActivity() {
     private var recording: Recording? = null
 
     private var mode = Mode.PHOTO
-    private val videoMode get() = mode == Mode.VIDEO
+    private val videoMode get() = mode.video
+    private var spotX = 0.5f
+    private var spotY = 0.45f
+    private var slowRates = emptyList<Int>()
+    @Volatile private var framesSeen = 0
     private var fx = Fx.NONE
     private var developing = 0
     private var held = Surface.ROTATION_0
@@ -134,6 +155,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var flashBtn: ImageView
     private lateinit var lutBtn: ImageView
     private lateinit var fxBtn: ImageView
+    private lateinit var aiBtn: ImageView
+    private lateinit var optionRow: LinearLayout
+    private lateinit var modeScroll: HorizontalScrollView
     private lateinit var menuBtn: ImageView
     private lateinit var zoomRow: LinearLayout
     private lateinit var dial: ZoomDial
@@ -194,6 +218,7 @@ class MainActivity : ComponentActivity() {
         imageCapture?.targetRotation = held
         videoCapture?.targetRotation = held
         camera?.let { processor.setUpright(it.cameraInfo.getSensorRotationDegrees(held)) }
+        applyDof()
     }
 
     override fun onStart() {
@@ -282,13 +307,18 @@ class MainActivity : ComponentActivity() {
         mainFocal = base * 43.27f
         // The emulator has no ultrawide, so its test borrows the front camera as one.
         if (BuildConfig.DEBUG && intent.getBooleanExtra("fakewide", false)) return listOf(Lens("1", 0.6f), Lens(mainId, 1f))
-        return p.availableCameraInfos
+        val own = p.availableCameraInfos
             .filter { it.lensFacing == CameraSelector.LENS_FACING_BACK }
             .mapNotNull { info ->
                 val id = Camera2CameraInfo.from(info).cameraId
                 val ratio = if (id == mainId) 1f else (fieldFactor(info) ?: return@mapNotNull null) / base
                 Lens(id, ratio)
             }
+        // Some phones list one back camera that is really several lenses in one.
+        val inside = partsOf(mainId).filter { id -> own.none { it.id == id } }
+            .mapNotNull { id -> traits(id)?.let(::fieldFactor)?.let { Lens(id, it / base, mainId) } }
+            .filter { it.ratio < 0.85f }
+        return (own + inside)
             // Other IDs with the same view (often helper cameras) add nothing.
             .filter { it.id == mainId || abs(it.ratio - 1f) > 0.15f }
             .distinctBy { (it.ratio * 10).roundToInt() }
@@ -296,18 +326,51 @@ class MainActivity : ComponentActivity() {
     }
 
     /** What the phone shows to apps, for Settings: some phones hide their extra lenses. */
-    private fun lensReport(p: ProcessCameraProvider): String = p.availableCameraInfos.joinToString("\n") { info ->
+    private fun lensReport(p: ProcessCameraProvider): String {
+        val listed = p.availableCameraInfos.joinToString("\n", transform = ::describe)
+        val known = p.availableCameraInfos.map { Camera2CameraInfo.from(it).cameraId }
+        val parts = known.flatMap(::partsOf).distinct()
+        // Lenses the maker keeps out of the official list sometimes still answer by number.
+        val hidden = (0..130).map(Int::toString).filter { it !in known && it !in parts && traits(it) != null }
+        fun more(title: String, ids: List<String>) = if (ids.isEmpty()) "" else "\n$title: " + ids.joinToString { id ->
+            val c = traits(id)
+            val side = if (c?.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_FRONT) " front" else ""
+            "$id (${c?.let(::fieldFactor)?.let { "${(it * 43.27f).roundToInt()} mm" } ?: "?"}$side)"
+        }
+        return listed + more("Inside other cameras", parts) + more("Not listed by the phone", hidden)
+    }
+
+    private val cameras by lazy { getSystemService(CameraManager::class.java) }
+
+    private fun traits(id: String): CameraCharacteristics? = try {
+        cameras.getCameraCharacteristics(id)
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun partsOf(id: String): List<String> = traits(id)?.physicalCameraIds?.toList() ?: emptyList()
+
+    private fun describe(info: CameraInfo): String {
         val id = Camera2CameraInfo.from(info).cameraId
         val side = if (info.lensFacing == CameraSelector.LENS_FACING_FRONT) "front" else "back"
         val mm = fieldFactor(info)?.let { "${(it * 43.27f).roundToInt()} mm" } ?: "unknown lens"
         val z = info.zoomState.value
-        "Camera $id: $side, $mm, zoom ${zoomText(z?.minZoomRatio ?: 1f)}-${zoomText(z?.maxZoomRatio ?: 1f)}×"
+        return "Camera $id: $side, $mm, zoom ${zoomText(z?.minZoomRatio ?: 1f)}-${zoomText(z?.maxZoomRatio ?: 1f)}×"
     }
 
     private fun fieldFactor(info: CameraInfo): Float? {
         val c = Camera2CameraInfo.from(info)
         val focal = c.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
         val size = c.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
+        return fieldFactor(focal, size)
+    }
+
+    private fun fieldFactor(c: CameraCharacteristics) = fieldFactor(
+        c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull(),
+        c.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE),
+    )
+
+    private fun fieldFactor(focal: Float?, size: android.util.SizeF?): Float? {
         if (focal == null || size == null) return null
         val diagonal = hypot(size.width, size.height)
         return if (diagonal > 0f) focal / diagonal else null
@@ -315,10 +378,27 @@ class MainActivity : ComponentActivity() {
 
     private fun selector(): CameraSelector {
         if (front) return CameraSelector.DEFAULT_FRONT_CAMERA
-        val id = lensId ?: return CameraSelector.DEFAULT_BACK_CAMERA
+        val lens = lensId ?: return CameraSelector.DEFAULT_BACK_CAMERA
+        val parent = backLenses.firstOrNull { it.id == lens }?.parent
+        val id = parent ?: lens
         return CameraSelector.Builder()
+            .apply { if (parent != null) setPhysicalCameraId(lens) }
             .addCameraFilter { infos -> infos.filter { Camera2CameraInfo.from(it).cameraId == id } }
             .build()
+    }
+
+    /** The lens did not deliver: forget it, so that the dial stops offering it. */
+    private fun dropLens() {
+        backLenses = backLenses.filter { it.id != lensId }
+        lensId = null
+        zoom = 1f
+        toast("That lens is not available here")
+        bind()
+    }
+
+    /** A lens inside another camera can fail without any error, just by sending no pictures. */
+    private val lensCheck = Runnable {
+        if (lensId != null && framesSeen == 0 && recording == null && !isDestroyed) dropLens()
     }
 
     private fun bind() {
@@ -326,6 +406,9 @@ class MainActivity : ComponentActivity() {
         resetPro()
         p.unbindAll()
         camera = null
+        framesSeen = 0
+        info.removeCallbacks(lensCheck)
+        if (backLenses.any { it.id == lensId && it.parent != null }) info.postDelayed(lensCheck, 4000)
         val ratio = if (videoMode) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
         else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
         val resolution = ResolutionSelector.Builder().setAspectRatioStrategy(ratio).build()
@@ -337,6 +420,7 @@ class MainActivity : ComponentActivity() {
                 override fun onCaptureCompleted(
                     session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult,
                 ) {
+                    framesSeen++
                     result.get(CaptureResult.SENSOR_SENSITIVITY)?.let { lastIso = it }
                     result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let { lastShutterNs = it }
                 }
@@ -349,6 +433,24 @@ class MainActivity : ComponentActivity() {
         preview = pv
         imageCapture = null
         videoCapture = null
+        slowRates = emptyList()
+        if (mode == Mode.SLOW) {
+            camera = try {
+                bindSlow(p, pv)
+            } catch (e: Exception) {
+                Log.e(TAG, "slow motion", e)
+                null
+            }
+            if (camera != null) {
+                say(null)
+                bound()
+                return
+            }
+            videoCapture = null
+            slowRates = emptyList()
+            p.unbindAll()
+            say("This phone does not offer slow motion to apps")
+        }
         if (videoMode) {
             boundUhd = prefs.uhdVideo
             boundStabilize = prefs.stabilize
@@ -363,8 +465,11 @@ class MainActivity : ComponentActivity() {
             } catch (e: IllegalArgumentException) {
                 false
             }
-            val vc = VideoCapture.Builder(recorder).setVideoStabilizationEnabled(stabilize).build()
-            videoCapture = vc
+            val vc = VideoCapture.Builder(recorder).setVideoStabilizationEnabled(stabilize)
+                // The AI's outline is found in the mirrored preview, so the video has to match it.
+                .setMirrorMode(if (mode == Mode.CINEMATIC) MirrorMode.MIRROR_MODE_ON_FRONT_ONLY else MirrorMode.MIRROR_MODE_OFF)
+                .build()
+            if (mode != Mode.SLOW) videoCapture = vc
             group.addUseCase(vc)
         } else {
             val ic = ImageCapture.Builder()
@@ -380,21 +485,47 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             Log.e(TAG, "bind", e)
             if (lensId != null) {
-                // Not usable after all: forget it, so that the dial stops offering it.
-                backLenses = backLenses.filter { it.id != lensId }
-                lensId = null
-                zoom = 1f
-                toast("That lens is not available here")
-                bind()
+                dropLens()
                 return
             }
             toast("This camera mode is not supported: ${e.message}")
         }
+        bound()
+    }
+
+    /** Slow motion runs on a special camera session without our live effects. Null when the phone has none. */
+    @kotlin.OptIn(ExperimentalSessionConfig::class, ExperimentalHighSpeedVideo::class)
+    private fun bindSlow(p: ProcessCameraProvider, pv: Preview): Camera? {
+        val info = p.getCameraInfo(selector())
+        val caps = Recorder.getHighSpeedVideoCapabilities(info) ?: return null
+        fun video(q: Quality) = VideoCapture.withOutput(Recorder.Builder().setQualitySelector(QualitySelector.from(q)).build())
+        // Every speed with the best picture size that reaches it.
+        val best = sortedMapOf<Int, Pair<Quality, Range<Int>>>()
+        for (q in listOf(Quality.FHD, Quality.HD, Quality.SD).filter { it in caps.getSupportedQualities(DynamicRange.SDR) }) {
+            val probe = HighSpeedVideoSessionConfig.Builder(video(q)).setPreview(pv).setSlowMotionEnabled(true).build()
+            for (r in info.getSupportedFrameRateRanges(probe)) {
+                if (r.lower == r.upper && r.upper >= 60) best.putIfAbsent(r.upper, q to r)
+            }
+        }
+        if (best.isEmpty()) return null
+        slowRates = best.keys.toList()
+        val fps = slowRates.minByOrNull { abs(it - prefs.slowFps) } ?: return null
+        val (quality, range) = best.getValue(fps)
+        val vc = video(quality)
+        val config = HighSpeedVideoSessionConfig.Builder(vc).setPreview(pv)
+            .setFrameRateRange(range).setSlowMotionEnabled(true).build()
+        val cam = p.bindToLifecycle(this, selector(), config)
+        videoCapture = vc
+        return cam
+    }
+
+    private fun bound() {
         turnOutputs()
         applyFlash()
         applyFx()
         camera?.let(::readZoomRange)
         buildZoomRow()
+        buildOptions()
         syncUi()
         if (panel == Panel.PRO) showPanel(Panel.PRO)
     }
@@ -463,7 +594,15 @@ class MainActivity : ComponentActivity() {
         lut = lut,
         lutStrength = prefs.lutStrength / 100f,
         enhance = prefs.aiEnhance,
-        blur = if (mode == Mode.PORTRAIT) prefs.portraitBlur / 100f else null,
+        blur = if (mode == Mode.PORTRAIT && prefs.blurMode != 2) prefs.portraitBlur / 100f else null,
+        blurByAi = prefs.blurMode == 0,
+        // The spot follows what the viewfinder shows, which is mirrored for the front camera.
+        focusX = spot().first.let { if (front && !prefs.mirrorSelfie) 1 - it else it },
+        focusY = spot().second,
+        focusSize = prefs.focusSize / 100f,
+        phoneStyle = if (prefs.phoneStyle) prefs.clarity / 100f else null,
+        keepNormal = prefs.keepNormal && (prefs.phoneStyle || (mode == Mode.PORTRAIT && prefs.blurMode != 2)),
+        night = mode == Mode.NIGHT,
         fx = fx,
         zoomOut = prefs.zoomOut / 100f,
         spin = processor.spinNow,
@@ -475,7 +614,11 @@ class MainActivity : ComponentActivity() {
         shutter.isEnabled = false
         val recipe = recipe()
         val plan = hdrPlan()
-        if (plan == null) {
+        if (mode == Mode.NIGHT) {
+            say("Night · hold still")
+            imageCapture?.flashMode = ImageCapture.FLASH_MODE_OFF
+            burst(NIGHT_SHOTS, ArrayList(), recipe)
+        } else if (plan == null) {
             capture { file, error ->
                 flashFrame()
                 photoDone()
@@ -485,6 +628,30 @@ class MainActivity : ComponentActivity() {
             say("HDR · hold still")
             imageCapture?.flashMode = ImageCapture.FLASH_MODE_OFF
             bracket(plan, 0, ArrayList(), recipe)
+        }
+    }
+
+    /** Several equal shots for night mode. */
+    private fun burst(wanted: Int, shots: ArrayList<Shot>, recipe: Recipe) {
+        capture { file, error ->
+            if (file != null) {
+                // Tiny steps in ev only mark the first shot as the one the others are added to.
+                shots += Shot(file, if (shots.isEmpty()) 0f else 0.001f)
+                say("Night · hold still ${shots.size}/$wanted")
+            } else {
+                Log.w(TAG, "night shot: $error")
+            }
+            if (file != null && shots.size < wanted) {
+                burst(wanted, shots, recipe)
+            } else {
+                flashFrame()
+                applyFlash()
+                photoDone()
+                if (shots.isNotEmpty()) develop(shots, recipe) else {
+                    say(null)
+                    toast("Photo failed: $error")
+                }
+            }
         }
     }
 
@@ -604,7 +771,13 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("MissingPermission")
     private fun startRecording() {
-        val vc = videoCapture ?: return
+        val vc = videoCapture
+        if (vc == null) {
+            if (mode == Mode.SLOW) toast("This phone does not offer slow motion to apps")
+            return
+        }
+        val speed = if (mode == Mode.LAPSE) prefs.lapseSpeed else 0
+        processor.prepareLapse(speed)
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "VID_${PhotoSaver.stamp()}.mp4")
             put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
@@ -613,16 +786,21 @@ class MainActivity : ComponentActivity() {
         val options = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
             .setContentValues(values).build()
         var pending = vc.output.prepareRecording(this, options)
-        if (hasMic()) pending = pending.withAudioEnabled() else toast("Recording without sound (no microphone permission)")
+        // Sound cannot be sped up or slowed down along with the picture.
+        if (mode == Mode.LAPSE || mode == Mode.SLOW) Unit
+        else if (hasMic()) pending = pending.withAudioEnabled() else toast("Recording without sound (no microphone permission)")
         recording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
             when (event) {
+                is VideoRecordEvent.Start -> processor.startLapse()
                 is VideoRecordEvent.Status -> {
                     val s = event.recordingStats.recordedDurationNanos / 1_000_000_000
-                    val text = String.format(Locale.US, "●  %02d:%02d", s / 60, s % 60)
+                    val text = String.format(Locale.US, "●  %02d:%02d", s / 60, s % 60) +
+                        if (speed > 0) "  ·  $speed×" else ""
                     if (message.text.toString() != text) message.text = text
                 }
                 is VideoRecordEvent.Finalize -> {
                     recording = null
+                    processor.prepareLapse(0)
                     shutter.isEnabled = true
                     message.visibility = View.GONE
                     if (event.hasError() && event.error != VideoRecordEvent.Finalize.ERROR_SOURCE_INACTIVE) {
@@ -908,7 +1086,10 @@ class MainActivity : ComponentActivity() {
 
     // ---------------------------------------------------------------- lens effects and menu
 
-    private fun applyFx() = processor.setFx(fx, prefs.zoomOut / 100f, prefs.spin && fx == Fx.PLANET)
+    private fun applyFx() {
+        processor.setFx(fx, prefs.zoomOut / 100f, prefs.spin && fx == Fx.PLANET)
+        applyDof()
+    }
 
     private fun chooseFx(value: Fx) {
         fx = value
@@ -947,8 +1128,107 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun buildBlurPanel(): View = column().apply {
-        addView(sliderRow("Blur", 100, prefs.portraitBlur, { "$it%" }) { prefs.portraitBlur = it })
-        addView(label("AI finds the person. The blur appears in the saved photo.", 12f, MUTED))
+        val line = row()
+        fun add(res: Int, name: String, hint: String, value: Int) {
+            line.addView(Tile(this@MainActivity, res, name) {
+                prefs.blurMode = value
+                applyDof()
+                showPanel(Panel.BLUR)
+            }.apply { show(prefs.blurMode == value, hint) }, lp(0, WRAP, 1f, dp(3)))
+        }
+        add(R.drawable.ic_enhance, "AI subject", "cuts out", 0)
+        add(R.drawable.ic_spot, "Focus spot", "no AI", 1)
+        add(R.drawable.ic_grid, "Normal", "no blur", 2)
+        addView(line)
+        if (prefs.blurMode != 2) addView(sliderRow("Blur", 100, prefs.portraitBlur, { "$it%" }) {
+            prefs.portraitBlur = it
+            applyDof()
+        })
+        if (prefs.blurMode == 1) addView(sliderRow("Spot size", 100, prefs.focusSize, { "$it%" }) {
+            prefs.focusSize = it
+            applyDof()
+        })
+        val hint = when (prefs.blurMode) {
+            0 -> if (videoMode) "Follows people. Without a person it uses the spot you tap."
+            else "Works on people and things. The saved photo has finer edges than this preview."
+            1 -> "Tap the picture to move the sharp spot."
+            else -> "A plain picture, as the lens sees it."
+        }
+        addView(label(hint, 12f, MUTED).apply { setPadding(dp(6), dp(2), dp(6), dp(2)) })
+    }
+
+    /** The finish of photos: the camera's own, iPhone style, or chosen by the AI. */
+    private fun buildStylePanel(): View = column().apply {
+        val line = row()
+        fun add(res: Int, name: String, hint: String, phone: Boolean, ai: Boolean) {
+            line.addView(Tile(this@MainActivity, res, name) {
+                prefs.phoneStyle = phone
+                prefs.aiEnhance = ai
+                showPanel(Panel.STYLE)
+            }.apply { show(prefs.phoneStyle == phone && prefs.aiEnhance == ai, hint) }, lp(0, WRAP, 1f, dp(3)))
+        }
+        add(R.drawable.ic_grid, "Normal", "as shot", false, false)
+        add(R.drawable.ic_style, "iPhone style", "clear, warm", true, false)
+        add(R.drawable.ic_enhance, "AI Enhance", "by scene", false, true)
+        addView(line)
+        if (prefs.phoneStyle) {
+            addView(sliderRow("Clarity", 100, prefs.clarity, { "$it%" }) { prefs.clarity = it })
+            addView(pill(if (prefs.keepNormal) "Also keep normal photo: on" else "Also keep normal photo: off") {
+                prefs.keepNormal = !prefs.keepNormal
+                showPanel(Panel.STYLE)
+            }.apply { highlight(prefs.keepNormal) }, lp(WRAP, dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        }
+        addView(label(
+            if (prefs.phoneStyle && prefs.keepNormal) "Open the photo and hold the compare button to see the normal one."
+            else "The finish appears in the saved photo.", 12f, MUTED,
+        ).apply { setPadding(dp(6), dp(2), dp(6), dp(2)) })
+    }
+
+    /** The speeds of time-lapse and slow motion. */
+    private fun buildOptions() {
+        optionRow.removeAllViews()
+        val values = when (mode) {
+            Mode.LAPSE -> LAPSE_SPEEDS
+            Mode.SLOW -> slowRates
+            else -> emptyList()
+        }
+        optionRow.visibility = if (values.isEmpty() || recording != null) View.GONE else View.VISIBLE
+        val now = if (mode == Mode.LAPSE) prefs.lapseSpeed else slowRates.minByOrNull { abs(it - prefs.slowFps) }
+        for (v in values) {
+            val name = if (mode == Mode.LAPSE) "$v×" else "$v fps"
+            optionRow.addView(pill(name) {
+                if (recording != null) return@pill
+                if (mode == Mode.LAPSE) {
+                    prefs.lapseSpeed = v
+                    buildOptions()
+                } else if (v != now) {
+                    prefs.slowFps = v
+                    bind()
+                }
+            }.apply {
+                highlight(v == now)
+                background = if (v == now) glass(22, 0x40FFFFFF) else null
+                setPadding(dp(4), 0, dp(4), 0)
+            }, lp(if (mode == Mode.LAPSE) dp(48) else dp(72), dp(44)))
+        }
+    }
+
+    /** Where the tapped spot is in the upright picture, whichever way the phone is held. */
+    private fun spot(): Pair<Float, Float> = when (held) {
+        Surface.ROTATION_90 -> spotY to 1 - spotX
+        Surface.ROTATION_270 -> 1 - spotY to spotX
+        Surface.ROTATION_180 -> 1 - spotX to 1 - spotY
+        else -> spotX to spotY
+    }
+
+    private fun applyDof() {
+        val kind = if (!mode.blurs || fx != Fx.NONE) Dof.OFF else when (prefs.blurMode) {
+            0 -> Dof.SUBJECT
+            1 -> Dof.SPOT
+            else -> Dof.OFF
+        }
+        val (x, y) = spot()
+        processor.setDof(kind, prefs.portraitBlur / 100f, x, y, prefs.focusSize / 100f)
     }
 
     private fun buildMenu(): View {
@@ -961,7 +1241,7 @@ class MainActivity : ComponentActivity() {
                 prefs.timer = when (prefs.timer) { 0 -> 3; 3 -> 10; else -> 0 }
                 syncUi()
             },
-            Triple("AI Enhance", R.drawable.ic_enhance) { prefs.aiEnhance = !prefs.aiEnhance; syncUi() },
+            Triple("AI & style", R.drawable.ic_enhance) { showPanel(Panel.STYLE) },
             Triple("LUT", R.drawable.ic_lut) { showPanel(Panel.LUT) },
             Triple("Lens FX", R.drawable.ic_planet) { showPanel(Panel.FX) },
             Triple("Pro", R.drawable.ic_pro) { showPanel(Panel.PRO) },
@@ -1031,10 +1311,11 @@ class MainActivity : ComponentActivity() {
         }
         hdrBtn = icon(R.drawable.ic_hdr, "HDR") { prefs.hdr = !prefs.hdr; syncUi() }
         flashBtn = icon(R.drawable.ic_flash, "Flash") { nextFlash() }
+        aiBtn = icon(R.drawable.ic_enhance, "AI and style") { togglePanel(Panel.STYLE) }
         lutBtn = icon(R.drawable.ic_lut, "LUT looks") { togglePanel(Panel.LUT) }
         fxBtn = icon(R.drawable.ic_planet, "Lens effects") { togglePanel(Panel.FX) }
         menuBtn = icon(R.drawable.ic_menu, "All controls") { togglePanel(Panel.MENU) }
-        for (v in listOf(hdrBtn, flashBtn, lutBtn, fxBtn, menuBtn)) capsule.addView(v, lp(dp(46), dp(46)))
+        for (v in listOf(hdrBtn, flashBtn, aiBtn, lutBtn, fxBtn, menuBtn)) capsule.addView(v, lp(dp(44), dp(46)))
         top.addView(capsule, lp(WRAP, WRAP))
         root.addView(top, lp(MATCH, WRAP))
 
@@ -1075,7 +1356,7 @@ class MainActivity : ComponentActivity() {
         }
         zoomRow = row().apply {
             gravity = Gravity.CENTER
-            background = glass(26, 0x8C101216.toInt())
+            background = glass(26, 0xB3101216.toInt())
         }
         dial = ZoomDial(this)
         zoomControl = ZoomControl(this, zoomRow, dial).apply {
@@ -1086,6 +1367,12 @@ class MainActivity : ComponentActivity() {
             zoomNow = { zoom }
         }
         lower.addView(panelBox, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(dp(8), 0, dp(8), dp(8)) })
+        optionRow = row().apply {
+            gravity = Gravity.CENTER
+            background = glass(26, 0xB3101216.toInt())
+            visibility = View.GONE
+        }
+        lower.addView(optionRow, lp(WRAP, WRAP))
         lower.addView(zoomControl, lp(MATCH, WRAP))
         stage.addView(lower, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         root.addView(stage, lp(MATCH, 0, 1f))
@@ -1107,8 +1394,15 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { startActivity(Intent(this@MainActivity, GalleryActivity::class.java)) }
         }
         val modes = row().apply {
-            background = glass(26)
             setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        modeScroll = HorizontalScrollView(this).apply {
+            background = glass(26)
+            clipToOutline = true
+            isHorizontalScrollBarEnabled = false
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength(dp(24))
+            addView(modes)
         }
         modeTabs = Mode.entries.associateWith { m ->
             label(m.title, 12f).apply {
@@ -1116,7 +1410,8 @@ class MainActivity : ComponentActivity() {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 setOnClickListener { setMode(m) }
-                modes.addView(this, lp(0, dp(44), 1f))
+                setPadding(dp(14), 0, dp(14), 0)
+                modes.addView(this, lp(WRAP, dp(44)))
             }
         }
         flipBtn = icon(R.drawable.ic_flip, "Switch camera") {
@@ -1129,12 +1424,13 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(13), dp(13), dp(13), dp(13))
         }
         bottom.addView(thumb, lp(dp(52), dp(52)))
-        bottom.addView(modes, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(12), 0, dp(12), 0) })
+        bottom.addView(modeScroll, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(12), 0, dp(12), 0) })
         bottom.addView(flipBtn, lp(dp(52), dp(52)))
         root.addView(bottom, lp(MATCH, WRAP))
         setContentView(root)
         setupGestures()
         syncUi()
+        centreMode()
     }
 
     /** Refreshes the exposure readout once a second. */
@@ -1171,6 +1467,11 @@ class MainActivity : ComponentActivity() {
                 }
                 val cam = camera ?: return false
                 if (focus != null || fx != Fx.NONE) return false
+                if (mode.blurs) {
+                    spotX = (e.x / overlay.width).coerceIn(0f, 1f)
+                    spotY = (e.y / overlay.height).coerceIn(0f, 1f)
+                    applyDof()
+                }
                 val point = previewView.meteringPointFactory.createPoint(e.x, e.y)
                 cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
                 overlay.showFocus(e.x, e.y)
@@ -1187,14 +1488,26 @@ class MainActivity : ComponentActivity() {
     private fun setMode(next: Mode) {
         if (next == mode || recording != null || saving) return
         cancelCountdown()
-        val rebind = (next == Mode.VIDEO) != videoMode
+        val rebind = next.kind != mode.kind
         mode = next
-        if (mode == Mode.PORTRAIT && fx != Fx.NONE) {
+        if (developing == 0) say(null)
+        if (mode == Mode.PORTRAIT && !previews.isShutdown) previews.execute { Ai.warmUp() }
+        if ((mode.blurs || mode == Mode.SLOW) && fx != Fx.NONE) {
             fx = Fx.NONE
-            applyFx()
         }
-        showPanel(if (mode == Mode.PORTRAIT) Panel.BLUR else Panel.NONE)
-        if (provider != null && rebind) bind() else syncUi()
+        applyFx()
+        showPanel(if (mode.blurs) Panel.BLUR else Panel.NONE)
+        buildOptions()
+        if (provider != null && rebind) bind() else {
+            camera?.let(::readZoomRange)
+            syncUi()
+        }
+        centreMode()
+    }
+
+    private fun centreMode() = modeScroll.post {
+        val v = modeTabs.getValue(mode)
+        modeScroll.smoothScrollTo(v.left + v.width / 2 - modeScroll.width / 2, 0)
     }
 
     private fun togglePanel(p: Panel) = showPanel(if (panel == p) Panel.NONE else p)
@@ -1209,6 +1522,7 @@ class MainActivity : ComponentActivity() {
             Panel.PRO -> buildProPanel()
             Panel.FX -> buildFxPanel()
             Panel.BLUR -> buildBlurPanel()
+            Panel.STYLE -> buildStylePanel()
             Panel.NONE -> null
         }?.let(panelBox::addView)
         panelBox.visibility = if (p == Panel.NONE) View.GONE else View.VISIBLE
@@ -1292,7 +1606,18 @@ class MainActivity : ComponentActivity() {
         hdrBtn.isEnabled = photo
         hdrBtn.alpha = if (photo) 1f else 0.35f
         flashBtn.highlight(flashOn)
-        lutBtn.highlight(lut != null)
+        val effects = mode != Mode.SLOW
+        fun usable(v: View, on: Boolean) {
+            v.isEnabled = on
+            v.alpha = if (on) 1f else 0.35f
+        }
+        val styled = prefs.aiEnhance || prefs.phoneStyle
+        aiBtn.highlight(styled && !videoMode)
+        usable(aiBtn, !videoMode)
+        usable(lutBtn, effects)
+        usable(fxBtn, effects)
+        optionRow.visibility = if (optionRow.childCount == 0 || busy) View.GONE else View.VISIBLE
+        lutBtn.highlight(lut != null && effects)
         fxBtn.highlight(fx != Fx.NONE)
         menuBtn.highlight(panel == Panel.MENU)
         overlay.grid = prefs.grid && fx == Fx.NONE
@@ -1305,11 +1630,13 @@ class MainActivity : ComponentActivity() {
         tiles["HDR"]?.show(prefs.hdr && photo, if (photo) onOff(prefs.hdr) else "Photo only", photo)
         tiles["Flash"]?.show(flashOn, if (videoMode) onOff(flash == 2) else arrayOf("Off", "Auto", "On")[flash])
         tiles["Timer"]?.show(prefs.timer > 0, if (prefs.timer > 0) "${prefs.timer} s" else "Off")
-        tiles["AI Enhance"]?.show(
-            prefs.aiEnhance && !videoMode, if (videoMode) "Photo only" else onOff(prefs.aiEnhance), !videoMode,
+        tiles["AI & style"]?.show(
+            styled && !videoMode,
+            if (videoMode) "Photo only" else if (prefs.phoneStyle) "iPhone style" else if (prefs.aiEnhance) "AI" else "Normal",
+            !videoMode,
         )
         tiles["LUT"]?.show(lut != null, lutItems.firstOrNull { it.id == prefs.lutId }?.name ?: "Original")
-        tiles["Lens FX"]?.show(fx != Fx.NONE, fx.name.lowercase().replaceFirstChar(Char::uppercase))
+        tiles["Lens FX"]?.show(fx != Fx.NONE, fx.name.lowercase().replaceFirstChar(Char::uppercase), effects)
         val manual = iso != null || shutterNs != null || focus != null ||
             whiteBalance != CameraMetadata.CONTROL_AWB_MODE_AUTO
         tiles["Pro"]?.show(manual, if (manual) "Manual" else "Auto")
@@ -1349,6 +1676,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val NIGHT_SHOTS = 5
+        private val LAPSE_SPEEDS = listOf(2, 5, 10, 15, 30, 60)
         private const val TAG = "LumaCam"
         private val ISO_STEPS = listOf(
             50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000,

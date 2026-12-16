@@ -52,7 +52,7 @@ android {
 }
 
 dependencies {
-    val camerax = "1.4.2"
+    val camerax = "1.5.1"
     implementation("androidx.camera:camera-core:$camerax")
     implementation("androidx.camera:camera-camera2:$camerax")
     implementation("androidx.camera:camera-lifecycle:$camerax")
@@ -64,5 +64,7 @@ dependencies {
     // On-device AI (bundled models): person mask and scene labels.
     implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
     implementation("com.google.mlkit:image-labeling:17.0.9")
+    // Cuts out any subject, not only people. The model itself is delivered by Google Play services.
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     testImplementation("junit:junit:4.13.2")
 }

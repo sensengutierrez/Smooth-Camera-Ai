@@ -38,6 +38,8 @@ class ViewerActivity : ComponentActivity() {
     private lateinit var newer: TextView
     private lateinit var enhance: TextView
     private lateinit var browse: View
+    private lateinit var compareNormal: TextView
+    private var normal: Bitmap? = null
     private lateinit var review: android.widget.LinearLayout
     private var before: Bitmap? = null
     private var after: Bitmap? = null
@@ -74,7 +76,23 @@ class ViewerActivity : ComponentActivity() {
         newer = pill("‹ Newer") { show(at - 1) }
         older = pill("Older ›") { show(at + 1) }
         enhance = pill("✦ Enhance") { enhance() }.apply { highlight(true) }
-        root.addView(enhance, lp(WRAP, dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) })
+        compareNormal = pill("Hold: compare with normal") {}.apply { visibility = View.GONE }
+        compareNormal.setOnTouchListener { v, e ->
+            if (e.action == MotionEvent.ACTION_DOWN) {
+                normal?.let(image::setImageBitmap)
+                compareNormal.text = "Normal photo"
+            }
+            if (e.action == MotionEvent.ACTION_UP || e.action == MotionEvent.ACTION_CANCEL) {
+                image.setImageBitmap(before)
+                compareNormal.text = "Hold: compare with normal"
+                v.performClick()
+            }
+            true
+        }
+        val tools = row().apply { gravity = Gravity.CENTER }
+        tools.addView(compareNormal, lp(WRAP, dp(44), margin = dp(3)))
+        tools.addView(enhance, lp(WRAP, dp(44), margin = dp(3)))
+        root.addView(tools, lp(MATCH, WRAP).apply { topMargin = dp(6) })
         for (v in listOf(newer, pill("Share") { share() }, pill("Delete") { confirmDelete() }, older)) {
             bottom.addView(v, lp(0, dp(48), 1f, dp(3)))
         }
@@ -120,6 +138,8 @@ class ViewerActivity : ComponentActivity() {
         enhance.visibility = if (items[index].video) View.GONE else View.VISIBLE
         at = index
         val item = items[index]
+        normal = null
+        compareNormal.visibility = View.GONE
         title.text = item.name
         newer.alpha = if (index > 0) 1f else 0.35f
         older.alpha = if (index < items.size - 1) 1f else 0.35f
@@ -139,7 +159,25 @@ class ViewerActivity : ComponentActivity() {
     }
 
     private fun loadPhoto(uri: Uri) {
-        val bmp = try {
+        val bmp = read(uri)
+        runOnUiThread {
+            if (isDestroyed || items.getOrNull(at)?.uri != uri) return@runOnUiThread
+            if (bmp == null) toast("This photo cannot be opened") else image.setImageBitmap(bmp)
+            before = bmp
+        }
+        // A photo taken with "also keep normal" has an untouched twin to compare with.
+        val name = items.firstOrNull { it.uri == uri }?.name ?: return
+        val twin = items.firstOrNull { it.name == name.removeSuffix(".jpg") + PhotoSaver.NORMAL + ".jpg" } ?: return
+        val plain = read(twin.uri) ?: return
+        runOnUiThread {
+            if (isDestroyed || items.getOrNull(at)?.uri != uri || busy) return@runOnUiThread
+            normal = plain
+            compareNormal.visibility = View.VISIBLE
+        }
+    }
+
+    private fun read(uri: Uri): Bitmap? =
+        try {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { d, info, _ ->
                 val longest = maxOf(info.size.width, info.size.height)
                 if (longest > 4096) d.setTargetSampleSize((longest + 4095) / 4096)
@@ -147,12 +185,6 @@ class ViewerActivity : ComponentActivity() {
         } catch (e: Exception) {
             null
         }
-        runOnUiThread {
-            if (isDestroyed || items.getOrNull(at)?.uri != uri) return@runOnUiThread
-            if (bmp == null) toast("This photo cannot be opened") else image.setImageBitmap(bmp)
-            before = bmp
-        }
-    }
 
     private var busy = false
 
@@ -194,6 +226,7 @@ class ViewerActivity : ComponentActivity() {
                 enhanced = file
                 image.setImageBitmap(shown)
                 enhance.visibility = View.GONE
+                compareNormal.visibility = View.GONE
                 browse.visibility = View.GONE
                 review.visibility = View.VISIBLE
                 remark?.let(::toast)
@@ -227,6 +260,7 @@ class ViewerActivity : ComponentActivity() {
         enhanced = null
         image.setImageBitmap(before)
         enhance.visibility = View.VISIBLE
+        if (normal != null) compareNormal.visibility = View.VISIBLE
         browse.visibility = View.VISIBLE
         review.visibility = View.GONE
     }

@@ -36,6 +36,7 @@ def tap(label, wait=2.0):
         for node in re.findall(r"<node [^>]*>", ui()):
             if re.search(rf'(text|content-desc)="{re.escape(label)}"', node):
                 x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+                tap.at = ((x1 + x2) // 2, (y1 + y2) // 2)
                 adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
                 time.sleep(wait)
                 return True
@@ -52,34 +53,43 @@ note(adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk"))
 for p in ("CAMERA", "RECORD_AUDIO"):
     adb("shell", "pm", "grant", PKG, "android.permission." + p)
 adb("logcat", "-c")
+# System dialogs about other apps would cover ours.
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
 time.sleep(12)
-def rec(name):
-    tap("Start recording", 7); shot(name); tap("Stop recording", 6)
+def rec(name, secs=7):
+    # The running clock keeps uiautomator from reading the screen, so stop by tapping the same place.
+    if tap("Start recording", secs):
+        shot(name); adb("shell", "input", "tap", *map(str, tap.at)); time.sleep(8)
+def mode(m, wait=5):
+    # Neighbour by neighbour, because the strip shows only three tabs at a time.
+    order = ["TIME-LAPSE", "SLO-MO", "CINEMATIC", "VIDEO", "PHOTO", "PORTRAIT", "NIGHT"]
+    i, j = order.index(mode.now), order.index(m)
+    while i != j:
+        i += 1 if j > i else -1
+        tap(order[i], 4)
+    mode.now = m; time.sleep(wait)
+mode.now = "PHOTO"
 shot("01_start")
-tap("All controls"); shot("02_menu")
-tap("AI Enhance", 1); tap("HDR", 1); shot("03_menu_on")
-tap("All controls", 1)
-tap("Take photo", 16); note("hdr+ai:\n" + media())
-tap("LUT looks", 4); shot("04_lut")
-tap("Ember", 5); shot("05_ember")
-tap("Lens effects", 2); shot("06_fx")
-tap("Planet", 5); shot("07_planet")
-tap("Lens effects", 2); tap("Take photo", 12); shot("08_planet_shot")
-tap("VIDEO", 5); shot("09_planet_video"); rec("10_planet_rec"); note("video:\n" + media())
-tap("Lens effects", 2); tap("Fisheye", 4); tap("Lens effects", 2); shot("11_fisheye")
-tap("PORTRAIT", 5); shot("12_portrait"); tap("Take photo", 12)
-tap("PHOTO", 3); tap("All controls"); tap("Pro", 3); shot("13_pro")
-tap("All controls"); tap("All controls", 1); tap("Switch camera", 6); shot("14_front"); tap("Take photo", 12)
-tap("Open gallery", 5); shot("15_gallery")
-adb("shell", "input", "tap", "180", "400"); time.sleep(5); tap("✦ Enhance", 10); shot("16_enhance")
-tap("Save copy", 5); shot("17_saved")
+tap("All controls"); shot("02_menu"); tap("All controls", 1)
+tap("AI and style"); tap("iPhone style"); shot("03_style"); tap("AI and style", 1)
+tap("Take photo", 15); note("style:\n" + media())
+mode("PORTRAIT"); shot("04_portrait_ai"); tap("Take photo", 20)
+tap("Focus spot", 3); shot("05_portrait_spot")
+adb("shell", "input", "tap", "300", "500"); time.sleep(1); adb("shell", "input", "tap", "300", "500"); time.sleep(3)
+shot("06_spot_moved"); tap("Take photo", 15)
+mode("NIGHT"); shot("07_night"); tap("Take photo", 30); shot("08_night_done"); note("photos:\n" + media())
+mode("VIDEO"); rec("09_video")
+mode("CINEMATIC"); shot("10_cinematic"); rec("11_cinematic_rec")
+mode("SLO-MO"); shot("12_slow")
+mode("TIME-LAPSE"); shot("13_lapse"); tap("5×", 2)
+rec("14_lapse_rec", 40); note("video:\n" + media())
+mode("PHOTO"); tap("Switch camera", 6); mode("PORTRAIT"); tap("AI subject", 4); shot("15_front_portrait")
+tap("Take photo", 20); tap("Switch camera", 5); mode("PHOTO")
+tap("Lens effects", 2); tap("Planet", 4); shot("16_planet"); tap("Normal", 2); tap("Lens effects", 2)
+tap("Open gallery", 5); shot("17_gallery")
+adb("shell", "input", "tap", "180", "400"); time.sleep(6); shot("18_viewer")
 note("final:\n" + media())
-# Hold the phone sideways: the planet has to follow.
-adb("shell", "input", "keyevent", "BACK"); time.sleep(1); adb("shell", "input", "keyevent", "BACK"); time.sleep(3)
-tap("Switch camera", 5); tap("VIDEO", 5); tap("Lens effects", 2); tap("Planet", 4); tap("Lens effects", 2)
-note(adb("emu", "sensor", "set", "acceleration", "9.8:0:0")); time.sleep(5); shot("18_sideways")
-rec("19_sideways_rec")
 adb("pull", "/sdcard/DCIM/LumaCam", str(OUT / "media"))
 log = adb("logcat", "-d", "-v", "threadtime")
 (OUT / "log.txt").write_text("\n".join(l for l in log.splitlines() if re.search(r"LumaCam|LutProc|AndroidRuntime|FATAL|lumacam\.", l))[-600000:])

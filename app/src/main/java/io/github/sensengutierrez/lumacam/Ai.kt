@@ -1,11 +1,14 @@
 package io.github.sensengutierrez.lumacam
 
 import android.graphics.Bitmap
+import android.util.Log
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import com.google.mlkit.vision.segmentation.Segmentation
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
 import java.util.concurrent.TimeUnit
 
@@ -18,6 +21,43 @@ object Ai {
     }
     private val labeler by lazy {
         ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.55f).build())
+    }
+
+    /** Finds whatever stands out - an object, a pet, a person. Comes with Google Play services and may be missing. */
+    private val subjects by lazy {
+        SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundConfidenceMask().build())
+    }
+
+    /** Makes Play services fetch the subject finder if it has not yet, so that the first portrait need not wait. */
+    fun warmUp() {
+        try {
+            val tiny = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+            subjects.process(InputImage.fromBitmap(tiny, 0))
+        } catch (e: RuntimeException) {
+            Log.i("LumaCam", "subject finder: ${e.message}")
+        }
+    }
+
+    /** False while Play services still has to fetch the subject finder, or when the phone cannot have it. */
+    @Volatile var subjectsReady = false
+        private set
+
+    /** The main subject of a portrait, cleaned up, or null when neither finder is sure of one. */
+    fun subject(small: Bitmap): Plane? {
+        val any = try {
+            val result = Tasks.await(subjects.process(InputImage.fromBitmap(small, 0)), 12, TimeUnit.SECONDS)
+            subjectsReady = true
+            val buf = result.foregroundConfidenceMask
+            if (buf == null) null else {
+                buf.rewind()
+                val plane = Plane(small.width, small.height)
+                if (buf.remaining() == plane.v.size) plane.also { buf.get(it.v) } else null
+            }
+        } catch (e: Exception) {
+            Log.i("LumaCam", "subject finder not available: ${e.message}")
+            null
+        }
+        return any?.let(Masks::clean) ?: person(small)?.let(Masks::clean)
     }
 
     /** Probability of "person" per pixel, or null when nobody is there. [small] must be upright. */

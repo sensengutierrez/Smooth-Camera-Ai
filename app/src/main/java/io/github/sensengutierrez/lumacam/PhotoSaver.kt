@@ -27,15 +27,26 @@ class Recipe(
     val lut: CubeLut? = null,
     val lutStrength: Float = 1f,
     val enhance: Boolean = false,
-    /** Background blur 0..1, or null outside portrait mode. */
+    /** Background blur 0..1, or null for none. */
     val blur: Float? = null,
+    /** True: the AI decides what stays sharp. False: the round spot at [focusX], [focusY] does. */
+    val blurByAi: Boolean = true,
+    val focusX: Float = 0.5f,
+    val focusY: Float = 0.5f,
+    val focusSize: Float = 0.4f,
+    /** Clarity 0..1 of the iPhone-style look, or null for the camera's own look. */
+    val phoneStyle: Float? = null,
+    /** Also keep the picture as the camera made it, to compare with. */
+    val keepNormal: Boolean = false,
+    /** All shots have the same exposure and are averaged. */
+    val night: Boolean = false,
     val fx: Fx = Fx.NONE,
     val zoomOut: Float = 1f,
     val spin: Float = 0f,
     /** Above 1 for the 0.5x look. */
     val stretch: Float = 1f,
 ) {
-    val plain get() = (lut == null || lutStrength <= 0f) && !enhance && blur == null && fx == Fx.NONE && stretch <= 1.001f
+    val plain get() = (lut == null || lutStrength <= 0f) && !enhance && blur == null && phoneStyle == null && !night && fx == Fx.NONE && stretch <= 1.001f
 }
 
 /** One exposure: the JPEG and its brightness relative to the normal shot. */
@@ -51,10 +62,25 @@ object PhotoSaver {
     fun save(context: Context, shots: List<Shot>, recipe: Recipe): String? {
         val main = shots.minByOrNull { kotlin.math.abs(it.ev) } ?: throw IOException("No photo")
         var remark: String? = null
+        val stamp = stamp()
+        if (recipe.keepNormal) publish(context, main.file, "IMG_$stamp$NORMAL")
         if (shots.size > 1 || !recipe.plain) {
             val exif = ExifInterface(main.file)
             val keep = KEEP_TAGS.mapNotNull { tag -> exif.getAttribute(tag)?.let { tag to it } }
             val img = decode(main.file)
+            if (recipe.night) {
+                // One at a time: five full-size pictures would not fit in memory together.
+                var count = 1
+                for (shot in shots) {
+                    if (shot === main) continue
+                    val next = decode(shot.file)
+                    if (next.width == img.width && next.height == img.height) {
+                        Night.add(BitmapPix(img), BitmapPix(next), count)
+                        count++
+                    }
+                    next.recycle()
+                }
+            }
             val under = shots.filter { it.ev < 0 }.minByOrNull { it.ev }
             val over = shots.filter { it.ev > 0 }.maxByOrNull { it.ev }
             if (under != null && over != null) {
@@ -77,7 +103,7 @@ object PhotoSaver {
                 saveAttributes()
             }
         }
-        publish(context, main.file)
+        publish(context, main.file, "IMG_$stamp")
         return remark
     }
 
@@ -85,19 +111,30 @@ object PhotoSaver {
     fun develop(img: Bitmap, recipe: Recipe): Pair<Bitmap, String?> {
         var out = img
         var remark: String? = null
-        val needAi = recipe.enhance || recipe.blur != null
+        val needAi = recipe.enhance || (recipe.blur != null && recipe.blurByAi)
         var person: Plane? = null
         var small: Bitmap? = null
         if (needAi) {
             small = small(img)
-            person = Ai.person(small)
+            if (recipe.enhance) person = Ai.person(small)
         }
         if (recipe.blur != null) {
-            val mask = person
-            if (mask != null) Portrait.blurBackground(BitmapPix(out), mask, recipe.blur)
-            else remark = "No person found, saved without blur"
+            val mask = if (recipe.blurByAi && small != null) Ai.subject(small) else null
+            if (mask != null) Portrait.blurAround(BitmapPix(out), mask, recipe.blur)
+            else {
+                Portrait.blurOutside(BitmapPix(out), recipe.focusX, recipe.focusY, recipe.focusSize, recipe.blur)
+                if (recipe.blurByAi) remark =
+                    if (Ai.subjectsReady) "No clear subject, used the focus spot"
+                    else "AI for things is not downloaded yet, used the focus spot"
+            }
         }
-        if (recipe.enhance && small != null) {
+        if (recipe.night || recipe.phoneStyle != null) {
+            val dst = Bitmap.createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888)
+            val amounts = recipe.phoneStyle?.let(Enhance::phoneStyle)
+            Enhance.apply(BitmapPix(out), BitmapPix(dst), if (recipe.night) Scene.NIGHT else Scene.GENERAL, null, amounts)
+            out.recycle()
+            out = dst
+        } else if (recipe.enhance && small != null) {
             val dst = Bitmap.createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888)
             val dark = Enhance.isDark(Bands.shrink(BitmapPix(small), 64))
             val scene = Ai.scene(Ai.labels(small), person != null, dark)
@@ -155,10 +192,13 @@ object PhotoSaver {
         if (!b.compress(Bitmap.CompressFormat.JPEG, 96, it)) throw IOException("Cannot encode photo")
     }
 
-    fun publish(context: Context, jpeg: File): Uri {
+    /** Ending of the name of an untouched copy; the gallery uses it to offer a comparison. */
+    const val NORMAL = "_normal"
+
+    fun publish(context: Context, jpeg: File, name: String = "IMG_${stamp()}"): Uri {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "IMG_${stamp()}.jpg")
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.jpg")
             put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
             put(MediaStore.MediaColumns.RELATIVE_PATH, FOLDER)
             put(MediaStore.MediaColumns.IS_PENDING, 1)

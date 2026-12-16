@@ -11,24 +11,33 @@ enum class Scene(val title: String) {
 }
 
 object Enhance {
-    private class Recipe(
+    class Amounts(
         val vivid: Float, val clarity: Float, val sharpen: Float, val denoise: Float, val shadows: Float,
+        val warmth: Float = 0f,
+    )
+
+    /**
+     * The "iPhone style" look: open shadows, held highlights, a touch of warmth, and detail set by [clarity] (0..1).
+     */
+    fun phoneStyle(clarity: Float) = Amounts(
+        vivid = 0.14f, clarity = 0.06f + 0.34f * clarity, sharpen = 0.1f + 1.3f * clarity,
+        denoise = 0.45f - 0.3f * clarity, shadows = 0.45f, warmth = 0.018f,
     )
 
     private fun recipe(s: Scene) = when (s) {
-        Scene.PEOPLE -> Recipe(vivid = 0.10f, clarity = 0.10f, sharpen = 0.35f, denoise = 0.35f, shadows = 0.35f)
-        Scene.FOOD -> Recipe(0.28f, 0.22f, 0.55f, 0.15f, 0.30f)
-        Scene.NATURE -> Recipe(0.32f, 0.35f, 0.65f, 0.10f, 0.30f)
-        Scene.NIGHT -> Recipe(0.12f, 0.12f, 0.25f, 0.85f, 0.55f)
-        Scene.TEXT -> Recipe(-0.10f, 0.30f, 0.90f, 0.20f, 0.10f)
-        Scene.GENERAL -> Recipe(0.16f, 0.22f, 0.50f, 0.25f, 0.30f)
+        Scene.PEOPLE -> Amounts(vivid = 0.10f, clarity = 0.10f, sharpen = 0.35f, denoise = 0.35f, shadows = 0.35f)
+        Scene.FOOD -> Amounts(0.28f, 0.22f, 0.55f, 0.15f, 0.30f)
+        Scene.NATURE -> Amounts(0.32f, 0.35f, 0.65f, 0.10f, 0.30f)
+        Scene.NIGHT -> Amounts(0.12f, 0.12f, 0.25f, 0.85f, 0.55f)
+        Scene.TEXT -> Amounts(-0.10f, 0.30f, 0.90f, 0.20f, 0.10f)
+        Scene.GENERAL -> Amounts(0.16f, 0.22f, 0.50f, 0.25f, 0.30f)
     }
 
     fun isDark(small: ArrayPix): Boolean = small.px.sumOf { luma(it).toDouble() } / small.px.size < 0.2
 
     /** Corrects [src] into [dst]. [person], when known, keeps skin soft while the rest is sharpened. */
-    fun apply(src: Pix, dst: Pix, scene: Scene, person: Plane?) {
-        val r = recipe(scene)
+    fun apply(src: Pix, dst: Pix, scene: Scene, person: Plane?, amounts: Amounts? = null) {
+        val r = amounts ?: recipe(scene)
         val small = Bands.shrink(src, 480)
         val n = small.px.size
         val lum = FloatArray(n) { luma(small.px[it]) }
@@ -61,8 +70,11 @@ object Enhance {
             val mean = (sum[0] + sum[1] + sum[2]) / 3
             for (i in 0..2) wb[i] = (mean / sum[i]).pow(0.45f).coerceIn(0.9f, 1.1f)
         }
-        val local = Plane(small.w, small.h, FloatArray(n) { ((lum[it] - lo) / span).coerceIn(0f, 1f) })
-        local.blur(maxOf(2, small.w / 24))
+        val bright = Plane(small.w, small.h, FloatArray(n) { ((lum[it] - lo) / span).coerceIn(0f, 1f) })
+        // The surroundings follow edges, which keeps bright rims (halos) from forming around dark things.
+        val local = EdgeMask.fit(bright, EdgeMask.lumaOf(small), maxOf(2, small.w / 40), 0.012f)
+        wb[0] *= 1 + r.warmth
+        wb[2] *= 1 - r.warmth
 
         val tone = FloatArray(1024) { (it / 1023f).pow(gamma) }
         val w = src.w
@@ -120,7 +132,7 @@ object Enhance {
                 cg = ((cg / 255f - lo) / span * wb[1]).coerceIn(0f, 1f)
                 cb = ((cb / 255f - lo) / span * wb[2]).coerceIn(0f, 1f)
                 val l = 0.299f * cr + 0.587f * cg + 0.114f * cb
-                val around = local.at(x, y, w, h)
+                val around = local.at(x, y, w, h, luma(p))
                 var t = tone[(l * 1023).toInt()]
                 // Lift areas that are dark as a whole, then add contrast against the surroundings.
                 t += r.shadows * (1 - smooth(0.05f, 0.45f, around)) * t * (1 - t) * 1.2f

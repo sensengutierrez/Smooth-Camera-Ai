@@ -46,7 +46,7 @@ class ImagingTest {
     @Test fun portraitKeepsThePersonSharp() {
         val img = ArrayPix(400, 400, IntArray(160000) { if ((it % 400 / 4 + it / 400 / 4) % 2 == 0) rgb(230f, 230f, 230f) else rgb(20f, 20f, 20f) })
         val before = img.px.clone()
-        Portrait.blurBackground(img, Plane(40, 40, FloatArray(1600) { if (it % 40 < 20) 1f else 0f }), 1f)
+        Portrait.blurAround(img, Plane(40, 40, FloatArray(1600) { if (it % 40 < 20) 1f else 0f }), 1f)
         assertEquals(before[200 * 400 + 60], img.px[200 * 400 + 60])
         assertTrue(abs((img.px[200 * 400 + 340] and 255) - (img.px[200 * 400 + 344] and 255)) < 12)
     }
@@ -84,5 +84,34 @@ class ImagingTest {
         }
         w.map(0.55f, 0.5f, out)
         assertEquals(0.56f, out[0], 0.001f)
+    }
+
+    @Test fun maskDropsIslandsAndGuesses() {
+        val w = 100
+        fun mask(f: (Int, Int) -> Float) = Plane(w, w, FloatArray(w * w) { f(it % w, it / w) })
+        val m = Masks.clean(mask { x, y -> if (x in 20..60 && y in 20..80) 0.97f else if (x in 90..93 && y in 5..8) 0.95f else 0.02f })!!
+        assertTrue(m.v[50 * w + 40] > 0.9f)
+        assertEquals(0f, m.v[6 * w + 91], 0f)
+        assertTrue(Masks.clean(mask { _, _ -> 0.55f }) == null)
+        assertTrue(Masks.clean(mask { x, y -> if (x < 5 && y < 5) 1f else 0f }) == null)
+    }
+
+    @Test fun focusSpotIsRoundAndCentred() {
+        assertEquals(1f, Masks.focus(0.3f, 0.6f, 0.3f, 0.3f, 0.6f, 0.75f), 0f)
+        assertEquals(0f, Masks.focus(0.3f, 0.6f, 0.2f, 0.95f, 0.05f, 0.75f), 0f)
+        assertEquals(Masks.focus(0.5f, 0.5f, 0.3f, 0.8f, 0.5f, 0.75f), Masks.focus(0.5f, 0.5f, 0.3f, 0.5f, 0.5f + 0.3f * 0.75f, 0.75f), 0.001f)
+    }
+
+    @Test fun nightRemovesNoise() {
+        val r = java.util.Random(2)
+        fun shot() = ArrayPix(200, 200, IntArray(40000) {
+            val v = (if (it % 200 < 100) 40f else 90f) + r.nextGaussian().toFloat() * 12
+            rgb(v, v, v)
+        })
+        val base = shot()
+        fun noise(p: ArrayPix) = (0 until 40000).filter { it % 200 in 20..80 }.map { (p.px[it] and 255) - 40.0 }.let { d -> kotlin.math.sqrt(d.sumOf { it * it } / d.size) }
+        val before = noise(base)
+        for (i in 1..5) Night.add(base, shot(), i)
+        assertTrue("$before -> ${noise(base)}", noise(base) < before * 0.55)
     }
 }

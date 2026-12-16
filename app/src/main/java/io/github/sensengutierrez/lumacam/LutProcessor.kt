@@ -63,6 +63,27 @@ class LutProcessor : SurfaceProcessor {
     private var spin = 0f
     private var spinTime = 0L
     private var uprightDegrees = 90
+
+    // Live background blur.
+    private var dof = Dof.OFF
+    private var dofStrength = 0.5f
+    private var focusX = 0.5f
+    private var focusY = 0.5f
+    private var focusSize = 0.4f
+    private var blurProgram = 0
+    private var maskTex = 0
+    private var maskReady = false
+    private var maskBusy = false
+    private var maskAsked = 0L
+    private var maskOld: FloatArray? = null
+    private val targets = HashMap<Long, Targets>()
+    private val liveMask = LiveMask()
+
+    // Time-lapse: 0 normal, otherwise keep one frame per [lapse] output frames and close up their times.
+    private var lapse = 0
+    private var lapseHold = false
+    private var lapseStart = 0L
+    private var lapseLast = 0L
     private val texMatrix = FloatArray(16)
     private val outMatrix = FloatArray(16)
 
@@ -96,6 +117,40 @@ class LutProcessor : SurfaceProcessor {
         zoomOut = out
         spinning = spins
         if (!spins) spin = 0f
+    }
+
+    /** Background blur for the preview and for video. The focus spot is in the upright picture, origin top left. */
+    fun setDof(value: Dof, strength: Float, x: Float, y: Float, size: Float) = handler.post {
+        if (dof != value) {
+            maskReady = false
+            maskOld = null
+        }
+        dof = value
+        dofStrength = strength
+        focusX = x
+        focusY = y
+        focusSize = size
+    }
+
+    /** Holds video frames back until [startLapse], because the recorder ignores frames from before its start. */
+    fun prepareLapse(speed: Int) = handler.post {
+        lapse = speed
+        lapseHold = true
+        lapseStart = 0L
+        lapseLast = 0L
+    }
+
+    fun startLapse() = handler.post { lapseHold = false }
+
+    /** The time to write on a video frame, or null to leave the frame out. */
+    private fun videoTime(now: Long): Long? {
+        if (lapse == 0) return now
+        if (lapseHold) return null
+        if (lapseStart == 0L) lapseStart = now
+        val t = lapseStart + (now - lapseStart) / lapse
+        if (lapseLast != 0L && t - lapseLast < 30_000_000L) return null
+        lapseLast = t
+        return t
     }
 
     /** How far the sensor picture must be turned clockwise to stand upright, from how the phone is held. */
@@ -175,22 +230,156 @@ class LutProcessor : SurfaceProcessor {
         spinTime = texture.timestamp
         if (spinning) spin = (spin + dt * 0.35f) % (2 * Math.PI.toFloat())
         spinNow = spin
-        for ((output, surface) in outputs.entries.toList()) {
+        val list = outputs.entries.toList()
+        for ((output, surface) in list) {
+            val isVideo = output.targets and CameraEffect.VIDEO_CAPTURE != 0
+            val time = if (isVideo) videoTime(texture.timestamp) ?: continue else texture.timestamp
+            output.updateTransformMatrix(outMatrix, texMatrix)
+            val up = up(output)
+            val w = output.size.width
+            val h = output.size.height
+            val blur = dof != Dof.OFF && fx == Fx.NONE
+            if (blur && dof == Dof.SUBJECT && !isVideo) askForMask(w, h, up)
+            val small = if (blur) drawBlur(w, h, up) else null
             if (!EGL14.eglMakeCurrent(display, surface, surface, context)) {
                 Log.w(TAG, "eglMakeCurrent failed: ${EGL14.eglGetError()}")
                 continue
             }
-            output.updateTransformMatrix(outMatrix, texMatrix)
-            draw(output.size.width, output.size.height, up(output))
-            EGLExt.eglPresentationTimeANDROID(display, surface, texture.timestamp)
+            draw(w, h, up, PASS_FINAL, small)
+            EGLExt.eglPresentationTimeANDROID(display, surface, time)
             EGL14.eglSwapBuffers(display, surface)
         }
         EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
     }
 
-    private fun draw(width: Int, height: Int, up: FloatArray) {
-        GLES30.glViewport(0, 0, width, height)
+    /** Two small textures to blur back and forth between. */
+    private class Targets(val w: Int, val h: Int, val tex: IntArray, val fbo: IntArray)
+
+    private fun targets(w: Int, h: Int): Targets = targets.getOrPut(w.toLong() shl 32 or h.toLong()) {
+        val tex = IntArray(2)
+        val fbo = IntArray(2)
+        GLES30.glGenTextures(2, tex, 0)
+        GLES30.glGenFramebuffers(2, fbo, 0)
+        for (i in 0..1) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[i])
+            plainTexture()
+            GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, w, h, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null,
+            )
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[i])
+            GLES30.glFramebufferTexture2D(
+                GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, tex[i], 0,
+            )
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        Targets(w, h, tex, fbo)
+    }
+
+    private fun plainTexture() {
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+    }
+
+    /** Renders the background alone, small and blurred. Returns its texture. */
+    private fun drawBlur(w: Int, h: Int, up: FloatArray): Int {
+        EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
+        val k = maxOf(1, minOf(w, h) / 270)
+        val t = targets(w / k, h / k)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, t.fbo[0])
+        draw(w, h, up, PASS_BACKGROUND, null, t.w, t.h)
+        GLES30.glUseProgram(blurProgram)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(blurProgram, "uSrc"), 0)
+        val step = GLES30.glGetUniformLocation(blurProgram, "uStep")
+        val reach = minOf(t.w, t.h) * (0.006f + 0.05f * dofStrength) / 6f
+        for (round in 0..1) for (axis in 0..1) {
+            val size = reach * if (round == 0) 1f else 0.45f
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, t.fbo[1 - axis])
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t.tex[axis])
+            GLES30.glUniform2f(step, if (axis == 0) size / t.w else 0f, if (axis == 1) size / t.h else 0f)
+            quad()
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        return t.tex[0]
+    }
+
+    /** Sends a small upright copy of the frame to the person finder, at most one at a time. */
+    private fun askForMask(w: Int, h: Int, up: FloatArray) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (maskBusy || now - maskAsked < 60) return
+        maskBusy = true
+        maskAsked = now
+        val sideways = up[0] != 0f
+        val uw = if (sideways) h else w
+        val uh = if (sideways) w else h
+        val mw = 256 * uw / maxOf(uw, uh)
+        val mh = 256 * uh / maxOf(uw, uh)
+        EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
+        val t = targets(mw, mh)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, t.fbo[0])
+        draw(w, h, up, PASS_UPRIGHT, null, mw, mh)
+        val px = ByteBuffer.allocateDirect(mw * mh * 4).order(ByteOrder.nativeOrder())
+        GLES30.glReadPixels(0, 0, mw, mh, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, px)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        px.position(0)
+        liveMask.find(px, mw, mh, executor) { plane ->
+            maskBusy = false
+            if (!released && dof == Dof.SUBJECT) takeMask(plane)
+        }
+    }
+
+    private fun takeMask(plane: Plane?) {
+        maskReady = plane != null
+        if (plane == null) {
+            maskOld = null
+            return
+        }
+        // Mixing with the previous answer calms the outline.
+        val old = maskOld
+        if (old != null && old.size == plane.v.size) for (i in old.indices) plane.v[i] = old[i] * 0.35f + plane.v[i] * 0.65f
+        maskOld = plane.v
+        val bytes = ByteBuffer.allocateDirect(plane.v.size * 4)
+        for (v in plane.v) {
+            val b = (v.coerceIn(0f, 1f) * 255f).toInt().toByte()
+            bytes.put(b).put(b).put(b).put(-1)
+        }
+        bytes.position(0)
+        EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, maskTex)
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, plane.w, plane.h, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, bytes,
+        )
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+    }
+
+    private fun quad() {
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, quad)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisableVertexAttribArray(0)
+    }
+
+    /** [width] x [height] is the output being worked for; the view size differs when drawing a small copy of it. */
+    private fun draw(
+        width: Int, height: Int, up: FloatArray, pass: Int, blurred: Int?, viewW: Int = width, viewH: Int = height,
+    ) {
+        GLES30.glViewport(0, 0, viewW, viewH)
         GLES30.glUseProgram(program)
+        GLES30.glUniform1i(loc("uPass"), pass)
+        // Without a person the AI blur falls back to the focus spot.
+        val kind = if (pass == PASS_UPRIGHT || fx != Fx.NONE) 0 else if (dof == Dof.SUBJECT && maskReady) 1 else if (dof == Dof.OFF) 0 else 2
+        GLES30.glUniform1i(loc("uDof"), kind)
+        GLES30.glUniform2f(loc("uFocus"), focusX, 1f - focusY)
+        GLES30.glUniform1f(loc("uFocusSize"), 0.12f + 0.5f * focusSize)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, maskTex)
+        GLES30.glUniform1i(loc("uMask"), 2)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, blurred ?: lutTex)
+        GLES30.glUniform1i(loc("uBlurred"), 3)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, cameraTex)
         GLES30.glUniform1i(loc("uCamera"), 0)
@@ -220,10 +409,7 @@ class LutProcessor : SurfaceProcessor {
         GLES30.glUniform1f(loc("uPlanet"), 0.95f + (0.26f - 0.95f) * zoomOut)
         GLES30.glUniform1f(loc("uTall"), (1 + 0.45f * (ny / nx - 1)).coerceIn(1f, 1.35f))
         GLES30.glUniform1f(loc("uSpin"), spin)
-        GLES30.glEnableVertexAttribArray(0)
-        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, quad)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
-        GLES30.glDisableVertexAttribArray(0)
+        quad()
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
     }
 
@@ -282,8 +468,11 @@ class LutProcessor : SurfaceProcessor {
         )
         check(EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)) { "eglMakeCurrent" }
 
-        val tex = IntArray(1)
-        GLES30.glGenTextures(1, tex, 0)
+        val tex = IntArray(2)
+        GLES30.glGenTextures(2, tex, 0)
+        maskTex = tex[1]
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, maskTex)
+        plainTexture()
         lutTex = tex[0]
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lutTex)
         for (p in intArrayOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T)) {
@@ -292,6 +481,7 @@ class LutProcessor : SurfaceProcessor {
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
         uploadLut(CubeLut(null, 2, FloatArray(24)))
+        blurProgram = link(VERTEX, BLUR)
         program = link(VERTEX, FRAGMENT)
     }
 
@@ -329,6 +519,7 @@ class LutProcessor : SurfaceProcessor {
             }
             outputs.clear()
             released = true
+            liveMask.close()
             if (display != EGL14.EGL_NO_DISPLAY) {
                 EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
                 EGL14.eglDestroySurface(display, pbuffer)
@@ -342,6 +533,26 @@ class LutProcessor : SurfaceProcessor {
 
     companion object {
         private const val TAG = "LutProcessor"
+        private const val PASS_FINAL = 0
+        private const val PASS_BACKGROUND = 1
+        private const val PASS_UPRIGHT = 2
+
+        private const val BLUR = """#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uStep;
+in vec2 vUv;
+out vec4 fragColor;
+void main() {
+  vec4 sum = vec4(0.0);
+  float total = 0.0;
+  for (int i = -7; i <= 7; i++) {
+    float w = exp(-float(i * i) / 24.0);
+    sum += texture(uSrc, vUv + uStep * float(i)) * w;
+    total += w;
+  }
+  fragColor = sum / total;
+}"""
 
         private const val VERTEX = """#version 300 es
 layout(location = 0) in vec2 aPos;
@@ -369,6 +580,12 @@ uniform float uRim;
 uniform float uPlanet;
 uniform float uTall;
 uniform float uSpin;
+uniform int uPass;        // 0 final, 1 background for blurring, 2 upright copy for the AI
+uniform int uDof;         // 0 off, 1 AI mask, 2 focus spot (same formula as Masks.focus)
+uniform vec2 uFocus;
+uniform float uFocusSize;
+uniform sampler2D uMask;
+uniform sampler2D uBlurred;
 uniform vec3 uMin;
 uniform vec3 uMax;
 in vec2 vUv;
@@ -382,10 +599,21 @@ vec3 upright(vec2 uv) {
   vec2 q = (uv - 0.5) * 2.0 * uHalf;
   return camera((q.x * vec2(uUp.y, -uUp.x) + q.y * uUp) / (2.0 * uBuffer) + 0.5);
 }
+vec2 squeeze(vec2 uv) {
+  vec2 q = uv * 2.0 - 1.0;
+  return q * (uStretch - (uStretch - 1.0) * q * q) * 0.5 + 0.5;
+}
+// How much of this pixel is in focus.
+float sharp() {
+  vec2 b = (squeeze(vUv) - 0.5) * 2.0 * uBuffer;
+  vec2 uv = vec2(dot(b, vec2(uUp.y, -uUp.x)), dot(b, uUp)) / (2.0 * uHalf) + 0.5;
+  if (uDof == 1) return smoothstep(0.3, 0.7, texture(uMask, vec2(uv.x, 1.0 - uv.y)).r);
+  float r = length((uv - uFocus) * uHalf);
+  return 1.0 - smoothstep(uFocusSize * 0.75, uFocusSize * 1.7, r);
+}
 vec3 scene() {
   if (uFx == 0) {
-    vec2 q = vUv * 2.0 - 1.0;
-    return camera(q * (uStretch - (uStretch - 1.0) * q * q) * 0.5 + 0.5);
+    return camera(squeeze(vUv));
   }
   vec2 b = (vUv - 0.5) * 2.0 * uBuffer;
   vec2 p = vec2(dot(b, vec2(uUp.y, -uUp.x)), dot(b, uUp));   // x right, y up
@@ -410,7 +638,21 @@ vec3 slice(vec2 rg, float z) {
   return texture(uLut, (tile * uSize + rg + 0.5) / (uGrid * uSize)).rgb;
 }
 void main() {
+  if (uPass == 2) {
+    fragColor = vec4(upright(vec2(vUv.x, 1.0 - vUv.y)), 1.0);
+    return;
+  }
   vec3 c = scene();
+  if (uPass == 1) {
+    float w = 1.0 - smoothstep(0.1, 0.6, sharp()) + 0.02;
+    w = min(w, 1.0);
+    fragColor = vec4(c * w, w);
+    return;
+  }
+  if (uDof != 0) {
+    vec4 soft = texture(uBlurred, vUv);
+    c = mix(soft.rgb / max(soft.a, 0.004), c, sharp());
+  }
   vec3 p = clamp((c - uMin) / (uMax - uMin), 0.0, 1.0) * (uSize - 1.0);
   float z = min(floor(p.b), uSize - 2.0);
   vec3 graded = mix(slice(p.rg, z), slice(p.rg, z + 1.0), p.b - z);

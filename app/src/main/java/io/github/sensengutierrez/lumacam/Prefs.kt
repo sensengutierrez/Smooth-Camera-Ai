@@ -49,6 +49,28 @@ class Prefs(context: Context) {
     var spin: Boolean
         get() = p.getBoolean("fx_spin", false)
         set(v) = p.edit { putBoolean("fx_spin", v) }
+    /** How portraits and cinematic video decide what stays sharp: 0 AI, 1 focus spot, 2 no added blur. */
+    var blurMode: Int
+        get() = p.getInt("blur_mode", 0)
+        set(v) = p.edit { putInt("blur_mode", v) }
+    var focusSize: Int
+        get() = p.getInt("focus_size", 40)
+        set(v) = p.edit { putInt("focus_size", v) }
+    var phoneStyle: Boolean
+        get() = p.getBoolean("phone_style", false)
+        set(v) = p.edit { putBoolean("phone_style", v) }
+    var clarity: Int
+        get() = p.getInt("clarity", 50)
+        set(v) = p.edit { putInt("clarity", v) }
+    var keepNormal: Boolean
+        get() = p.getBoolean("keep_normal", true)
+        set(v) = p.edit { putBoolean("keep_normal", v) }
+    var lapseSpeed: Int
+        get() = p.getInt("lapse_speed", 10)
+        set(v) = p.edit { putInt("lapse_speed", v) }
+    var slowFps: Int
+        get() = p.getInt("slow_fps", 120)
+        set(v) = p.edit { putInt("slow_fps", v) }
     var lensReport: String
         get() = p.getString("lens_report", null) ?: ""
         set(v) = p.edit { putString("lens_report", v) }

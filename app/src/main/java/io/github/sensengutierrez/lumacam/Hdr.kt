@@ -80,7 +80,7 @@ object Hdr {
         return 1 - smooth(0.9f, 1.8f, abs(ln((a + 0.01f) / (b + 0.01f))))
     }
 
-    private fun readShifted(p: Pix, shift: IntArray, y0: Int, rows: Int, out: IntArray) {
+    fun readShifted(p: Pix, shift: IntArray, y0: Int, rows: Int, out: IntArray) {
         val line = IntArray(p.w)
         for (j in 0 until rows) {
             p.read((y0 + j + shift[1]).coerceIn(0, p.h - 1), 1, line)
