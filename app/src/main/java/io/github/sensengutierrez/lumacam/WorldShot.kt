@@ -37,10 +37,10 @@ class WorldShot(
 
     private var lastAz = 0f
     private var lastTick = 0L
-    private var turned = 0f
-    private var lowest = 0f
-    private var highest = 0f
-    private var takenAt = -1000f
+    private val slices = BooleanArray((360 / Sweep.STEP).toInt())
+    private var shown = -1
+    private var wasFast = false
+    private var full = false
     @Volatile private var open = true
 
     /** Direction the turn began in, in radians. */
@@ -113,19 +113,21 @@ class WorldShot(
         val fast = abs(d) * 180 / PI / ((now - lastTick).coerceAtLeast(1) / 1000.0) > 55
         lastAz = az
         lastTick = now
-        turned += d * 180 / PI.toFloat()
-        lowest = minOf(lowest, turned)
-        highest = maxOf(highest, turned)
-        val seen = highest - lowest
-        main.post { if (open) onTurn(seen.toInt().coerceAtMost(360), fast) }
-        if (seen >= 364f) {
-            if (open) main.post { if (open) onFull() }
+        // The circle is done when every slice of it has a frame, however often the person has to come round for it.
+        val slice = Math.floorMod(kotlin.math.floor(az * 180 / PI / Sweep.STEP).toInt(), slices.size)
+        val take = !slices[slice] && waiting.get() <= 4
+        if (take) slices[slice] = true
+        val have = slices.count { it }
+        if (have != shown || fast != wasFast) {
+            shown = have
+            wasFast = fast
+            main.post { if (open) onTurn(have * 360 / slices.size, fast) }
         }
-        // Only new ground, and not more than the stitching can keep up with.
-        val fresh = takenAt == -1000f || turned >= highest - 0.01f && turned - takenAt >= Sweep.STEP ||
-            turned <= lowest + 0.01f && takenAt - turned >= Sweep.STEP
-        if (!fresh || waiting.get() > 4) return false
-        takenAt = turned
+        if (have == slices.size && !full) {
+            full = true
+            main.post { if (open) onFull() }
+        }
+        if (!take) return false
         pending = r
         return true
     }

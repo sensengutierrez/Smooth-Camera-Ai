@@ -37,7 +37,7 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600)
             for (y in 0 until h) {
                 if (!project(r, azOf(x) - fixAz, elOf(y) - fixEl, out)) continue
                 // Fade towards the frame's upper and lower ends, which the next frame may see differently.
-                val edge = smooth(0f, 0.04f, minOf(out[1], 1 - out[1]))
+                val edge = smooth(0f, 0.04f, minOf(out[1], 1 - out[1]) - 0.01f)
                 val k = k0 * (0.02f + 0.98f * edge)
                 val i = y * w + x
                 val t = k / (weight[i] + k)
@@ -117,7 +117,8 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600)
         if (z < 0.1f) return false
         out[0] = 0.5f + (r[0] * dx + r[3] * dy + r[6] * dz) / z / (2 * tanX)
         out[1] = 0.5f - (r[1] * dx + r[4] * dy + r[7] * dz) / z / (2 * tanY)
-        return out[0] in 0f..1f && out[1] in 0f..1f
+        // The outermost pixels of camera frames are often damaged.
+        return out[0] in 0.01f..0.99f && out[1] in 0.01f..0.99f
     }
 
     /** The whole sphere. What the camera never saw (straight up and down) is filled with calm colour. */
@@ -157,6 +158,16 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600)
                 n++
             }
             if (n > 0) for (c in 0..2) colour[c][x] /= n.toFloat()
+        }
+        // Single odd columns would fan out into streaks.
+        for (c in 0..2) {
+            val was = colour[c].clone()
+            val near = FloatArray(11)
+            for (x in 0 until w) {
+                for (k in 0..10) near[k] = was[Math.floorMod(x + (k - 5) * 4, w)]
+                near.sort()
+                colour[c][x] = near[5]
+            }
         }
         if (fromTop) {
             // A tower that leaves the picture must not smear across the sky: pull odd columns towards the usual colour.
