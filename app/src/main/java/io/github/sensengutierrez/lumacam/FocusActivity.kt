@@ -101,11 +101,9 @@ class FocusActivity : ComponentActivity() {
             }
             val full = PhotoSaver.upright(PhotoSaver.decode(source), ExifInterface(source))
             val pix = Bands.shrink(BitmapPix(full), 1100)
-            val small = Bitmap.createScaledBitmap(full, maxOf(1, full.width * 768 / maxOf(full.width, full.height)),
-                maxOf(1, full.height * 768 / maxOf(full.width, full.height)), true)
             base = pix
-            subject = Ai.subject(small)
-            if (small !== full) full.recycle()
+            subject = Ai.subject(full)
+            full.recycle()
             val shown = Bitmap.createBitmap(pix.px, pix.w, pix.h, Bitmap.Config.ARGB_8888)
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread

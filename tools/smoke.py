@@ -111,7 +111,7 @@ note("final:\n" + media())
 # The front camera plays a lens that the phone leaves out of its list.
 adb("shell", "am", "force-stop", PKG)
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "--ez", "fakewide", "true", "--ez", "turn", "true"); time.sleep(10); shot("19_hidden_main")
-tap("Zoom 0.5×", 8); shot("19b_hidden_wide"); tap("Take photo", 12); mode.now = "PHOTO"; mode("VIDEO"); rec("19c_hidden_rec")
+tap("Zoom 0.5×", 8); shot("19b_hidden_wide"); tap("Take photo", 12); tap("Zoom 1×", 7); tap("Zoom 0.5×", 8); shot("19b2_wide_matched"); mode.now = "PHOTO"; mode("VIDEO"); rec("19c_hidden_rec")
 tap("Zoom 1×", 6); shot("19d_back_to_main")
 mode("SLO-MO"); tap("Zoom 0.5×", 8); shot("19e_slow_wide"); tap("Zoom 1×", 6)
 mode("MACRO"); tap("Lens 1", 6) if "Lens 1" in ui() else None; shot("19f_macro_wide"); tap("Main", 5)

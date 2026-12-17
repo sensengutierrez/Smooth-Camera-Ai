@@ -42,8 +42,64 @@ object Ai {
     @Volatile var subjectsReady = false
         private set
 
-    /** The main subject of a portrait, cleaned up, or null when neither finder is sure of one. */
-    fun subject(small: Bitmap): Plane? {
+    /**
+     * The main subject of [img], cleaned up, or null when neither finder is sure of one. After a first look at the whole
+     * picture the finders look again at the subject alone, which shows them its outline in more detail.
+     */
+    fun subject(img: Bitmap): Plane? {
+        val all = scaled(img, 0, 0, img.width, img.height, 768)
+        val first = look(all) ?: return null
+        val fw = first.w
+        val fh = first.h
+        var x0 = fw
+        var y0 = fh
+        var x1 = 0
+        var y1 = 0
+        for (i in first.v.indices) if (first.v[i] >= 0.4f) {
+            x0 = minOf(x0, i % fw)
+            x1 = maxOf(x1, i % fw)
+            y0 = minOf(y0, i / fw)
+            y1 = maxOf(y1, i / fw)
+        }
+        val mx = (x1 - x0) / 8 + 4
+        val my = (y1 - y0) / 8 + 4
+        x0 = maxOf(0, x0 - mx)
+        y0 = maxOf(0, y0 - my)
+        x1 = minOf(fw, x1 + mx)
+        y1 = minOf(fh, y1 + my)
+        val bw = x1 - x0
+        val bh = y1 - y0
+        if (bw < 16 || bh < 16 || bw.toFloat() * bh > 0.85f * fw * fh) return first
+        val part = scaled(img, x0 * img.width / fw, y0 * img.height / fh, bw * img.width / fw, bh * img.height / fh, 1024)
+        val second = look(part) ?: return first
+        val before = Plane(second.w, second.h, FloatArray(second.v.size) {
+            first.at(x0 * second.w / bw + it % second.w, y0 * second.h / bh + it / second.w, fw * second.w / bw, fh * second.h / bh)
+        })
+        // A second look that sees something else entirely is not a better one.
+        if (Masks.overlap(before, second) < 0.8f) return first
+        val k = minOf(1400f / maxOf(fw, fh), second.w.toFloat() / bw)
+        val w = (fw * k).toInt()
+        val h = (fh * k).toInt()
+        val fx0 = x0 * k
+        val fy0 = y0 * k
+        val sw = (bw * k).toInt().coerceAtLeast(1)
+        val sh = (bh * k).toInt().coerceAtLeast(1)
+        return Plane(w, h, FloatArray(w * h) {
+            val x = (it % w - fx0).toInt()
+            val y = (it / w - fy0).toInt()
+            if (x in 0 until sw && y in 0 until sh) second.at(x, y, sw, sh) else first.at(it % w, it / w, w, h)
+        })
+    }
+
+    private fun scaled(img: Bitmap, x: Int, y: Int, w: Int, h: Int, size: Int): Bitmap {
+        val ww = w.coerceIn(1, img.width - x)
+        val hh = h.coerceIn(1, img.height - y)
+        val k = size.toFloat() / maxOf(ww, hh)
+        val m = android.graphics.Matrix().apply { setScale(minOf(k, 2f), minOf(k, 2f)) }
+        return Bitmap.createBitmap(img, x, y, ww, hh, m, true)
+    }
+
+    private fun look(small: Bitmap): Plane? {
         val any = try {
             val result = Tasks.await(subjects.process(InputImage.fromBitmap(small, 0)), 12, TimeUnit.SECONDS)
             subjectsReady = true
@@ -59,7 +115,7 @@ object Ai {
         }
         val person = person(small)?.let(Masks::clean)
         val subject = any?.let(Masks::clean) ?: return person
-        return Masks.join(subject, person)
+        return Masks.combine(subject, person)
     }
 
     /** Probability of "person" per pixel, or null when nobody is there. [small] must be upright. */

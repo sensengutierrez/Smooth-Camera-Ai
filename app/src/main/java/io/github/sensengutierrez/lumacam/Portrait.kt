@@ -6,17 +6,15 @@ import kotlin.math.sqrt
 object Portrait {
     /** Keeps the AI's subject sharp. [mask] is 1 on the subject. [strength] 0..1. Works in place. */
     fun blurAround(img: Pix, mask: Plane, strength: Float) {
-        val guide = Bands.shrink(img, 720)
-        val fitted = Plane(guide.w, guide.h, FloatArray(guide.px.size) {
-            mask.at(it % guide.w, it / guide.w, guide.w, guide.h)
-        })
-        val edge = EdgeMask.fit(fitted, EdgeMask.lumaOf(guide), maxOf(1, guide.w / 180), 0.0012f)
+        val guide = Bands.shrink(img, 1000)
+        val fitted = Matte.refine(guide, mask)
+        val edge = EdgeMask.fit(fitted, EdgeMask.lumaOf(guide), maxOf(1, guide.w / 300), 0.0008f)
         blur(img, strength) { x, y, w, h, p ->
-            // The guided outline decides at the rim; well inside or outside the AI's own answer holds.
+            // The guided outline decides at the rim; well inside or outside the answer is clear.
             val m = fitted.at(x, y, w, h)
             val e = edge.at(x, y, w, h, luma(p))
-            val rim = 1 - smooth(0.3f, 0.5f, kotlin.math.abs(m - 0.5f))
-            smooth(0.3f, 0.7f, m + (e - m) * rim)
+            val rim = 1 - smooth(0.35f, 0.5f, kotlin.math.abs(m - 0.5f))
+            smooth(0.18f, 0.82f, m + (e - m) * rim)
         }
     }
 

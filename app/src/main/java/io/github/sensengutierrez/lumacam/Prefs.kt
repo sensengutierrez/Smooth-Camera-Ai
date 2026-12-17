@@ -90,6 +90,10 @@ class Prefs(context: Context) {
     var macroLens: String
         get() = p.getString("macro_lens", "") ?: ""
         set(v) = p.edit { putString("macro_lens", v) }
+    /** Learned colour gains of the hidden ultrawide, as "red,green,blue". */
+    var lensGain: FloatArray?
+        get() = p.getString("lens_gain", null)?.split(",")?.mapNotNull(String::toFloatOrNull)?.takeIf { it.size == 3 }?.toFloatArray()
+        set(v) = p.edit { putString("lens_gain", v?.joinToString(",")) }
     var lensReport: String
         get() = p.getString("lens_report", null) ?: ""
         set(v) = p.edit { putString("lens_report", v) }

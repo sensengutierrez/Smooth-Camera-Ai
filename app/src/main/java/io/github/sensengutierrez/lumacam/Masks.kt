@@ -117,6 +117,74 @@ object Masks {
         return both
     }
 
+    /**
+     * Joins the subject finder with the person finder. With a person as the subject, small things that stick to the
+     * outline but that the person finder does not recognise are background that happens to touch it.
+     */
+    fun combine(subject: Plane, person: Plane?): Plane {
+        if (person == null) return join(subject, null)
+        val w = subject.w
+        val h = subject.h
+        val p = Plane(w, h, FloatArray(w * h) { person.at(it % w, it / w, w, h) })
+        var both = 0
+        var ours = 0
+        var theirs = 0
+        for (i in p.v.indices) {
+            if (subject.v[i] >= 0.5f) ours++
+            if (p.v[i] >= 0.5f) theirs++
+            if (subject.v[i] >= 0.5f && p.v[i] >= 0.5f) both++
+        }
+        // Two different subjects, or a person who is only a part of it: take everything.
+        if (theirs == 0 || both < theirs * 0.6f || both < ours * 0.55f) return join(subject, person)
+        val reach = maxOf(2, w / 60)
+        val near = Plane(w, h, FloatArray(w * h) { if (p.v[it] > 0.35f) 1f else 0f }).blur(reach)
+        val extra = BooleanArray(w * h) { subject.v[it] >= 0.5f && near.v[it] < 0.02f }
+        val seen = BooleanArray(w * h)
+        val stack = IntArray(w * h)
+        val drop = FloatArray(w * h)
+        for (start in extra.indices) {
+            if (!extra[start] || seen[start]) continue
+            var top = 0
+            val members = ArrayList<Int>()
+            stack[top++] = start
+            seen[start] = true
+            while (top > 0) {
+                val i = stack[--top]
+                members += i
+                for ((dx, dy) in SIDES) {
+                    val nx = i % w + dx
+                    val ny = i / w + dy
+                    if (nx !in 0 until w || ny !in 0 until h) continue
+                    val j = ny * w + nx
+                    if (extra[j] && !seen[j]) {
+                        seen[j] = true
+                        stack[top++] = j
+                    }
+                }
+            }
+            if (members.size < ours * 0.07f) for (i in members) drop[i] = 1f
+        }
+        // The remains between a dropped thing and the person go with it, down to the person's own outline.
+        val around = Plane(w, h, drop).blur(reach * 2)
+        val kept = Plane(w, h, FloatArray(w * h) {
+            if (around.v[it] > 0.01f) minOf(subject.v[it], p.v[it]) else subject.v[it]
+        })
+        return join(kept, person)
+    }
+
+    /** Share of agreement between two cut-outs of the same size, 0..1. */
+    fun overlap(a: Plane, b: Plane): Float {
+        var both = 0
+        var any = 0
+        for (i in a.v.indices) {
+            val x = a.v[i] >= 0.5f
+            val y = b.v[i] >= 0.5f
+            if (x && y) both++
+            if (x || y) any++
+        }
+        return if (any == 0) 0f else both.toFloat() / any
+    }
+
     private val SIDES = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
 
     /** 1 around ([fx], [fy]), fading out: the portrait blur that needs no AI. Positions and [size] are 0..1. */

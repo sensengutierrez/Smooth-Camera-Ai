@@ -46,8 +46,10 @@ class Recipe(
     val spin: Float = 0f,
     /** Above 1 for the 0.5x look. */
     val stretch: Float = 1f,
+    /** Set for photos from the hidden ultrawide. */
+    val lens: LensFix? = null,
 ) {
-    val plain get() = (lut == null || lutStrength <= 0f) && !enhance && blur == null && phoneStyle == null && !night && fx == Fx.NONE && stretch <= 1.001f
+    val plain get() = (lut == null || lutStrength <= 0f) && !enhance && blur == null && phoneStyle == null && !night && lens == null && fx == Fx.NONE && stretch <= 1.001f
 }
 
 /** One exposure: the JPEG and its brightness relative to the normal shot. */
@@ -64,7 +66,18 @@ object PhotoSaver {
         val main = shots.minByOrNull { kotlin.math.abs(it.ev) } ?: throw IOException("No photo")
         var remark: String? = null
         val stamp = stamp()
-        if (recipe.keepNormal) publish(context, main.file, "IMG_$stamp$NORMAL")
+        if (recipe.keepNormal) {
+            if (recipe.lens == null) publish(context, main.file, "IMG_$stamp$NORMAL")
+            else {
+                // Even the plain copy needs the corners and colours of this lens put right.
+                val plain = develop(upright(decode(main.file), ExifInterface(main.file)), Recipe(lens = recipe.lens)).first
+                val file = File(context.cacheDir, "normal.jpg")
+                write(plain, file)
+                plain.recycle()
+                publish(context, file, "IMG_$stamp$NORMAL")
+                file.delete()
+            }
+        }
         if (shots.size > 1 || !recipe.plain) {
             val exif = ExifInterface(main.file)
             val keep = KEEP_TAGS.mapNotNull { tag -> exif.getAttribute(tag)?.let { tag to it } }
@@ -146,7 +159,19 @@ object PhotoSaver {
     }
 
     /** Applies [recipe] to an upright picture. The returned bitmap may be [img] itself. */
-    fun develop(img: Bitmap, recipe: Recipe): Pair<Bitmap, String?> {
+    fun develop(input: Bitmap, recipe: Recipe): Pair<Bitmap, String?> {
+        var img = input
+        recipe.lens?.let { fix ->
+            fix.repair(BitmapPix(img))
+            val w = LensFix.cut(img.width, fix.crop)
+            val h = LensFix.cut(img.height, fix.crop)
+            val inner = Bitmap.createBitmap(img, (img.width - w) / 2, (img.height - h) / 2, w, h)
+            if (inner !== img) {
+                img.recycle()
+                // Pictures cut from another one are not always writable.
+                img = if (inner.isMutable) inner else inner.copy(Bitmap.Config.ARGB_8888, true).also { inner.recycle() }
+            }
+        }
         var out = img
         var remark: String? = null
         val needAi = recipe.enhance || (recipe.blur != null && recipe.blurByAi)
@@ -157,7 +182,7 @@ object PhotoSaver {
             if (recipe.enhance) person = Ai.person(small)
         }
         if (recipe.blur != null) {
-            val mask = if (recipe.blurByAi && small != null) Ai.subject(small) else null
+            val mask = if (recipe.blurByAi && small != null) Ai.subject(img) else null
             if (mask != null) Portrait.blurAround(BitmapPix(out), mask, recipe.blur)
             else {
                 Portrait.blurOutside(BitmapPix(out), recipe.focusX, recipe.focusY, recipe.focusSize, recipe.blur)

@@ -170,6 +170,41 @@ class LutProcessor : SurfaceProcessor {
         for (r in 0..2) for (c in 0..2) steadyNow[c * 3 + r] = m[r * 3 + c]
     }
 
+    private var lens: LensFix? = null
+    private var probe: Pair<Float, (FloatArray) -> Unit>? = null
+
+    /** Repairs the picture of the hidden ultrawide; null for lenses that need nothing. */
+    fun setLens(value: LensFix?) = handler.post { lens = value }
+
+    /**
+     * Measures the average colour of the middle [part] (0..1) of the next frame, before colour correction. [done] runs
+     * on the GL thread.
+     */
+    fun measure(part: Float, done: (FloatArray) -> Unit) = handler.post { probe = part to done }
+
+    private fun serveProbe(w: Int, h: Int, up: FloatArray) {
+        val (part, done) = probe ?: return
+        probe = null
+        EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
+        val t = targets(48, 48)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, t.fbo[0])
+        val was = lens
+        lens = was?.let { LensFix(crop = part) }
+        onlyPart = part
+        draw(w, h, up, PASS_UPRIGHT, null, 48, 48)
+        onlyPart = 0f
+        lens = was
+        val px = ByteBuffer.allocateDirect(48 * 48 * 4).order(ByteOrder.nativeOrder())
+        GLES30.glReadPixels(0, 0, 48, 48, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, px)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        val mean = FloatArray(3)
+        for (i in 0 until 48 * 48) for (c in 0..2) mean[c] += (px.get(i * 4 + c).toInt() and 255) / 255f / (48 * 48)
+        done(mean)
+    }
+
+    /** Overrides how much of the frame is shown; 0 leaves it to the lens. */
+    private var onlyPart = 0f
+
     /** Lets [value] look at upright frames of the preview; null ends that. */
     fun setTap(value: FrameTap?) = handler.post { tap = value }
 
@@ -182,7 +217,9 @@ class LutProcessor : SurfaceProcessor {
         EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
         val to = targets(gw, gh)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, to.fbo[0])
+        onlyPart = 1f // panoramas count on the full view
         draw(w, h, up, PASS_UPRIGHT, null, gw, gh)
+        onlyPart = 0f
         val px = ByteBuffer.allocateDirect(gw * gh * 4).order(ByteOrder.nativeOrder())
         GLES30.glReadPixels(0, 0, gw, gh, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, px)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -299,6 +336,7 @@ class LutProcessor : SurfaceProcessor {
             val up = up(output)
             val w = output.size.width
             val h = output.size.height
+            if (!isVideo && probe != null) serveProbe(w, h, up)
             if (!isVideo) tap?.let { if (it.wants(texture.timestamp)) serveTap(it, w, h, up) }
             val blur = dof != Dof.OFF && fx == Fx.NONE
             if (blur && dof == Dof.SUBJECT && !isVideo) askForMask(w, h, up)
@@ -432,6 +470,10 @@ class LutProcessor : SurfaceProcessor {
         GLES30.glUseProgram(program)
         GLES30.glUniform1i(loc("uPass"), pass)
         GLES30.glUniformMatrix3fv(loc("uSteady"), 1, false, steadyNow, 0)
+        val fix = lens
+        GLES30.glUniform1f(loc("uPart"), if (onlyPart > 0f) onlyPart else fix?.crop ?: 1f)
+        GLES30.glUniform1f(loc("uDiag"), if (fix == null) 0f else LensFix.diagonal(width.toFloat(), height.toFloat()) * 2 / minOf(width, height))
+        GLES30.glUniform3f(loc("uGain"), fix?.red ?: 1f, fix?.green ?: 1f, fix?.blue ?: 1f)
         // Without a person the AI blur falls back to the focus spot.
         val kind = if (pass == PASS_UPRIGHT || fx != Fx.NONE) 0 else if (dof == Dof.SUBJECT && maskReady) 1 else if (dof == Dof.OFF) 0 else 2
         GLES30.glUniform1i(loc("uDof"), kind)
@@ -644,6 +686,9 @@ uniform vec2 uUp;
 uniform float uRim;
 uniform float uBend;
 uniform float uShade;
+uniform float uPart;       // how much of the frame is shown
+uniform float uDiag;       // half the sensor's diagonal, 0 when the lens needs no repair
+uniform vec3 uGain;
 uniform mat3 uSteady;     // output point to frame point, in the upright picture
 uniform float uPlanet;
 uniform float uTall;
@@ -660,12 +705,15 @@ in vec2 vUv;
 out vec4 fragColor;
 const float PI = 3.14159265;
 vec3 camera(vec2 uv) {
-  vec2 b = (uv - 0.5) * 2.0 * uBuffer;
+  vec2 b = (uv - 0.5) * 2.0 * uBuffer * uPart;
   vec2 side = vec2(uUp.y, -uUp.x);
   vec3 p = uSteady * vec3(dot(b, side), dot(b, uUp), 1.0);
   b = p.x / p.z * side + p.y / p.z * uUp;
   uv = b / (2.0 * uBuffer) + 0.5;
-  return texture(uCamera, (uMatrix * vec4(uv, 0.0, 1.0)).xy).rgb;
+  vec3 c = texture(uCamera, (uMatrix * vec4(uv, 0.0, 1.0)).xy).rgb;
+  // Same as LensFix.lift.
+  if (uDiag > 0.0) c = min(c * uGain * (1.0 + 0.75 * smoothstep(0.6, 0.97, length(b) / uDiag)), vec3(1.0));
+  return c;
 }
 vec3 upright(vec2 uv) {
   vec2 q = (uv - 0.5) * 2.0 * uHalf;

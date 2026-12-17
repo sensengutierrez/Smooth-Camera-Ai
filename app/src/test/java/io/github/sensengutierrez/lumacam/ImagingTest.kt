@@ -216,4 +216,38 @@ class ImagingTest {
         assertTrue("${p.w} x ${p.h}", p.w in 360..440 && p.h in 180..290)
         assertTrue(p.px.all { it and 255 in 195..205 })
     }
+
+    @Test fun thingsTouchingAPersonAreDropped() {
+        val w = 120
+        fun plane(f: (Int, Int) -> Boolean) = Plane(w, w, FloatArray(w * w) { if (f(it % w, it / w)) 1f else 0f })
+        val person = plane { x, y -> x in 40..90 && y in 30..119 }
+        val both = plane { x, y -> (x in 40..90 && y in 30..119) || (x in 22..40 && y in 40..56) }
+        val m = Masks.combine(both, person)
+        assertTrue(m.v[48 * w + 26] < 0.1f)
+        assertTrue(m.v[80 * w + 60] > 0.9f)
+        // Something large in their hands stays.
+        val big = plane { x, y -> (x in 40..90 && y in 30..119) || (x in 5..40 && y in 40..80) }
+        assertTrue(Masks.combine(big, person).v[60 * w + 20] > 0.9f)
+    }
+
+    @Test fun fineCutOutFollowsColours() {
+        val w = 400
+        val img = ArrayPix(w, w, IntArray(w * w) { if (it % w < 200) rgb(200f, 140f, 110f) else rgb(60f, 90f, 120f) })
+        // The rough edge is blurred and 4 pixels off.
+        val rough = Plane(100, 100, FloatArray(10000) { 1 - smooth(46f, 56f, (it % 100).toFloat()) })
+        val m = Matte.refine(img, rough)
+        val wrong = (0 until w * w).count { (m.v[it] > 0.5f) != (it % w < 200) }
+        assertTrue("$wrong", wrong < w * 2)
+    }
+
+    @Test fun lensRepairLiftsCornersAndMatchesColour() {
+        val g = LensFix.match(floatArrayOf(0.5f, 0.5f, 0.5f), floatArrayOf(0.45f, 0.5f, 0.48f))!!
+        assertEquals(0.45f * g[0], 0.5f * g[1], 0.002f)
+        assertEquals(0.48f * g[2], 0.5f * g[1], 0.002f)
+        assertTrue(LensFix.match(floatArrayOf(0.5f, 0.5f, 0.5f), floatArrayOf(0.05f, 0.5f, 0.5f)) == null)
+        assertEquals(1f, LensFix.lift(0.3f), 0f)
+        assertTrue(LensFix.lift(0.95f) > 1.6f)
+        assertEquals(LensFix.diagonal(300f, 400f), 250f, 0.01f)
+        assertEquals(LensFix.diagonal(300f, 300f), 250f, 0.01f)
+    }
 }

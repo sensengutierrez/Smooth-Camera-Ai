@@ -167,6 +167,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var frame: FrameLayout
     private lateinit var slowView: android.view.TextureView
     private lateinit var shapeBox: LinearLayout
+    private lateinit var shapeRow: LinearLayout
+    private lateinit var lower: LinearLayout
     private lateinit var previewView: PreviewView
     private lateinit var overlay: OverlayView
     private lateinit var message: TextView
@@ -249,6 +251,7 @@ class MainActivity : ComponentActivity() {
         rotationListener.enable()
         if (camera != null) applySteady()
         info.post(readout)
+        info.postDelayed(lensWatch, 1500)
     }
 
     override fun onResume() {
@@ -268,6 +271,9 @@ class MainActivity : ComponentActivity() {
         rotationListener.disable()
         attitude.stop()
         info.removeCallbacks(readout)
+        info.removeCallbacks(lensWatch)
+        lensMoves.stop()
+        lastLook = null
         cancelCountdown()
         recording?.stop()
         if (world != null) endWorld(keep = false)
@@ -676,7 +682,59 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The hidden ultrawide, if this phone has one. */
+    private fun wideLens() = if (front) null else backLenses.firstOrNull { it.ratio in 0.3f..0.85f }
+
+    /** What the picture needs when it comes from a lens that the phone itself leaves uncorrected. */
+    private fun lensFix(): LensFix? {
+        if (front || lensId == null || lensId != wideLens()?.id || lensId !in HiddenLens.ids) return null
+        val g = prefs.lensGain ?: return LensFix()
+        return LensFix(g[0], g[1], g[2])
+    }
+
+    private class Look(val wide: Boolean, val shape: Float, val rgb: FloatArray, val turned: FloatArray?, val at: Long)
+
+    private var lastLook: Look? = null
+    private val lensMoves by lazy { Attitude(this) }
+
+    /**
+     * Learns how the ultrawide's colours differ from the main lens: when the person changes between the two and holds the
+     * phone still, both have just seen the same view.
+     */
+    private val lensWatch = object : Runnable {
+        override fun run() {
+            info.postDelayed(this, 700)
+            val wide = wideLens() ?: return
+            val onWide = lensId == wide.id
+            if (camera == null || rolling || saving || world != null || mode == Mode.SLOW || mode == Mode.MACRO) return
+            if (wide.id !in HiddenLens.ids || (!onWide && lensId != null) || zoomNow > 1.03f || framesSeen < 30) return
+            lensMoves.start()
+            val s = boundShape
+            processor.measure(if (onWide) wide.ratio else 1f) { rgb ->
+                val now = android.os.SystemClock.elapsedRealtimeNanos()
+                val look = Look(onWide, s, rgb, lensMoves.at(now - 60_000_000L), now)
+                runOnUiThread { compare(look) }
+            }
+        }
+    }
+
+    private fun compare(look: Look) {
+        val before = lastLook
+        lastLook = look
+        if (before == null || before.wide == look.wide || before.shape != look.shape || look.at - before.at > 6_000_000_000L) return
+        val a = before.turned
+        val b = look.turned
+        if (a == null || b == null || Quat.angle(a, b) > 0.1f) return
+        val fresh = if (look.wide) LensFix.match(before.rgb, look.rgb) else LensFix.match(look.rgb, before.rgb)
+        if (fresh == null) return
+        val old = prefs.lensGain
+        prefs.lensGain = if (old == null) fresh else FloatArray(3) { old[it] * 0.5f + fresh[it] * 0.5f }
+        Log.i(TAG, "lens colours: ${prefs.lensGain?.joinToString()}")
+        processor.setLens(lensFix())
+    }
+
     private fun bound() {
+        processor.setLens(lensFix())
         turnOutputs()
         applyFlash()
         applyFx()
@@ -873,6 +931,7 @@ class MainActivity : ComponentActivity() {
         zoomOut = prefs.zoomOut / 100f,
         spin = processor.spinNow,
         stretch = stretch,
+        lens = lensFix(),
     )
 
     private fun takePhoto() {
@@ -1638,6 +1697,15 @@ class MainActivity : ComponentActivity() {
             fw = (h * r).roundToInt()
         }
         val top = if (fh <= stage.height) stage.top + (stage.height - fh) / 2 else minOf(stage.top, h - fh)
+        // The zoom buttons sit fully below the picture where there is room, otherwise fully inside it, never across its edge.
+        val gap = if (fh <= stage.height) stage.top + stage.height - top - fh else 0
+        val lift = if (gap < dp(4) || gap >= dp(60)) 0 else gap + dp(2)
+        (lower.layoutParams as FrameLayout.LayoutParams).let {
+            if (it.bottomMargin != lift) {
+                it.bottomMargin = lift
+                lower.requestLayout()
+            }
+        }
         val old = frame.layoutParams as FrameLayout.LayoutParams
         if (old.width == fw && old.height == fh && old.topMargin == top) return
         frame.layoutParams = FrameLayout.LayoutParams(fw, fh, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = top }
@@ -1646,21 +1714,20 @@ class MainActivity : ComponentActivity() {
     /** The picture-shape button at the side: shows the current one, opens into all four. */
     private fun buildShapes() {
         shapeBox.removeAllViews()
+        shapeRow.removeAllViews()
         val now = if (videoMode) prefs.videoShape else prefs.photoShape
-        fun add(i: Int, action: () -> Unit) = shapeBox.addView(pill(SHAPES[i], action).apply {
+        fun add(to: LinearLayout, i: Int, action: () -> Unit) = to.addView(pill(SHAPES[i], action).apply {
             contentDescription = "Shape ${SHAPES[i]}"
             highlight(i == now)
-            background = if (shapesOpen && i == now) glass(22, 0x40FFFFFF) else null
+            background = if (shapesOpen && to === shapeRow && i == now) glass(22, 0x40FFFFFF) else null
             setPadding(dp(2), 0, dp(2), 0)
-        }, lp(dp(50), dp(44)))
-        if (!shapesOpen) {
-            add(now) {
-                shapesOpen = true
-                buildShapes()
-            }
-            return
+        }, lp(dp(if (to === shapeRow) 60 else 52), dp(44)))
+        add(shapeBox, now) {
+            shapesOpen = !shapesOpen
+            buildShapes()
         }
-        for (i in SHAPES.indices) add(i) {
+        shapeRow.visibility = if (shapesOpen && shapeBox.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+        if (shapesOpen) for (i in SHAPES.indices) add(shapeRow, i) {
             shapesOpen = false
             if (i != now && !rolling && !saving) {
                 if (videoMode) prefs.videoShape = i else prefs.photoShape = i
@@ -1805,14 +1872,13 @@ class MainActivity : ComponentActivity() {
         root.addView(controls, FrameLayout.LayoutParams(MATCH, MATCH))
         stage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> root.post(::placeFrame) }
         shapeBox = column().apply { background = glass(25, 0x8C101216.toInt()) }
-        stage.addView(shapeBox, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = dp(8) })
         val notes = column().apply { gravity = Gravity.CENTER_HORIZONTAL }
         notes.addView(message, lp(WRAP, WRAP, margin = dp(6)))
         notes.addView(updateBtn, lp(WRAP, WRAP, margin = dp(6)))
         stage.addView(notes, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
 
         // Panels float over the viewfinder, so opening one never shrinks the picture.
-        val lower = column().apply { gravity = Gravity.CENTER_HORIZONTAL }
+        lower = column().apply { gravity = Gravity.CENTER_HORIZONTAL }
         panelBox = FrameLayout(this).apply {
             background = glass(26, 0xE6101317.toInt())
             setPadding(dp(10), dp(10), dp(10), dp(10))
@@ -1837,14 +1903,22 @@ class MainActivity : ComponentActivity() {
             background = glass(26, 0xB3101216.toInt())
             visibility = View.GONE
         }
+        shapeRow = row().apply {
+            gravity = Gravity.CENTER
+            background = glass(26, 0xB3101216.toInt())
+            visibility = View.GONE
+        }
+        lower.addView(shapeRow, lp(WRAP, WRAP).apply { bottomMargin = dp(10) })
         lower.addView(optionRow, lp(WRAP, WRAP).apply { bottomMargin = dp(10) })
         lower.addView(zoomControl, lp(MATCH, WRAP))
         stage.addView(lower, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         controls.addView(stage, lp(MATCH, 0, 1f))
 
         shutter = ShutterButton(this).apply { setOnClickListener { onShutter() } }
-        controls.addView(shutter, LinearLayout.LayoutParams(dp(82), dp(82)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
+        val press = FrameLayout(this)
+        press.addView(shutter, FrameLayout.LayoutParams(dp(82), dp(82), Gravity.CENTER))
+        press.addView(shapeBox, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = dp(22) })
+        controls.addView(press, lp(MATCH, WRAP).apply {
             topMargin = dp(14)
             bottomMargin = dp(14)
         })
@@ -1954,7 +2028,7 @@ class MainActivity : ComponentActivity() {
         if (next == mode || rolling || saving || world != null) return
         cancelCountdown()
         // The turn is made with the back camera, and as wide as it goes.
-        val backOnly = next.turns || next == Mode.MACRO
+        val backOnly = next.turns || next == Mode.MACRO || next == Mode.SLOW
         val rebind = next.kind != mode.kind || (backOnly && front) || shape(next) != boundShape
         if (backOnly) front = false
         if (next == Mode.MACRO) zoom = if (macroChoice() == null) 2f else 1f
@@ -2154,7 +2228,8 @@ class MainActivity : ComponentActivity() {
             v.alpha = if (busy) 0.35f else 1f
         }
         thumb.isEnabled = !busy
-        if (mode.turns || mode == Mode.MACRO) usable(flipBtn, false)
+        // These modes belong to the back camera.
+        flipBtn.visibility = if (mode.turns || mode == Mode.MACRO || mode == Mode.SLOW) View.INVISIBLE else View.VISIBLE
     }
 
     private fun refreshThumb() {
