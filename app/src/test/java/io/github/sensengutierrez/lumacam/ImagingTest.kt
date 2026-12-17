@@ -374,4 +374,41 @@ class ImagingTest {
         assertTrue("$text right", green(p.w - m, p.h / 2) > green(p.w / 2, p.h / 2) + 15 && green(p.w / 2, p.h / 2) > green(m, p.h / 2) + 15)
         if (wide) assertTrue(text, p.w in 230..320)
     }
+
+    @Test fun tapRemovesAndAddsOneThing() {
+        val w = 400
+        val rnd = java.util.Random(4)
+        fun bottle(x: Int, y: Int) = x in 120..220 && y in 80..330
+        fun cushion(x: Int, y: Int) = x in 221..340 && y in 180..330
+        val img = ArrayPix(w, w, IntArray(w * w) {
+            val x = it % w
+            val y = it / w
+            val k = rnd.nextGaussian().toFloat() * 4
+            if (bottle(x, y)) rgb(40 + k, 140 + k, 150 + k) else if (cushion(x, y)) rgb(120 + k * 4, 100 + k * 4, 80 + k * 4) else rgb(210 + k, 200 + k, 190 + k)
+        })
+        val both = Plane(w, w, FloatArray(w * w) { if (bottle(it % w, it / w) || cushion(it % w, it / w)) 1f else 0f })
+        val one = Pick.remove(img, both, 0.7f, 0.65f)!!
+        assertTrue(one.at(170, 200, w, w) > 0.9f && one.at(280, 250, w, w) < 0.1f && one.at(50, 50, w, w) < 0.1f)
+        val two = Pick.add(img, one, 0.7f, 0.65f)!!
+        assertTrue(two.at(170, 200, w, w) > 0.9f && two.at(280, 250, w, w) > 0.9f && two.at(50, 50, w, w) < 0.1f)
+    }
+
+    @Test fun lampColourIsTakenOut() {
+        val g = Studio.white(1000) { if (it % 3 == 0) rgb(40f, 110f, 120f) else rgb(235f, 210f, 180f) }
+        val r = 235 * g[0]
+        val b = 180 * g[2]
+        assertTrue("$r $b", r - b < 20 && r - b > -10)
+        val same = Studio.white(1000) { rgb(200f, 200f, 200f) }
+        for (x in same) assertEquals(1f, x, 0.01f)
+    }
+
+    @Test fun backdropReplacesTheBackground() {
+        val w = 300
+        val img = ArrayPix(w, w, IntArray(w * w) { if (it % w in 100..200 && it / w in 60..240) rgb(30f, 120f, 130f) else rgb(150f, 110f, 80f) })
+        val mask = Plane(w, w, FloatArray(w * w) { if (it % w in 100..200 && it / w in 60..240) 1f else 0f })
+        Studio.place(img, Portrait.Cut(img, mask), 0xFFFAFAFA.toInt())
+        assertTrue(img.px[10 * w + 10] and 255 > 240)
+        assertEquals(130, img.px[150 * w + 150] and 255)
+        assertTrue("shadow", (img.px[243 * w + 150] and 255) in 120..235)
+    }
 }

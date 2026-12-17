@@ -83,12 +83,13 @@ class MainActivity : ComponentActivity() {
     /** Modes with the same [kind] run on the same camera setup, so switching between them is instant. */
     private enum class Mode(val title: String, val kind: Int) {
         LAPSE("TIME-LAPSE", 1), SLOW("SLO-MO", 3), CINEMATIC("CINEMATIC", 2), VIDEO("VIDEO", 1),
-        PHOTO("PHOTO", 0), PORTRAIT("PORTRAIT", 0), MACRO("MACRO", 0), NIGHT("NIGHT", 0), PANO("PANORAMA", 0), WORLD("WORLD", 0);
+        PHOTO("PHOTO", 0), PORTRAIT("PORTRAIT", 0), PRODUCT("PRODUCT", 0), MACRO("MACRO", 0), NIGHT("NIGHT", 0), PANO("PANORAMA", 0), WORLD("WORLD", 0);
 
         val video get() = kind != 0
         /** Made by turning on the spot. */
         val turns get() = this == WORLD || this == PANO
-        val blurs get() = this == PORTRAIT || this == CINEMATIC
+        val cuts get() = this == PORTRAIT || this == PRODUCT
+        val blurs get() = cuts || this == CINEMATIC
     }
 
     /** [parent] is set when the phone only offers this lens as a part of another camera. */
@@ -112,6 +113,7 @@ class MainActivity : ComponentActivity() {
 
     private var mode = Mode.PHOTO
     private val videoMode get() = mode.video
+    private var picked = false
     private var spotX = 0.5f
     private var spotY = 0.45f
     private var world: WorldShot? = null
@@ -207,6 +209,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        Ai.pretend = BuildConfig.DEBUG && intent.getBooleanExtra("oval", false)
         luts = LutStore(this)
         processor = LutProcessor()
         effect = LutEffect(processor) { e ->
@@ -928,14 +931,17 @@ class MainActivity : ComponentActivity() {
         lut = lut,
         lutStrength = prefs.lutStrength / 100f,
         enhance = prefs.aiEnhance,
-        blur = if (mode == Mode.PORTRAIT && fx == Fx.NONE && prefs.blurMode != 2) prefs.portraitBlur / 100f else null,
-        blurByAi = prefs.blurMode == 0,
+        blur = if (fx == Fx.NONE && (if (mode == Mode.PRODUCT) prefs.backdrop == 0 else mode == Mode.PORTRAIT && prefs.blurMode != 2)) prefs.portraitBlur / 100f else null,
+        blurByAi = prefs.blurMode == 0 || mode == Mode.PRODUCT,
+        pointed = picked,
+        white = mode == Mode.PRODUCT && prefs.trueWhite,
+        backdrop = if (mode == Mode.PRODUCT) Studio.BACKDROPS[prefs.backdrop].colour else null,
         // The spot follows what the viewfinder shows, which is mirrored for the front camera.
         focusX = spot().first.let { if (front && !prefs.mirrorSelfie) 1 - it else it },
         focusY = spot().second,
         focusSize = prefs.focusSize / 100f,
         phoneStyle = if (prefs.phoneStyle) prefs.clarity / 100f else null,
-        keepNormal = prefs.keepNormal && (prefs.phoneStyle || prefs.aiEnhance || fx != Fx.NONE || (mode == Mode.PORTRAIT && prefs.blurMode != 2)),
+        keepNormal = prefs.keepNormal && (prefs.phoneStyle || prefs.aiEnhance || fx != Fx.NONE || mode == Mode.PRODUCT || (mode == Mode.PORTRAIT && prefs.blurMode != 2)),
         night = mode == Mode.NIGHT,
         fx = fx,
         curve = prefs.curve / 100f,
@@ -1564,6 +1570,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun buildBlurPanel(): View = column().apply {
+        if (mode == Mode.PRODUCT) {
+            addView(sliderRow("Depth", 100, prefs.portraitBlur, ::apertureText) {
+                prefs.portraitBlur = it
+                applyDof()
+            })
+            return@apply
+        }
         val line = row()
         fun add(res: Int, name: String, hint: String, value: Int) {
             line.addView(Tile(this@MainActivity, res, name) {
@@ -1638,6 +1651,10 @@ class MainActivity : ComponentActivity() {
         }
         if (mode == Mode.VIDEO) {
             buildSteadyOptions()
+            return
+        }
+        if (mode == Mode.PRODUCT) {
+            buildProductOptions()
             return
         }
         if (mode.blurs) {
@@ -1722,6 +1739,43 @@ class MainActivity : ComponentActivity() {
         say(if (d > 0.5f) "Go in close, down to about ${(100 / d).roundToInt()} cm, and tap to focus"
         else "This lens has a fixed focus: move closer or further until it is sharp")
         message.postDelayed({ if (mode == Mode.MACRO && developing == 0 && !saving) say(null) }, 5000)
+    }
+
+    /** What stands behind the product, and whether white becomes white. */
+    private fun buildProductOptions() {
+        fun add(text: String, on: Boolean, width: Int, action: () -> Unit) = optionRow.addView(pill(text, action).apply {
+            highlight(on)
+            background = if (on) glass(22, 0x40FFFFFF) else null
+            setPadding(dp(4), 0, dp(4), 0)
+        }, lp(dp(width), dp(44)))
+        fun choose(i: Int) {
+            prefs.backdrop = i
+            applyDof()
+            buildOptions()
+        }
+        add(if (prefs.backdrop == 0) "Blur ${apertureText(prefs.portraitBlur)}" else "Blur", prefs.backdrop == 0, 78) {
+            if (prefs.backdrop == 0) togglePanel(Panel.BLUR) else choose(0)
+        }
+        Studio.BACKDROPS.forEachIndexed { i, b ->
+            if (b.colour == null) return@forEachIndexed
+            val v = View(this).apply {
+                contentDescription = "Backdrop ${b.title}"
+                isSelected = prefs.backdrop == i
+                foreground = android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(b.colour)
+                    setStroke(dp(if (isSelected) 3 else 1), if (isSelected) AMBER else 0x66FFFFFF)
+                }, dp(7))
+                setOnClickListener { choose(i) }
+            }
+            optionRow.addView(v, lp(dp(42), dp(44)))
+        }
+        add("True white", prefs.trueWhite, 84) {
+            prefs.trueWhite = !prefs.trueWhite
+            applyDof()
+            buildOptions()
+        }
+        optionRow.visibility = View.VISIBLE
     }
 
     /** The kinds of blur stay in reach all the time; the last button opens the sliders. */
@@ -1825,7 +1879,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyDof() {
-        val kind = if (!mode.blurs || fx != Fx.NONE) Dof.OFF else when (prefs.blurMode) {
+        val studio = mode == Mode.PRODUCT && fx == Fx.NONE
+        processor.setFinder(mode.cuts)
+        processor.setStudio(studio && prefs.trueWhite, if (studio) Studio.BACKDROPS[prefs.backdrop].colour else null)
+        val kind = if (!mode.blurs || fx != Fx.NONE) Dof.OFF else if (studio) Dof.SUBJECT else when (prefs.blurMode) {
             0 -> Dof.SUBJECT
             1 -> Dof.SPOT
             else -> Dof.OFF
@@ -2106,6 +2163,11 @@ class MainActivity : ComponentActivity() {
                     spotX = (e.x / overlay.width).coerceIn(0f, 1f)
                     spotY = (e.y / overlay.height).coerceIn(0f, 1f)
                     applyDof()
+                    if (mode == Mode.PRODUCT || prefs.blurMode == 0) {
+                        picked = true
+                        spot().let { (u, v) -> processor.setPick(u, v) }
+                        hint("Subject picked")
+                    }
                 }
                 val point = previewView.meteringPointFactory.createPoint(e.x, e.y)
                 val focused = cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
@@ -2143,7 +2205,9 @@ class MainActivity : ComponentActivity() {
         else if (mode == Mode.MACRO) zoom = 1f
         mode = next
         if (developing == 0) say(null)
-        if (mode == Mode.PORTRAIT && !previews.isShutdown) previews.execute { Ai.warmUp() }
+        picked = false
+        processor.setPick(null, null)
+        if (mode.cuts && !previews.isShutdown) previews.execute { Ai.warmUp() }
         if ((mode.blurs || mode == Mode.SLOW || mode.turns) && fx != Fx.NONE) {
             fx = Fx.NONE
         }
@@ -2194,13 +2258,13 @@ class MainActivity : ComponentActivity() {
     /** Works out what the current camera can do; called whenever the camera or the lens effect changes. */
     private fun readZoomRange(cam: Camera) {
         val state = cam.cameraInfo.zoomState.value
-        val wide = if (front || mode == Mode.MACRO || mode == Mode.PORTRAIT) null else backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.ratio
+        val wide = if (front || mode == Mode.MACRO || mode.cuts) null else backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.ratio
         // While the ultrawide is in use, the main lens is assumed to reach the dial's end like it does itself.
         val least = if (lensId == null) state?.minZoomRatio ?: 1f else 1f
         // The wide view is too soft for a clean cut-out.
-        val mainMin = if (mode == Mode.PORTRAIT) maxOf(1f, least) else least
+        val mainMin = if (mode.cuts) maxOf(1f, least) else least
         val mainMax = if (lensId == null) state?.maxZoomRatio ?: 1f else ZoomPlan.MAX
-        plan = ZoomPlan(wide, mainMin, mainMax, canStretch = mode != Mode.SLOW && mode != Mode.WORLD && mode != Mode.PORTRAIT)
+        plan = ZoomPlan(wide, mainMin, mainMax, canStretch = mode != Mode.SLOW && mode != Mode.WORLD && !mode.cuts)
         dial.stops = plan.stops
         dial.mainFocal = if (front) 0f else mainFocal
         applyZoom()

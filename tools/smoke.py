@@ -71,7 +71,7 @@ def rec(name, secs=7):
         shot(name); adb("shell", "input", "tap", *map(str, tap.at)); time.sleep(8)
 def mode(m, wait=5):
     # Neighbour by neighbour, because the strip shows only three tabs at a time.
-    order = ["TIME-LAPSE", "SLO-MO", "CINEMATIC", "VIDEO", "PHOTO", "PORTRAIT", "MACRO", "NIGHT", "PANORAMA", "WORLD"]
+    order = ["TIME-LAPSE", "SLO-MO", "CINEMATIC", "VIDEO", "PHOTO", "PORTRAIT", "PRODUCT", "MACRO", "NIGHT", "PANORAMA", "WORLD"]
     i, j = order.index(mode.now), order.index(m)
     while i != j:
         i += 1 if j > i else -1

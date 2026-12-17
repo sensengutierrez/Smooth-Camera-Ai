@@ -38,6 +38,15 @@ class FocusActivity : ComponentActivity() {
     private var x = 0.5f
     private var y = 0.5f
     private var onSubject = true
+
+    /** What a tap does: 0 chooses the focus, 1 adds a thing to the subject, 2 takes one out. */
+    private var tool = 0
+    private val undo = ArrayList<Plane?>()
+    private var backdrop = 0
+    private var white = false
+    private var gain: FloatArray? = null
+    private lateinit var toolRow: android.widget.LinearLayout
+    private lateinit var backRow: android.widget.LinearLayout
     private var depth = 60
     private var size = 35
     private var asked = 0
@@ -68,6 +77,11 @@ class FocusActivity : ComponentActivity() {
         stage.addView(image, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(stage, lp(MATCH, 0, 1f))
         val box = column().apply { setPadding(dp(14), dp(6), dp(14), dp(4)) }
+        toolRow = row().apply { gravity = Gravity.CENTER }
+        backRow = row().apply { gravity = Gravity.CENTER }
+        box.addView(toolRow, lp(MATCH, WRAP))
+        box.addView(backRow, lp(MATCH, WRAP).apply { topMargin = dp(4) })
+        buildRows()
         box.addView(sliderRow("Depth", 100, depth, ::apertureText) { depth = it; redraw() })
         spotRow = sliderRow("Spot size", 100, size, { "$it%" }) { size = it; redraw() }.apply { visibility = View.GONE }
         box.addView(spotRow)
@@ -92,6 +106,65 @@ class FocusActivity : ComponentActivity() {
         clean = twin != null
         val uri = Uri.parse(twin ?: intent.getStringExtra("uri") ?: return finish())
         io.execute { load(uri) }
+    }
+
+    private fun buildRows() {
+        toolRow.removeAllViews()
+        backRow.removeAllViews()
+        fun tool(name: String, i: Int) = toolRow.addView(pill(name) { tool = i; buildRows(); hint() }.apply {
+            highlight(tool == i)
+            setPadding(dp(4), 0, dp(4), 0)
+        }, lp(0, dp(44), 1f, dp(3)))
+        tool("Focus", 0)
+        tool("+ Add", 1)
+        tool("− Remove", 2)
+        toolRow.addView(pill("Undo") {
+            if (undo.isEmpty()) return@pill
+            subject = undo.removeAt(undo.size - 1)
+            onSubject = subject != null
+            buildRows()
+            hint()
+            redraw()
+        }.apply { alpha = if (undo.isEmpty()) 0.35f else 1f; setPadding(dp(4), 0, dp(4), 0) }, lp(0, dp(44), 1f, dp(3)))
+        Studio.BACKDROPS.forEachIndexed { i, b ->
+            val pick = { backdrop = i; buildRows(); redraw() }
+            if (b.colour == null) backRow.addView(pill(b.title, pick).apply { highlight(backdrop == i) }, lp(WRAP, dp(44), margin = dp(3)))
+            else backRow.addView(View(this).apply {
+                contentDescription = "Backdrop ${b.title}"
+                foreground = android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(b.colour)
+                    setStroke(dp(if (backdrop == i) 3 else 1), if (backdrop == i) AMBER else 0x66FFFFFF)
+                }, dp(7))
+                setOnClickListener { pick() }
+            }, lp(dp(42), dp(44)))
+        }
+        backRow.addView(pill("True white") { white = !white; buildRows(); redraw() }.apply { highlight(white) }, lp(WRAP, dp(44), margin = dp(3)))
+    }
+
+    /** One tap with Add or Remove. */
+    private fun change(u: Float, v: Float) {
+        val from = base ?: return
+        val old = subject
+        val adding = tool == 1
+        status.text = "Looking…"
+        io.execute {
+            val new = if (adding) Pick.add(from, old ?: Plane(1, 1), u, v) else old?.let { Pick.remove(from, it, u, v) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (new == null) {
+                    hint()
+                    toast(if (adding) "Nothing more to add there" else "That is not a separate part of the subject")
+                    return@runOnUiThread
+                }
+                undo += old
+                subject = new
+                onSubject = true
+                buildRows()
+                hint()
+                redraw()
+            }
+        }
     }
 
     private fun load(uri: Uri) {
@@ -122,6 +195,11 @@ class FocusActivity : ComponentActivity() {
     }
 
     private fun hint() {
+        if (tool > 0) {
+            status.text = if (tool == 1) "Tap a thing to keep it sharp as well" else "Tap a thing to blur it. Tap again for what is left."
+            spotRow.visibility = View.GONE
+            return
+        }
         status.text = if (subject == null) "Tap what should be sharp"
         else if (onSubject) "Subject in focus. Tap the background to switch."
         else "Background in focus. Tap the subject to switch."
@@ -134,6 +212,10 @@ class FocusActivity : ComponentActivity() {
         val u = (px - (image.width - b.width * k) / 2) / (b.width * k)
         val v = (py - (image.height - b.height * k) / 2) / (b.height * k)
         if (u !in 0f..1f || v !in 0f..1f) return
+        if (tool > 0) {
+            change(u, v)
+            return
+        }
         x = u
         y = v
         subject?.let { onSubject = it.at((u * 999).toInt(), (v * 999).toInt(), 1000, 1000) > 0.5f }
@@ -144,6 +226,12 @@ class FocusActivity : ComponentActivity() {
     private fun blur(img: Pix) {
         val mask = subject
         val s = depth / 100f
+        if (white) Studio.balance(img, gain ?: Studio.white(base ?: img).also { gain = it })
+        val colour = Studio.BACKDROPS[backdrop].colour
+        if (mask != null && colour != null) {
+            Studio.place(img, Portrait.Cut(img, mask), colour)
+            return
+        }
         if (mask == null) Portrait.blurOutside(img, x, y, size / 100f, s)
         else Portrait.blurAround(img, if (onSubject) mask else Plane(mask.w, mask.h, FloatArray(mask.v.size) { 1 - mask.v[it] }), s)
     }

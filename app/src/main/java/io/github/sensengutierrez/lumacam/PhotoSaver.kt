@@ -52,8 +52,13 @@ class Recipe(
     val align: Boolean = false,
     val roll: Float? = null,
     val stamp: Stamp? = null,
+    /** The person pointed at the subject, at [focusX], [focusY]. */
+    val pointed: Boolean = false,
+    /** Product photos: take out the colour of the lamps, and put a plain colour behind the subject. */
+    val white: Boolean = false,
+    val backdrop: Int? = null,
 ) {
-    val plain get() = !align && (stamp == null || (!stamp.visible && stamp.codes.isEmpty())) && (lut == null || lutStrength <= 0f) && !enhance && blur == null && phoneStyle == null && !night && lens == null && fx == Fx.NONE && stretch <= 1.001f
+    val plain get() = !align && !white && backdrop == null && (stamp == null || (!stamp.visible && stamp.codes.isEmpty())) && (lut == null || lutStrength <= 0f) && !enhance && blur == null && phoneStyle == null && !night && lens == null && fx == Fx.NONE && stretch <= 1.001f
 }
 
 /** One exposure: the JPEG and its brightness relative to the normal shot. */
@@ -208,6 +213,10 @@ object PhotoSaver {
         }
         var out = img
         var remark: String? = null
+        val cutOut = if (recipe.backdrop != null || (recipe.blur != null && recipe.blurByAi)) {
+            Ai.subject(img, recipe.focusX.takeIf { recipe.pointed }, recipe.focusY.takeIf { recipe.pointed })
+        } else null
+        if (recipe.white) BitmapPix(img).let { Studio.balance(it, Studio.white(it)) }
         val needAi = recipe.enhance || (recipe.blur != null && recipe.blurByAi)
         var person: Plane? = null
         var small: Bitmap? = null
@@ -216,8 +225,7 @@ object PhotoSaver {
             if (recipe.enhance) person = Ai.person(small)
         }
         if (recipe.blur != null) {
-            val mask = if (recipe.blurByAi && small != null) Ai.subject(img) else null
-            if (mask != null) Portrait.blurAround(BitmapPix(out), mask, recipe.blur)
+            if (cutOut != null) Portrait.blurAround(BitmapPix(out), cutOut, recipe.blur)
             else {
                 Portrait.blurOutside(BitmapPix(out), recipe.focusX, recipe.focusY, recipe.focusSize, recipe.blur)
                 if (recipe.blurByAi) remark =
@@ -249,6 +257,10 @@ object PhotoSaver {
                 lut.apply(buf, 0, rows * pix.w, recipe.lutStrength)
                 pix.write(y, rows, buf)
             }
+        }
+        if (recipe.backdrop != null) {
+            if (cutOut == null) remark = "No clear subject found, the background was kept"
+            else BitmapPix(out).let { Studio.place(it, Portrait.Cut(it, cutOut), recipe.backdrop) }
         }
         if (recipe.fx != Fx.NONE || recipe.stretch > 1.001f) {
             val pix = BitmapPix(out)

@@ -44,9 +44,27 @@ object Ai {
 
     /**
      * The main subject of [img], cleaned up, or null when neither finder is sure of one. After a first look at the whole
-     * picture the finders look again at the subject alone, which shows them its outline in more detail.
+     * picture (or the one at [u], [v], if the person pointed at it) the finders look again at the subject alone, which shows them its outline in more detail.
      */
-    fun subject(img: Bitmap): Plane? {
+    fun subject(img: Bitmap, u: Float? = null, v: Float? = null): Plane? {
+        val all = everything(img)
+        if (u == null || v == null) return all
+        val part = all?.let { Pick.part(it, u, v) }
+        if (part != null) return part
+        // They pointed at something the finders did not see.
+        return Pick.add(BitmapPix(img), Plane(1, 1), u, v) ?: all
+    }
+
+    /** Emulators do not get the subject finder; their tests make do with an oval in the middle. */
+    var pretend = false
+    fun oval(w: Int, h: Int) = Plane(w, h, FloatArray(w * h) {
+        val x = (it % w - w / 2f) / (w * 0.3f)
+        val y = (it / w - h / 2f) / (h * 0.3f)
+        1 - smooth(0.96f, 1.04f, x * x + y * y)
+    })
+
+    private fun everything(img: Bitmap): Plane? {
+        if (pretend) return oval(384, 384 * img.height / img.width)
         val found = find(img)
         val small = scaled(img, 0, 0, img.width, img.height, 768)
         val hand = try {

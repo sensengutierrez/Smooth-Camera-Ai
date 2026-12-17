@@ -94,6 +94,13 @@ class Prefs(context: Context) {
     var lensGain: FloatArray?
         get() = p.getString("lens_gain", null)?.split(",")?.mapNotNull(String::toFloatOrNull)?.takeIf { it.size == 3 }?.toFloatArray()
         set(v) = p.edit { putString("lens_gain", v?.joinToString(",")) }
+    /** Product photos: number of the backdrop in [Studio.BACKDROPS], and whether whites are made white. */
+    var backdrop: Int
+        get() = p.getInt("backdrop", 0).coerceIn(0, Studio.BACKDROPS.size - 1)
+        set(v) = p.edit { putInt("backdrop", v) }
+    var trueWhite: Boolean
+        get() = p.getBoolean("true_white", true)
+        set(v) = p.edit { putBoolean("true_white", v) }
     /** Photos: take out a slant and put the lines straight, as a part of Smart AI. */
     var straighten: Boolean
         get() = p.getBoolean("straighten", true)

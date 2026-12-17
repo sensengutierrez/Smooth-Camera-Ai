@@ -97,6 +97,12 @@ class LutProcessor : SurfaceProcessor {
     private var maskOld: FloatArray? = null
     private val targets = HashMap<Long, Targets>()
     private val liveMask = LiveMask()
+    private var anything = false
+
+    // Product mode: the lamps' colour taken out, and a plain colour behind the subject.
+    private var whiten = false
+    private val whiteNow = floatArrayOf(1f, 1f, 1f)
+    private var backdrop: Int? = null
 
     // Time-lapse: 0 normal, otherwise keep one frame per [lapse] output frames and close up their times.
     private var lapse = 0
@@ -137,6 +143,20 @@ class LutProcessor : SurfaceProcessor {
         zoomOut = out
         spinning = spins
         if (!spins) spin = 0f
+    }
+
+    /** Photos look for any subject; video, which has less time, looks for people first. */
+    fun setFinder(all: Boolean) = handler.post { anything = all }
+
+    /** The point the person chose as the subject, in the upright picture from the top left, or null. */
+    fun setPick(u: Float?, v: Float?) {
+        liveMask.pick = if (u == null || v == null) null else floatArrayOf(u, v)
+    }
+
+    fun setStudio(white: Boolean, colour: Int?) = handler.post {
+        if (white != whiten) whiteNow.fill(1f)
+        whiten = white
+        backdrop = colour
     }
 
     /** Background blur for the preview and for video. The focus spot is in the upright picture, origin top left. */
@@ -465,8 +485,8 @@ class LutProcessor : SurfaceProcessor {
         val sideways = up[0] != 0f
         val uw = if (sideways) h else w
         val uh = if (sideways) w else h
-        val mw = 256 * uw / maxOf(uw, uh)
-        val mh = 256 * uh / maxOf(uw, uh)
+        val mw = 448 * uw / maxOf(uw, uh)
+        val mh = 448 * uh / maxOf(uw, uh)
         EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
         val t = targets(mw, mh)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, t.fbo[0])
@@ -475,7 +495,16 @@ class LutProcessor : SurfaceProcessor {
         GLES30.glReadPixels(0, 0, mw, mh, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, px)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         px.position(0)
-        liveMask.find(px, mw, mh, executor) { plane ->
+        if (whiten) {
+            val ints = px.asIntBuffer()
+            val g = Studio.white(mw * mh / 16) { i ->
+                val p = ints.get(i / (mw / 4) * 4 % mh * mw + i % (mw / 4) * 4)
+                // Bytes are R, G, B, A.
+                (p and 255 shl 16) or (p and 0xFF00) or (p ushr 16 and 255)
+            }
+            for (c in 0..2) whiteNow[c] += (g[c] - whiteNow[c]) * 0.25f
+        }
+        liveMask.find(px, mw, mh, anything, executor) { plane ->
             maskBusy = false
             if (!released && dof == Dof.SUBJECT) takeMask(plane)
         }
@@ -526,7 +555,13 @@ class LutProcessor : SurfaceProcessor {
         GLES30.glUniform1f(loc("uDiag"), if (fix == null) 0f else LensFix.diagonal(width.toFloat(), height.toFloat()) * 2 / minOf(width, height))
         GLES30.glUniform3f(loc("uGain"), fix?.red ?: 1f, fix?.green ?: 1f, fix?.blue ?: 1f)
         // Without a person the AI blur falls back to the focus spot.
-        val kind = if (pass == PASS_UPRIGHT || fx != Fx.NONE) 0 else if (dof == Dof.SUBJECT && maskReady) 1 else if (dof == Dof.OFF) 0 else 2
+        GLES30.glUniform3f(loc("uWhite"), whiteNow[0], whiteNow[1], whiteNow[2])
+        val back = backdrop
+        GLES30.glUniform4f(
+            loc("uBack"), ((back ?: 0) ushr 16 and 255) / 255f, ((back ?: 0) ushr 8 and 255) / 255f, ((back ?: 0) and 255) / 255f,
+            if (back != null && maskReady && dof == Dof.SUBJECT && fx == Fx.NONE) 1f else 0f,
+        )
+        val kind = if (pass == PASS_UPRIGHT || fx != Fx.NONE) 0 else if (dof == Dof.SUBJECT && maskReady) 1 else if (dof == Dof.OFF || backdrop != null) 0 else 2
         GLES30.glUniform1i(loc("uDof"), kind)
         GLES30.glUniform2f(loc("uFocus"), focusX, 1f - focusY)
         GLES30.glUniform1f(loc("uFocusSize"), 0.12f + 0.5f * focusSize)
@@ -751,6 +786,8 @@ uniform vec2 uFocus;
 uniform float uFocusSize;
 uniform sampler2D uMask;
 uniform sampler2D uBlurred;
+uniform vec3 uWhite;
+uniform vec4 uBack;         // colour behind the subject; a is 1 when it is used
 uniform vec3 uMin;
 uniform vec3 uMax;
 in vec2 vUv;
@@ -822,14 +859,21 @@ void main() {
     fragColor = vec4(c * w, w);
     return;
   }
-  if (uDof != 0) {
+  if (uDof != 0 && uBack.a < 0.5) {
     vec4 soft = texture(uBlurred, vUv);
     c = mix(soft.rgb / max(soft.a, 0.004), c, sharp());
   }
+  c = min(c * uWhite, vec3(1.0));
   vec3 p = clamp((c - uMin) / (uMax - uMin), 0.0, 1.0) * (uSize - 1.0);
   float z = min(floor(p.b), uSize - 2.0);
   vec3 graded = mix(slice(p.rg, z), slice(p.rg, z + 1.0), p.b - z);
-  fragColor = vec4(mix(c, graded, uStrength), 1.0);
+  c = mix(c, graded, uStrength);
+  if (uBack.a > 0.5) {
+    vec2 b = (vUv - 0.5) * 2.0 * uBuffer;
+    float down = 0.5 - dot(b, uUp) / (2.0 * uHalf.y);
+    c = mix(uBack.rgb * (1.0 - 0.035 * smoothstep(0.35, 1.0, down)), c, sharp());
+  }
+  fragColor = vec4(c, 1.0);
 }"""
     }
 }
