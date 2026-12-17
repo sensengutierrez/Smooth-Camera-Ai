@@ -61,6 +61,18 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
     fun cap(frame: ArrayPix, r: FloatArray) {
         val up = elevation(r) > 0
         val out = FloatArray(2)
+        // Columns that the circle missed are borrowed now; as gaps they would be painted over from top to bottom.
+        val has = BooleanArray(w) { x -> (0 until h).any { weight[it * w + x] > 0f } }
+        if (has.none { it }) return
+        for (x in 0 until w) if (!has[x]) {
+            var d = 1
+            while (!has[Math.floorMod(x - d, w)] && !has[(x + d) % w]) d++
+            val from = if (has[Math.floorMod(x - d, w)]) Math.floorMod(x - d, w) else (x + d) % w
+            for (y in 0 until h) {
+                px[y * w + x] = px[y * w + from]
+                weight[y * w + x] = weight[y * w + from]
+            }
+        }
         // Per column, the last row that the circle has seen on this side.
         val rim = IntArray(w) { x ->
             var y = if (up) 0 else h - 1

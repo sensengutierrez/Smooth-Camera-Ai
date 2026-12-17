@@ -446,7 +446,7 @@ class ImagingTest {
             rgb((128 + 70 * d[0] / l) * dim, 100f * dim, (128 + 90 * d[2] / l) * dim)
         })
         val s = Sweep(tx, ty, 720)
-        for (i in 0 until 72) phone(i * 5.0, 0.0, 0.0).let { s.add(look(it), it) }
+        for (i in 0 until 72) if (i !in 30..33) phone(i * 5.0, 0.0, 0.0).let { s.add(look(it), it) } // a hasty spot
         phone(0.0, 89.0, 0.0).let { s.cap(look(it, 0.85f), it) }
         phone(0.0, -89.0, 0.0).let { s.cap(look(it), it) }
         val p = s.finish()
