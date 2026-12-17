@@ -132,7 +132,7 @@ mode("WORLD"); shot("20_world"); tap("Start turn", 12); shot("20b_turning"); tim
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "--ez", "turn", "true", "--ez", "oval", "true"); time.sleep(10)
 mode("WORLD"); shot("20_world"); time.sleep(8)
 tap("Voice: English", 4); shot("20v_voice"); tap("Voice: Tagalog", 2); tap("Voice: Off", 3)
-shot("20c_pills"); tap("Start turn", 8); shot("20d_selfie_first"); tap("Take my photo", 14); shot("20e_back_for_world"); time.sleep(8); shot("20f_turning")
+shot("20c_pills"); tap("Start turn", 8); shot("20d_selfie_first"); tap("Take my photo", 5); shot("20d2_tilt"); time.sleep(5); shot("20d3_joining"); time.sleep(6); shot("20e_back_for_world"); time.sleep(8); shot("20f_turning")
 for k in range(70):
     if "world:" in adb("logcat", "-d", "-s", "LumaCam"): break
     time.sleep(4)
@@ -143,7 +143,7 @@ time.sleep(3); shot("21_opened_itself"); note(media())
 for k in range(4):
     if re.search(r"_planet\.jpg", ui()): break
     tap("Older ›", 4)
-tap("+ Add me", 9); shot("22_me"); tap("With stick", 3); shot("22b_stick"); tap("Without stick", 3)
+tap("+ Add me", 9); shot("22_me"); tap("On a stick", 3); shot("22b_stick"); tap("Standing", 3)
 tap("Take my photo", 12); shot("23_added"); adb("shell", "input", "swipe", "540", "700", "800", "1000", "600"); time.sleep(2); shot("23b_dragged"); tap("Flip", 2); shot("23c_flipped"); tap("Save", 10); shot("24_saved")
 for k in range(3):
     if "Back" in ui(): adb("shell", "input", "keyevent", "4"); time.sleep(4)

@@ -174,6 +174,32 @@ object Studio {
         return Plane(w, h, FloatArray(w * h) { found.v[it] * smooth(0.02f, 0.16f, near.v[it]) })
     }
 
+    /**
+     * As [only], for a person seen from their own hand. The [person] finder knows faces and shoulders better than legs from
+     * above, so legs are taken from [found] as long as they are no wider than somebody's body: a floor is.
+     */
+    fun body(found: Plane?, person: Plane): Plane {
+        val sure = Masks.clean(person) ?: person
+        if (found == null) return sure
+        val w = found.w
+        val h = found.h
+        val both = Plane(w, h, FloatArray(w * h) { sure.at(it % w, it / w, w, h) })
+        val near = Plane(w, h, both.v.clone()).blur(maxOf(1, w / 40))
+        val widths = IntArray(h) { y -> (0 until w).count { both.v[y * w + it] > 0.5f } }
+        val most = (widths.maxOrNull() ?: 0).coerceAtMost(w * 3 / 4)
+        val end = widths.indexOfLast { it > w / 40 }
+        for (y in 0 until h) {
+            val wide = (0 until w).count { found.v[y * w + it] > 0.5f }
+            for (x in 0 until w) {
+                val i = y * w + x
+                if (wide <= most && y > end - h / 6) both.v[i] = maxOf(both.v[i], found.v[i])
+                // Higher up the finer outline counts, where the two agree.
+                else if (wide <= most * 1.3f) both.v[i] = found.v[i] * smooth(0.02f, 0.16f, near.v[i])
+            }
+        }
+        return Masks.clean(both) ?: both
+    }
+
     /** Takes out of [cut] what reaches in from the border and is no part of the [person]: a stick, a holder. */
     fun unstick(cut: Plane, person: Plane): Plane {
         val w = cut.w

@@ -35,6 +35,17 @@ object Cutter {
         return Figure.of(cut, at[0], at[1], pix.w, pix.h, Figure.behind(pix, mask))
     }
 
+    /** The person in a picture joined by [BodyStrip]. Takes seconds. */
+    fun figure(strip: ArrayPix, arc: Arc): Figure? {
+        val photo = Bitmap.createBitmap(strip.px.also { for (i in it.indices) it[i] = it[i] or (255 shl 24) }, strip.w, strip.h, Bitmap.Config.ARGB_8888)
+        val mask = Ai.body(photo)
+        photo.recycle()
+        if (mask == null) return null
+        val at = IntArray(2)
+        val cut = Studio.sticker(strip, mask, at) ?: return null
+        return Figure.of(cut, at[0], at[1], strip.w, strip.h, Figure.behind(strip, mask), arc)
+    }
+
     /** A figure ready to be painted again and again. */
     class Sticker(val figure: Figure) {
         val bmp: Bitmap = Bitmap.createBitmap(figure.px.px, figure.px.w, figure.px.h, Bitmap.Config.ARGB_8888)

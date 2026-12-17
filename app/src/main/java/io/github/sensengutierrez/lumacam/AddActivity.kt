@@ -40,6 +40,11 @@ class AddActivity : ComponentActivity() {
     private val camera = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val photo = r.data?.getStringExtra("photo")
         when {
+            r.data?.getBooleanExtra("figure", false) == true -> Figure.latest?.let {
+                Figure.latest = null
+                board.put(Cutter.Sticker(it))
+                placeHint()
+            }
             photo != null -> cutOut(Uri.parse(photo), me = true, stick = r.data?.getBooleanExtra("stick", false) == true)
             r.data?.getBooleanExtra("gallery", false) == true -> pick.launch("image/*")
             board.sticker == null -> finish()
@@ -91,6 +96,10 @@ class AddActivity : ComponentActivity() {
 
     private fun name() = intent.getStringExtra("name") ?: ""
 
+    private fun placeHint() {
+        status.text = if (Cutter.tunnel(name()) != null) "Drag around the world, pinch for size" else "One finger moves, two fingers size and turn"
+    }
+
     private fun cutOut(uri: Uri, me: Boolean, stick: Boolean = false) {
         status.text = "Cutting out…"
         io.execute {
@@ -108,7 +117,7 @@ class AddActivity : ComponentActivity() {
                     return@runOnUiThread
                 }
                 board.put(cut)
-                status.text = if (Cutter.tunnel(name()) != null) "Drag around the world, pinch for size" else "One finger moves, two fingers size and turn"
+                placeHint()
             }
         }
     }

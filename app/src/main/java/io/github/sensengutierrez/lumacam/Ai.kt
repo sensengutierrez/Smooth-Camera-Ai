@@ -55,6 +55,26 @@ object Ai {
         return Pick.add(BitmapPix(img), Plane(1, 1), u, v) ?: all
     }
 
+    /** The person in a picture joined by [BodyStrip]. */
+    fun body(img: Bitmap): Plane? {
+        if (pretend) return oval(384, 384 * img.height / img.width)
+        val found = find(img)
+        val person = person(scaled(img, 0, 0, img.width, img.height, 768))
+        // Legs fill too little of the whole to be seen by it, so the lower part is looked at again by itself.
+        val from = img.height * 2 / 5
+        val low = person(scaled(img, 0, from, img.width, img.height - from, 768))
+        if (person == null && low == null) return found
+        val w = 384
+        val h = 384 * img.height / img.width
+        val cut = h * 2 / 5
+        val all = Plane(w, h, FloatArray(w * h) {
+            val x = it % w
+            val y = it / w
+            maxOf(person?.at(x, y, w, h) ?: 0f, if (y < cut) 0f else (low?.at(x, y - cut, w, h - cut) ?: 0f) * smooth(0f, h / 20f, (y - cut).toFloat()))
+        })
+        return Studio.body(found, all)
+    }
+
     /** A person who takes a picture of themselves, without the [stick] that holds the phone. */
     fun whole(img: Bitmap, stick: Boolean): Plane? {
         if (pretend) return oval(384, 384 * img.height / img.width)

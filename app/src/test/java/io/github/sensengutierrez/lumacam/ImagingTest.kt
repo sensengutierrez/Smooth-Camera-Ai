@@ -640,4 +640,81 @@ class ImagingTest {
             assertTrue(new < old * 0.6)
         }
     }
+
+    @Test fun aTiltJoinsToOneBody() {
+        // Coloured bands by height and stripes by side, seen by a phone whose sensor is off by some degrees in between.
+        val rnd = java.util.Random(7)
+        val tile = IntArray(4096) { rnd.nextInt(0xFFFFFF) }
+        fun colour(side: Double, theta: Double): Int {
+            val a = (side / 0.07 + 40).toInt()
+            val b = (theta / 0.07 + 40).toInt()
+            return tile[Math.floorMod(a * 131 + b * 17, 4096)]
+        }
+        fun shoot(r: FloatArray) = ArrayPix(180, 240, IntArray(180 * 240) {
+            val x = ((it % 180 + 0.5) / 180 - 0.5) * 2 * 0.52
+            val y = (0.5 - (it / 180 + 0.5) / 240) * 2 * 0.69
+            val d = DoubleArray(3) { k -> r[k * 3] * x + r[k * 3 + 1] * y - r[k * 3 + 2] }
+            val n = Math.hypot(d[1], d[2])
+            colour(d[0] / n, Math.atan2(d[2], d[1]))
+        })
+        val s = BodyStrip(0.52f, 0.69f, 200f)
+        for (i in 0..9) {
+            val el = 8.0 - i * 6
+            val real = phone(0.0, el, 0.0)
+            // The hand moves: the picture is of something else than the sensor says.
+            val told = phone(0.0, el + i * 0.6, 0.0)
+            s.add(shoot(real), told)
+        }
+        val p = s.finish()!!
+        assertTrue("${p.h}", p.h / 200f in 1.9f..2.4f)
+        // Find where the strip begins and then compare all of it.
+        var best = 0
+        for (top in 300..900) {
+            var hit = 0
+            var all = 0
+            for (y in 10 until p.h - 10 step 3) for (x in 30 until p.w - 30 step 5) {
+                val c = colour((x + 0.5 - p.w / 2.0) / 200, top / 1000.0 - (y + 0.5) / 200)
+                val q = p.px[y * p.w + x]
+                all++
+                if ((0..2).all { kotlin.math.abs((c shr 8 * it and 255) - (q shr 8 * it and 255)) < 50 }) hit++
+            }
+            best = maxOf(best, hit * 100 / all)
+        }
+        assertTrue("$best % agree", best > 60)
+        assertEquals(0.0, Math.toDegrees(s.angle(phone(0.0, 0.0, 0.0)).toDouble()), 0.1)
+        assertEquals(-40.0, Math.toDegrees(s.angle(phone(0.0, -40.0, 0.0)).toDouble()), 0.1)
+    }
+
+    @Test fun theFrontCameraLooksBack() {
+        // The phone's back looks south and up, so its front looks north and down.
+        val f = BodyStrip.front(phone(180.0, 30.0, 0.0))
+        val n = phone(0.0, -30.0, 0.0)
+        for (i in 0..8) assertEquals(n[i], f[i], 0.001f)
+    }
+
+    @Test fun wholeBodiesStandOnThePlanet() {
+        val f = Figure.of(ArrayPix(300, 1000, IntArray(300000) { -1 }), 150, 20, 600, 1100, FloatArray(3), Arc(620f))
+        assertTrue(!f.tail && !f.cropped)
+        val c = Figure.COLS / 2
+        val last = f.rows * (Figure.COLS + 1) + c
+        val planet = f.net(Globe(2160, 2700, false), f.pose(false))
+        assertTrue("head up at ${planet[2 * c + 1]}", planet[2 * c + 1] in 200f..800f)
+        assertEquals("feet near the middle", 1350f, planet[2 * last + 1], 90f)
+        val tunnel = f.net(Globe(2160, 2700, true), f.pose(true))
+        assertTrue("head", tunnel[2 * c + 1] in 1500f..1900f)
+        assertTrue("feet inside", tunnel[2 * last + 1] in 2300f..2700f)
+    }
+
+    @Test fun legsStayAndFloorsGo() {
+        val w = 100
+        val h = 200
+        val person = Plane(w, h, FloatArray(w * h) { if (it % w in 25..75 && it / w in 20..120) 1f else 0f })
+        fun found(floor: Boolean) = Plane(w, h, FloatArray(w * h) {
+            val x = it % w
+            val y = it / w
+            if (person.v[it] > 0 || (x in 35..65 && y in 120..180) || (floor && y > 130)) 1f else 0f
+        })
+        assertEquals(1f, Studio.body(found(false), person).v[170 * w + 50], 0.1f)
+        assertTrue(Studio.body(found(true), person).v[170 * w + 10] < 0.1f)
+    }
 }

@@ -143,10 +143,10 @@ class Prefs(context: Context) {
     var markLook: Stamp.Look
         get() = Stamp.Look.parse(p.getString("mark_look", null))
         set(v) = p.edit { putString("mark_look", v.toString()) }
-    /** "Add me" photos are taken with the phone on a stick. */
-    var stick: Boolean
-        get() = p.getBoolean("stick", false)
-        set(v) = p.edit { putBoolean("stick", v) }
+    /** How "Add me" photos are taken: 0 the phone stands, 1 on a stick, 2 from one hand, tilted from face to feet. */
+    var meWay: Int
+        get() = p.getInt("me_way", 2).coerceIn(0, 2)
+        set(v) = p.edit { putInt("me_way", v) }
     var lensReport: String
         get() = p.getString("lens_report", null) ?: ""
         set(v) = p.edit { putString("lens_report", v) }

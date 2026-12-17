@@ -40,7 +40,8 @@ import java.util.concurrent.Executors
 /**
  * Takes the picture of a person who is to be put into a world. A small window shows them in it already, live. On a
  * stick the arm and the half body are fine; without one the phone stands somewhere, tells the person where to stand,
- * and shoots by itself when all of them is in the picture.
+ * and shoots by itself when all of them is in the picture. From one hand, the phone is tilted from the face to the feet
+ * and [BodyStrip] joins what it sees to a whole person.
  */
 class MeActivity : ComponentActivity() {
     private val io = Executors.newSingleThreadExecutor()
@@ -51,8 +52,16 @@ class MeActivity : ComponentActivity() {
     private lateinit var world: AddActivity.Board
     private lateinit var status: TextView
     private lateinit var big: TextView
-    private lateinit var stickBtn: TextView
-    private lateinit var freeBtn: TextView
+    private val wayBtns = ArrayList<Pair<Int, TextView>>()
+
+    /** The tilt from face to feet, while it goes on. Belongs to [io]. */
+    @Volatile private var strip: BodyStrip? = null
+    private lateinit var attitude: Attitude
+    private var tiltSince = 0L
+    private var lastTilt = 0f
+    private var lastAt = 0L
+    private var lastTaken = 0f
+    private var feet = 0
     private lateinit var shutter: ShutterButton
     private lateinit var turned: OrientationEventListener
     private var provider: ProcessCameraProvider? = null
@@ -120,9 +129,14 @@ class MeActivity : ComponentActivity() {
         root.addView(stage, lp(MATCH, 0, 1f))
 
         val ways = row().apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(8), dp(8), 0) }
-        stickBtn = pill("With stick") { setStick(true) }
-        freeBtn = pill("Without stick") { setStick(false) }
-        for (b in listOf(stickBtn, freeBtn)) ways.addView(b, lp(0, dp(44), 1f, dp(3)))
+        attitude = Attitude(this)
+        if (prefs.meWay == 2 && !canTilt()) prefs.meWay = 0
+        for ((way, name) in listOf(2 to "One hand", 1 to "On a stick", 0 to "Standing")) {
+            if (way == 2 && !canTilt()) continue
+            val b = pill(name) { setWay(way) }
+            wayBtns += way to b
+            ways.addView(b, lp(0, dp(44), 1f, dp(3)))
+        }
         root.addView(ways, lp(MATCH, WRAP))
         val bottom = row().apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(8), dp(8), dp(14)) }
         shutter = ShutterButton(this).apply { contentDescription = "Take my photo"; setOnClickListener { press() } }
@@ -182,18 +196,24 @@ class MeActivity : ComponentActivity() {
         voice.tell(intro())
     }
 
-    private fun intro() = if (prefs.stick) "Hold the stick out and press the button." else "Put the phone down, press the button, then step back."
+    private fun canTilt() = attitude.available || Ai.pretend
 
-    private fun setStick(on: Boolean) {
-        prefs.stick = on
+    private fun intro() = when (prefs.meWay) {
+        2 -> "Hold the phone high in front of your face and press the button."
+        1 -> "Hold the stick out and press the button."
+        else -> "Put the phone down, press the button, then step back."
+    }
+
+    private fun setWay(way: Int) {
+        if (taking) return
+        prefs.meWay = way
         calm()
         showWay()
         voice.tell(intro())
     }
 
     private fun showWay() {
-        stickBtn.highlight(prefs.stick)
-        freeBtn.highlight(!prefs.stick)
+        for ((way, b) in wayBtns) b.highlight(way == prefs.meWay)
         status.text = intro()
     }
 
@@ -206,7 +226,7 @@ class MeActivity : ComponentActivity() {
         val photo = ImageCapture.Builder().setResolutionSelector(shape.build()).setTargetRotation(held)
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
         val small = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-            .setResolutionStrategy(ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build()
+            .setResolutionStrategy(ResolutionStrategy(Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build()
         val frames = ImageAnalysis.Builder().setResolutionSelector(small).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).setOutputImageRotationEnabled(true).build()
         frames.setAnalyzer(io, ::look)
@@ -228,7 +248,10 @@ class MeActivity : ComponentActivity() {
         looking = true
         val bmp: Bitmap
         try {
-            bmp = image.toBitmap()
+            val full = image.toBitmap()
+            strip?.let { tilt(it, full, image.imageInfo.timestamp) }
+            val k = 640f / maxOf(full.width, full.height)
+            bmp = if (k >= 1) full else Bitmap.createScaledBitmap(full, (full.width * k).toInt(), (full.height * k).toInt(), true).also { full.recycle() }
         } catch (e: RuntimeException) {
             looking = false
             return
@@ -265,7 +288,10 @@ class MeActivity : ComponentActivity() {
                     return@runOnUiThread
                 }
                 if (!first) world.live(cut)
-                follow(stand)
+                if (strip != null) {
+                    // The lower end of somebody, not an arm: the feet are in.
+                    feet = if (stand != null && !stand.cropped && stand.bottom > 0.4f) feet + 1 else 0
+                } else follow(stand)
             }
         }
     }
@@ -289,12 +315,13 @@ class MeActivity : ComponentActivity() {
 
     private fun press() {
         if (taking || capture == null) return
+        if (strip != null) return endTilt()
         if (count > 0 || armedAt > 0) {
             calm()
             showWay()
             return
         }
-        if (prefs.stick) {
+        if (prefs.meWay > 0) {
             count = 3
             tick()
         } else {
@@ -314,7 +341,7 @@ class MeActivity : ComponentActivity() {
         shutter.recording = count > 0
         if (count <= 0) {
             big.text = ""
-            take()
+            if (prefs.meWay == 2) startTilt() else take()
             return
         }
         status.text = "Look at the camera"
@@ -323,7 +350,87 @@ class MeActivity : ComponentActivity() {
         big.postDelayed(next, 1000)
     }
 
+    private fun startTilt() {
+        val cam = try {
+            provider?.getCameraInfo(if (selfie) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA)
+                ?.let { androidx.camera.camera2.interop.Camera2CameraInfo.from(it) }
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+        val focal = cam?.getCameraCharacteristic(android.hardware.camera2.CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+        val size = cam?.getCameraCharacteristic(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
+        val long = (if (focal == null || size == null) 0.69f else maxOf(size.width, size.height) / 2 / focal).coerceIn(0.4f, 1.3f)
+        Log.i("LumaCam", "body: view $long")
+        feet = 0
+        tiltSince = SystemClock.elapsedRealtime()
+        lastAt = 0L
+        shutter.recording = true
+        status.text = TILT
+        voice.tell(TILT)
+        strip = BodyStrip(long * 0.75f, long)
+    }
+
+    /** One frame of the tilt, on [io]. */
+    private fun tilt(s: BodyStrip, full: Bitmap, time: Long) {
+        val since = (SystemClock.elapsedRealtime() - tiltSince) / 1000f
+        val phone = if (Ai.pretend) pretended(since) else Quat.matrix(attitude.at(time) ?: return).let { if (selfie) BodyStrip.front(it) else it }
+        val angle = s.angle(phone)
+        val dt = (time - lastAt) / 1e9f
+        val rate = if (lastAt == 0L || dt <= 0) 0f else Math.toDegrees((kotlin.math.abs(angle - lastTilt) / dt).toDouble()).toFloat()
+        lastTilt = angle
+        lastAt = time
+        val fast = rate > 45
+        if (s.frames == 0 || (!fast && kotlin.math.abs(angle - lastTaken) > STEP)) {
+            lastTaken = angle
+            val pix = ArrayPix(full.width, full.height)
+            BitmapPix(full).read(0, full.height, pix.px)
+            s.add(pix, phone)
+        }
+        val down = Math.toDegrees(angle.toDouble())
+        val done = down < -47 || (feet >= 3 && down < -22 && s.highest - s.lowest > 0.35f) || since > 25
+        runOnUiThread {
+            if (strip !== s || isDestroyed) return@runOnUiThread
+            if (done) return@runOnUiThread endTilt()
+            val text = if (fast) "Slower, slower…" else if (since > 9) "A little further down" else TILT
+            status.text = text
+            if (since > 4) voice.status(text, 4000)
+        }
+    }
+
+    /** Emulators do not tilt: from the face to the feet in five seconds. */
+    private fun pretended(since: Float): FloatArray {
+        val a = Math.toRadians(5.0 - 11 * since)
+        val c = kotlin.math.cos(a).toFloat()
+        val s = kotlin.math.sin(a).toFloat()
+        // Looking north and down by a.
+        return floatArrayOf(1f, 0f, 0f, 0f, -s, -c, 0f, c, -s)
+    }
+
+    private fun endTilt() {
+        val s = strip ?: return
+        strip = null
+        taking = true
+        shutter.recording = false
+        shutter.isEnabled = false
+        status.text = "Putting you together…"
+        voice.tell("Got it! Putting you together.")
+        io.execute {
+            val from = SystemClock.elapsedRealtime()
+            val figure = try {
+                s.finish()?.let { Cutter.figure(it, s.arc) }
+            } catch (e: Throwable) {
+                Log.e("LumaCam", "body", e)
+                null
+            }
+            Log.i("LumaCam", "body: ${s.frames} frames, ${Math.toDegrees(s.highest.toDouble()).toInt()} to ${Math.toDegrees(s.lowest.toDouble()).toInt()} degrees, " +
+                "${figure?.px?.w} x ${figure?.px?.h}, tail ${figure?.tail}, ${SystemClock.elapsedRealtime() - from} ms")
+            val little = s.highest - s.lowest < 0.3f
+            runOnUiThread { deliver(figure, if (little) "Too little was seen. Tilt further down next time." else NOBODY) }
+        }
+    }
+
     private fun calm() {
+        strip = null
         big.removeCallbacks(next)
         big.text = ""
         count = 0
@@ -344,7 +451,7 @@ class MeActivity : ComponentActivity() {
                     voice.tell("Got it!")
                     status.text = "Got it!"
                     if (first) return cutOut(Uri.fromFile(file))
-                    setResult(RESULT_OK, Intent().putExtra("photo", Uri.fromFile(file).toString()).putExtra("stick", prefs.stick))
+                    setResult(RESULT_OK, Intent().putExtra("photo", Uri.fromFile(file).toString()).putExtra("stick", prefs.meWay == 1))
                     // The voice would be cut off in the middle of it.
                     big.postDelayed({ finish() }, if (prefs.voice > 0) 700 else 0)
                 }
@@ -362,7 +469,7 @@ class MeActivity : ComponentActivity() {
 
     private fun cutOut(photo: Uri) {
         status.text = "Cutting you out…"
-        val stick = prefs.stick
+        val stick = prefs.meWay == 1
         io.execute {
             val figure = try {
                 Cutter.figure(applicationContext, photo, me = true, stick = stick, longest = 1500)
@@ -371,21 +478,23 @@ class MeActivity : ComponentActivity() {
                 null
             }
             File(cacheDir, "me.jpg").delete()
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                if (figure == null) {
-                    taking = false
-                    shutter.isEnabled = true
-                    showWay()
-                    status.text = "Nobody found. Try again with more light."
-                    voice.tell("Nobody found. Try again with more light.")
-                    return@runOnUiThread
-                }
-                Figure.latest = figure
-                setResult(RESULT_OK, Intent().putExtra("figure", true))
-                finish()
-            }
+            runOnUiThread { deliver(figure, NOBODY) }
         }
+    }
+
+    private fun deliver(figure: Figure?, problem: String) {
+        if (isDestroyed) return
+        if (figure == null) {
+            taking = false
+            shutter.isEnabled = true
+            showWay()
+            status.text = problem
+            voice.tell(problem)
+            return
+        }
+        Figure.latest = figure
+        setResult(RESULT_OK, Intent().putExtra("figure", true))
+        finish()
     }
 
     /** Sticks with a button send one of these keys. */
@@ -399,13 +508,17 @@ class MeActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (::turned.isInitialized) turned.enable()
+        if (::turned.isInitialized) {
+            turned.enable()
+            attitude.start()
+        }
     }
 
     override fun onStop() {
         super.onStop()
         if (::turned.isInitialized) {
             turned.disable()
+            attitude.stop()
             calm()
         }
         voice.hush()
@@ -422,6 +535,9 @@ class MeActivity : ComponentActivity() {
     private fun toast(s: String) = Toast.makeText(applicationContext, s, Toast.LENGTH_LONG).show()
 
     companion object {
+        private const val TILT = "Now tilt the phone down slowly, to your feet"
+        private const val NOBODY = "Nobody found. Try again with more light."
+        private const val STEP = 0.1f
         private val LATER = java.util.concurrent.Executor { it.run() }
         private val KEYS = setOf(
             KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_CAMERA, KeyEvent.KEYCODE_HEADSETHOOK,

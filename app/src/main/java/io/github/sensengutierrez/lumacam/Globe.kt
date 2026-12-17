@@ -47,11 +47,19 @@ class Figure(
     val cropped: Boolean,
     /** Mean colour of what was behind the person. */
     val around: FloatArray,
+    /** Set when the photo was joined by [BodyStrip]. */
+    val arc: Arc? = null,
 ) {
     private val body get() = if (tail) px.h * ROWS / (ROWS + TAIL) else px.h
 
     /** How it looks right without anybody moving it. */
     fun pose(tunnel: Boolean): Pose {
+        if (arc != null) {
+            // Seen from the hand: on a planet the feet stand near its middle, in a tunnel they reach its edge.
+            val span = body / arc.per
+            if (tunnel) return Pose(0f, 48 * RAD, (68 * RAD / span).coerceIn(0.4f, 1.1f))
+            return Pose(0f, 27 * RAD, if (tail) 1.25f else (109 * RAD / span).coerceIn(0.7f, 1.7f))
+        }
         if (cropped) return if (tunnel) Pose(0f, 42 * RAD, 1f) else Pose(0f, 25 * RAD, 1.35f)
         // All of them: standing on the ground, with the head against the sky.
         val ty = reach()[1]
@@ -79,6 +87,13 @@ class Figure(
         val midY = (0.5f - (top + body / 2f) / photoH) * 2 * ty * pose.size
         val dir = FloatArray(2)
         fun look(x: Float, y: Float) {
+            if (arc != null) {
+                val k = pose.size / arc.per
+                val side = (x - left - px.w / 2f) * k
+                val down = (y - top - body / 2f) * k
+                BodyStrip.direction(side * cosL - down * sinL, pose.top - body / 2f * k - side * sinL - down * cosL, dir)
+                return
+            }
             val sx = (x / photoW - 0.5f) * 2 * tx * pose.size - midX
             val sy = (0.5f - y / photoH) * 2 * ty * pose.size - midY
             val rx = midX + sx * cosL + sy * sinL
@@ -111,7 +126,7 @@ class Figure(
         @Volatile var latest: Figure? = null
 
         /** [cut]: the person on a clear ground, found at [x0], [y0] of the photo. */
-        fun of(cut: ArrayPix, x0: Int, y0: Int, photoW: Int, photoH: Int, around: FloatArray): Figure {
+        fun of(cut: ArrayPix, x0: Int, y0: Int, photoW: Int, photoH: Int, around: FloatArray, arc: Arc? = null): Figure {
             val w = cut.w
             fun solid(i: Int) = cut.px[i] ushr 24 > 128
             val nearX = photoW / 60
@@ -161,7 +176,7 @@ class Figure(
                     }
                 }
             }
-            return Figure(out, x0, y0, photoW, photoH, tail, tail || cutLeft || cutRight, around)
+            return Figure(out, x0, y0, photoW, photoH, tail, tail || (arc == null && (cutLeft || cutRight)), around, arc)
         }
 
         private fun fade(p: ArrayPix, i: Int, k: Float) {
