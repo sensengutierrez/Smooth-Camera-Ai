@@ -177,6 +177,8 @@ class FocusActivity : ComponentActivity() {
                 blur(BitmapPix(full))
                 // The twin is the plain picture, so it still needs the finish that is switched on.
                 if (clean && prefs.phoneStyle) full = PhotoSaver.develop(full, Recipe(phoneStyle = prefs.clarity / 100f)).first
+                // Only the untouched twin comes without the marks of origin.
+                if (clean) PhotoSaver.finish(full, Stamp.of(prefs))
                 PhotoSaver.write(full, file)
                 full.recycle()
                 PhotoSaver.publish(applicationContext, file, "IMG_${PhotoSaver.stamp()}_focus")

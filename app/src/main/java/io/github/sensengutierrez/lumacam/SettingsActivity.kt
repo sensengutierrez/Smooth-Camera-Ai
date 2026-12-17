@@ -118,6 +118,8 @@ class SettingsActivity : ComponentActivity() {
         }
         setContentView(root)
         refreshFolder()
+        // The emulator test cannot use the file picker.
+        if (BuildConfig.DEBUG) intent.getStringExtra("prove")?.let { prove(Uri.parse(it)) }
     }
 
     private fun ask(title: String, hint: String, now: String, done: (String) -> Unit) {

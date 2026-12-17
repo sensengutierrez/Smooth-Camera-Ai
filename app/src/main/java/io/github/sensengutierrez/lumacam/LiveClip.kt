@@ -105,12 +105,14 @@ class LiveClip(private val folder: File, srcW: Int, srcH: Int) {
     }
 
     private fun write(wish: Wish): LiveCut? {
+        Log.i("LumaCam", "live: ${samples.size} frames kept, ${samples.count { it.key }} key, " +
+            "${samples.firstOrNull()?.let { (it.time - wish.at) / 1000 }}..${samples.lastOrNull()?.let { (it.time - wish.at) / 1000 }} ms around the photo")
         val track = format ?: return null
         val from = samples.indexOfLast { it.key && it.time <= wish.at - BEFORE }.takeIf { it >= 0 } ?: samples.indexOfFirst { it.key }
         if (from < 0) return null
         val part = samples.drop(from).takeWhile { it.time <= wish.until + 50_000 }
         val start = part.first().time
-        if (part.size < 5 || part.last().time - start < 300_000) return null
+        if (part.size < 3 || part.last().time - start < 200_000) return null
         val file = File(folder, "live_${System.nanoTime()}.mp4")
         val muxer = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         try {

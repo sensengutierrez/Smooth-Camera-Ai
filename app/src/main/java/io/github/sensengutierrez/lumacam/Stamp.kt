@@ -34,14 +34,14 @@ class Stamp(
             paint.textSize = size * if (name) 0.78f else 1f
             paint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             val x = if (name) left + size * 2.3f else left
-            c.drawText(SimpleDateFormat("yyyy-MM-dd  HH:mm", Locale.US).format(taken), x, y, paint)
+            text(c, SimpleDateFormat("yyyy-MM-dd  HH:mm", Locale.US).format(taken), x, y, paint)
             y -= size * 1.15f
         }
         if (!name) return
         val x = left + size * 2.3f
         paint.textSize = size
         paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        c.drawText(if (author.isEmpty()) "LumaCam" else "LumaCam  |  $author", x, y, paint)
+        text(c, if (author.isEmpty()) "LumaCam" else "LumaCam  |  $author", x, y, paint)
         // Our own sign: a lens with a light in it.
         val r = size * 0.85f
         val cy = if (time) y + size * 0.22f else y - size * 0.35f
@@ -51,6 +51,17 @@ class Stamp(
         paint.style = Paint.Style.FILL
         paint.color = AMBER
         c.drawCircle(left + r * 1.28f, cy - r * 0.28f, r * 0.3f, paint)
+    }
+
+    /** White with a thin dark rim, readable on snow and at night. */
+    private fun text(c: Canvas, s: String, x: Float, y: Float, paint: Paint) {
+        val rim = Paint(paint).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = textSize * 0.1f
+            color = 0x73000000
+        }
+        c.drawText(s, x, y, rim)
+        c.drawText(s, x, y, paint)
     }
 
     companion object {

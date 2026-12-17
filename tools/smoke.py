@@ -83,6 +83,10 @@ tap("All controls"); shot("02_menu"); tap("All controls", 1)
 tap("Live photo", 3); tap("Smart AI", 0.5); shot("02b_smart_live"); time.sleep(3); tap("Take photo", 1); shot("02c_live_taken"); time.sleep(14); note("live:\n" + media())
 tap("Open gallery", 5); shot("02d_gallery_live"); adb("shell", "input", "tap", "180", "400"); time.sleep(6); tap("◉ Play live", 2); shot("02e_live_playing"); time.sleep(5); shot("02f_live_over"); tap("Back", 3); tap("Back", 3)
 tap("All controls"); tap("Touch shot", 1); shot("02g_touch_on"); tap("All controls", 1); adb("shell", "input", "tap", "400", "900"); time.sleep(16); note("touch:\n" + media())
+adb("root"); time.sleep(4)
+newest = [l.split()[-1] for l in media().splitlines() if l.endswith(".jpg") and "normal" not in l][-1]
+for f in (f"/sdcard/DCIM/LumaCam/{newest}",):
+    adb("shell", "am", "start", "-n", f"{PKG}/.SettingsActivity", "--es", "prove", f"file://{f}"); time.sleep(14); shot("02j_proof"); tap("OK", 2); adb("shell", "input", "keyevent", "4"); time.sleep(3)
 tap("All controls"); tap("Touch shot", 1); tap("Settings", 4); shot("02h_settings"); adb("shell", "input", "swipe", "500", "1500", "500", "300"); time.sleep(2); shot("02i_owner"); adb("shell", "input", "keyevent", "4"); time.sleep(4)
 if "Reset all to Auto" in ui() or "Touch shot" in ui(): tap("All controls", 1)
 tap("Live photo", 2); tap("Smart AI", 3)

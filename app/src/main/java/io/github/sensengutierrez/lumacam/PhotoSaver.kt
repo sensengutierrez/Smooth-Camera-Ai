@@ -69,8 +69,14 @@ object PhotoSaver {
     fun save(context: Context, shots: List<Shot>, recipe: Recipe, live: java.util.concurrent.Future<LiveCut?>? = null): String? {
         val main = shots.minByOrNull { kotlin.math.abs(it.ev) } ?: throw IOException("No photo")
         var remark: String? = null
+        val taken = stamp()
+        val clip = try {
+            live?.get(5, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (e: Exception) {
+            null
+        }
         // Galleries recognise live photos by this ending.
-        val stamp = stamp() + if (live != null) ".MP" else ""
+        val stamp = taken + if (clip != null) ".MP" else ""
         if (recipe.keepNormal) {
             if (recipe.lens == null) publish(context, main.file, "IMG_$stamp$NORMAL")
             else {
@@ -123,11 +129,6 @@ object PhotoSaver {
                 saveAttributes()
             }
         }
-        val clip = try {
-            live?.get(5, java.util.concurrent.TimeUnit.SECONDS)
-        } catch (e: Exception) {
-            null
-        }
         if (live != null && clip == null) remark = "Saved without the live clip"
         try {
             publish(context, main.file, "IMG_$stamp", clip)
@@ -139,7 +140,10 @@ object PhotoSaver {
 
     /** The marks of origin go on last, at the final size. */
     private fun finish(b: Bitmap, recipe: Recipe) {
-        val stamp = recipe.stamp ?: return
+        finish(b, recipe.stamp ?: return)
+    }
+
+    fun finish(b: Bitmap, stamp: Stamp) {
         Mark.embed(BitmapPix(b), stamp.codes)
         stamp.draw(b)
     }
