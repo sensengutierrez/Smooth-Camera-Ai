@@ -185,6 +185,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var smartBtn: TextView
     private lateinit var notes: LinearLayout
     private lateinit var guide: TurnGuide
+    private lateinit var voice: Voice
+    private lateinit var voiceBtn: TextView
     private val tilt by lazy { Tilt(this) { showLevel() } }
     private lateinit var optionRow: LinearLayout
     private lateinit var modeScroll: HorizontalScrollView
@@ -288,6 +290,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         rotationListener.disable()
         tilt.stop()
+        voice.hush()
         processor.setLive(null)
         attitude.stop()
         info.removeCallbacks(readout)
@@ -307,6 +310,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         provider?.unbindAll()
+        voice.close()
         processor.release()
         io.shutdown()
         net.shutdown()
@@ -906,6 +910,7 @@ class MainActivity : ComponentActivity() {
         if (keep) {
             developing++
             say(if (worldFlat) "Joining the panorama…" else "Building your world…")
+            voice.tell(if (worldFlat) "Joining the panorama." else "Building your world.")
         } else {
             say(null)
         }
@@ -924,6 +929,7 @@ class MainActivity : ComponentActivity() {
                 developing--
                 say(null)
                 toast(problem ?: if (flat) "Panorama saved" else "Saved as planet, tunnel and panorama")
+                if (mode.turns) voice.tell(problem ?: if (flat) "Panorama saved" else "Your world is ready. Open it and tap Add me.")
                 refreshThumb()
             }
         }
@@ -997,7 +1003,14 @@ class MainActivity : ComponentActivity() {
 
     private fun showGuide() {
         val before = mode.turns && world == null && developing == 0 && panel == Panel.NONE
-        guide.visibility = if (before || (mode.turns && world != null)) View.VISIBLE else View.GONE
+        val on = before || (mode.turns && world != null)
+        if (!on && guide.visibility == View.VISIBLE && !mode.turns) voice.hush()
+        guide.visibility = if (on) View.VISIBLE else View.GONE
+        voiceBtn.visibility = guide.visibility
+        if (on) {
+            val text = if (prefs.voice > 0 && voice.silent) "Volume is off" else "Voice: ${Voice.NAMES[prefs.voice]}"
+            if (voiceBtn.text.toString() != text) voiceBtn.text = text
+        }
         guide.raised = if (mode == Mode.PANO && world == null) dp(70) else dp(8)
         if (before) guide.prepare(mode == Mode.PANO, tilt)
     }
@@ -2018,6 +2031,19 @@ class MainActivity : ComponentActivity() {
         frame.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
         guide = TurnGuide(this).apply { visibility = View.GONE }
         frame.addView(guide, FrameLayout.LayoutParams(MATCH, MATCH))
+        voice = Voice(this, prefs).apply { onProblem = ::toast }
+        guide.voice = voice
+        voiceBtn = pill("") {
+            if (prefs.voice > 0 && voice.silent) {
+                voice.showVolume()
+                return@pill
+            }
+            prefs.voice = (prefs.voice + 1) % 3
+            voice.choose()
+            if (prefs.voice > 0) voice.showVolume()
+            showGuide()
+        }.apply { visibility = View.GONE }
+        frame.addView(voiceBtn, FrameLayout.LayoutParams(WRAP, dp(44), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(10), dp(10), 0) })
         frame.addView(big, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(frame, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(controls, FrameLayout.LayoutParams(MATCH, MATCH))

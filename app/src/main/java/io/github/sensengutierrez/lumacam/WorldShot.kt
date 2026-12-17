@@ -100,6 +100,8 @@ class WorldShot(
     }
 
     private var pending: FloatArray? = null
+    @Volatile private var reopen: List<Int>? = null
+    private var checks = 0
 
     // A panorama may go around or up and down; which one shows in the first few degrees.
     private var begun: FloatArray? = null
@@ -187,9 +189,18 @@ class WorldShot(
         }
         if (!decide(raw)) return false
         val r = seen(raw)
+        // Slices that stayed open although the circle seemed closed.
+        reopen?.let { list ->
+            reopen = null
+            for (s in list) slices[s] = false
+            full = false
+        }
         // Straight up or down there is no direction to speak of.
         val elevation = Sweep.elevation(r)
-        val az = Sweep.azimuth(r)
+        // Where the picture will sit, not where the sensor says: the two drift apart, and the ring would close too early.
+        var az = Sweep.azimuth(r) + sweep.fixAz
+        if (az > PI) az -= (2 * PI).toFloat()
+        if (az < -PI) az += (2 * PI).toFloat()
         if (abs(elevation) > 1.2f) {
             tell(az, elevation, false)
             return false
@@ -219,7 +230,11 @@ class WorldShot(
         }
         if (have == slices.size && !full) {
             full = true
-            if (flat) main.post { if (open) onFull() } else next()
+            worker.execute {
+                val gaps = if (checks++ < 3) sweep.gaps() else emptyList()
+                Log.i("LumaCam", "circle closed, ${gaps.size} gaps, ${Math.toDegrees(sweep.fixAz.toDouble()).toInt()} degrees off")
+                if (gaps.isNotEmpty()) reopen = gaps else if (flat) main.post { if (open) onFull() } else next()
+            }
         }
         if (!take) return false
         pending = r

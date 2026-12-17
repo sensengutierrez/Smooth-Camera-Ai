@@ -468,4 +468,63 @@ class ImagingTest {
         assertEquals(255, s.px[s.h / 2 * s.w + s.w / 2] ushr 24)
         assertEquals(120, s.px[s.h / 2 * s.w + s.w / 2] shr 8 and 255)
     }
+
+    @Test fun skyTakesTheLightOfEachSide() {
+        // A plain room, warm in the east and cool in the west; the picture of the ceiling has one colour only.
+        fun paint(r: FloatArray, even: Boolean) = ArrayPix(150, 200, IntArray(30000) {
+            val x = ((it % 150 + 0.5f) / 150 - 0.5f) * 1.5f
+            val y = (0.5f - (it / 150 + 0.5f) / 200) * 2f
+            val d = FloatArray(3) { k -> r[k * 3] * x + r[k * 3 + 1] * y - r[k * 3 + 2] }
+            val side = if (even) 0f else d[0] / kotlin.math.hypot(d[0], d[1])
+            rgb(160 + 30 * side, 160f, 160 - 30 * side)
+        })
+        val s = Sweep(0.75f, 1f, 720)
+        for (i in 0 until 72) phone(i * 5.0, 0.0, 0.0).let { s.add(paint(it, false), it) }
+        phone(0.0, 89.0, 0.0).let { s.cap(paint(it, true), it) }
+        val p = s.finish()
+        for (az in listOf(90, 270)) {
+            val x = az * p.w / 360
+            for (el in 30..60) {
+                val a = p.px[(90 - el) * p.h / 180 * p.w + x] shr 16 and 255
+                val b = p.px[(90 - el - 2) * p.h / 180 * p.w + x] shr 16 and 255
+                assertTrue("step of ${a - b} at $az,$el", kotlin.math.abs(a - b) < 6)
+            }
+        }
+        assertEquals(160.0, (p.px[2 * p.w + 90] shr 16 and 255).toDouble(), 8.0)
+    }
+
+    @Test fun gapsAreFoundAgain() {
+        val s = Sweep(0.75f, 1f, 720)
+        val grey = ArrayPix(60, 80, IntArray(4800) { rgb(90f, 90f, 90f) })
+        for (i in 0 until 72) if (i !in 20..22) phone(i * 5.0, 0.0, 0.0).let { s.add(grey, it) }
+        assertTrue("${s.gaps()}", s.gaps().isNotEmpty() && s.gaps().all { it in 19..23 })
+        for (i in 20..22) phone(i * 5.0, 0.0, 0.0).let { s.add(grey, it) }
+        assertTrue(s.gaps().isEmpty())
+    }
+
+    @Test fun peopleAreToldWhereToStand() {
+        fun body(x: IntRange, y: IntRange) = Stand.of(Plane(120, 160, FloatArray(19200) { if (it % 120 in x && it / 120 in y) 1f else 0f }))
+        assertEquals("Step into the picture", Stand.advice(body(1..0, 1..0)))
+        assertEquals("Step back until your feet show", Stand.advice(body(40..80, 30..159)))
+        assertEquals("Move to the middle", Stand.advice(body(0..30, 30..130)))
+        assertEquals("Come a little closer", Stand.advice(body(55..65, 80..110)))
+        assertEquals(Stand.GOOD, Stand.advice(body(40..80, 20..140)))
+    }
+
+    @Test fun theStickIsTakenOut() {
+        val w = 200
+        val h = 260
+        fun inBody(x: Int, y: Int) = x in 60..140 && y in 40..259
+        fun inStick(x: Int, y: Int) = x in 22..30 && y in 150..259
+        fun inHand(x: Int, y: Int) = x in 20..60 && y in 130..149
+        val cut = Plane(w, h, FloatArray(w * h) { if (inBody(it % w, it / w) || inStick(it % w, it / w) || inHand(it % w, it / w)) 1f else 0f })
+        val person = Plane(w, h, FloatArray(w * h) { if (inBody(it % w, it / w) || inHand(it % w, it / w)) 1f else 0f })
+        val out = Studio.unstick(cut, person)
+        assertEquals(0f, out.v[220 * w + 26], 0.01f)
+        assertEquals(1f, out.v[220 * w + 100], 0.01f)
+        assertEquals(1f, out.v[140 * w + 40], 0.01f)
+        // Legs that the person finder missed stay.
+        val half = Plane(w, h, FloatArray(w * h) { if (inBody(it % w, it / w) && it / w < 160) 1f else 0f })
+        assertEquals(1f, Studio.unstick(cut, half).v[240 * w + 100], 0.01f)
+    }
 }

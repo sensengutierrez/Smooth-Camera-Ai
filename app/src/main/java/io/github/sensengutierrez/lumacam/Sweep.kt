@@ -21,7 +21,9 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
     private val px = IntArray(w * h)
     private val weight = FloatArray(w * h)
     private val done = BooleanArray(w)
-    private var fixAz = 0f
+    /** How far the pictures sit from where the sensors put them; grows in the course of a turn. */
+    @Volatile var fixAz = 0f
+        private set
     private var fixEl = 0f
     var frames = 0
         private set
@@ -126,23 +128,64 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
             }
         }
         // The light of the two where they overlap.
-        val mine = FloatArray(3)
-        val theirs = FloatArray(3)
-        var n = 0
+        // One side of a room can be lit by the sun and the other by a lamp, so it is measured by direction, and a
+        // direction passes into the common light towards the pole.
+        val parts = 48
+        val mine = Array(3) { FloatArray(parts + 1) }
+        val theirs = Array(3) { FloatArray(parts + 1) }
+        val many = IntArray(parts + 1)
         for (p in pts) if (project(r, p[0] - turn, p[1] - tip, out)) {
             val a = sample(frame, out[0], out[1])
             val b = px[p[3].toInt()]
-            for (c in 0..2) {
-                mine[c] += (a ushr (16 - 8 * c) and 255).toFloat()
-                theirs[c] += (b ushr (16 - 8 * c) and 255).toFloat()
+            val part = (p[3].toInt() % w) * parts / w
+            for (k in intArrayOf(part, parts)) {
+                for (c in 0..2) {
+                    mine[c][k] += (a ushr (16 - 8 * c) and 255).toFloat()
+                    theirs[c][k] += (b ushr (16 - 8 * c) and 255).toFloat()
+                }
+                many[k]++
             }
-            n++
         }
-        val gain = FloatArray(3) { if (n < 40) 1f else ((theirs[it] + 1) / (mine[it] + 1)).coerceIn(0.7f, 1.4f) }
+        val gain = FloatArray(3) { if (many[parts] < 40) 1f else ((theirs[it][parts] + 1) / (mine[it][parts] + 1)).coerceIn(0.7f, 1.4f) }
+        // Where the two do not quite meet, the nearest spots on either side of the gap stand in for an overlap.
+        val across = BooleanArray(parts) { many[it] < 3 }
+        val step = if (up) -1 else 1
+        for (x in 0 until w step maxOf(1, w / 240)) {
+            val part = x * parts / w
+            if (!across[part]) continue
+            val d = (0..h / 12).firstOrNull { project(r, azOf(x) - turn, elOf(rim[x] + step * it) - tip, out) } ?: continue
+            for (k in 1..26 step 5) {
+                val y0 = rim[x] - step * k * h / 360
+                val y1 = rim[x] + step * (d + k * h / 360)
+                if (y0 !in 0 until h || y1 !in 0 until h || weight[y0 * w + x] <= 0f || !project(r, azOf(x) - turn, elOf(y1) - tip, out)) continue
+                val a = sample(frame, out[0], out[1])
+                val b = px[y0 * w + x]
+                for (c in 0..2) {
+                    mine[c][part] += (a ushr (16 - 8 * c) and 255).toFloat()
+                    theirs[c][part] += (b ushr (16 - 8 * c) and 255).toFloat()
+                }
+                many[part]++
+            }
+        }
+        val sides = Array(3) { c ->
+            val raw = FloatArray(parts) {
+                val most = if (across[it]) 1.4f else 1.9f
+                val own = if (many[it] < 3) gain[c] else ((theirs[c][it] + 8) / (mine[c][it] + 8)).coerceIn(1 / most, most)
+                // Across a gap the scene itself may change, so that is believed only in part.
+                if (across[it]) gain[c] + (own - gain[c]) * 0.7f else own
+            }
+            FloatArray(parts) { k -> (raw[Math.floorMod(k - 1, parts)] + 2 * raw[k] + raw[(k + 1) % parts]) / 4 }
+        }
         val fade = h / 36
         for (x in 0 until w) {
             val end = rim[x] + if (up) fade else -fade
             val rows = if (up) 0..minOf(h - 1, end) else maxOf(0, end)..h - 1
+            val at = (x + 0.5f) / w * parts - 0.5f
+            val k0 = kotlin.math.floor(at).toInt()
+            val side = FloatArray(3) { c ->
+                sides[c][Math.floorMod(k0, parts)] + (sides[c][Math.floorMod(k0 + 1, parts)] - sides[c][Math.floorMod(k0, parts)]) * (at - k0)
+            }
+            val span = maxOf(1, if (up) rim[x] else h - 1 - rim[x])
             for (y in rows) {
                 if (!project(r, azOf(x) - turn, elOf(y) - tip, out)) continue
                 val edge = smooth(0f, 0.06f, minOf(minOf(out[1], 1 - out[1]), minOf(out[0], 1 - out[0])) - 0.01f)
@@ -150,11 +193,19 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
                 val k = if (beyond > 0) 1f else smooth(-fade.toFloat(), 0f, beyond.toFloat()) * edge
                 val q = sample(frame, out[0], out[1])
                 val i = y * w + x
-                val lit = rgb((q ushr 16 and 255) * gain[0], (q ushr 8 and 255) * gain[1], (q and 255) * gain[2])
+                val far = smooth(0f, 0.75f, beyond.toFloat() / span)
+                fun light(c: Int) = (q ushr (16 - 8 * c) and 255) * (side[c] + (gain[c] - side[c]) * far)
+                val lit = rgb(light(0), light(1), light(2))
                 px[i] = if (beyond > 0) lit else mix(px[i], lit, k)
                 weight[i] = maxOf(weight[i], 1e-3f)
             }
         }
+    }
+
+    /** Slices of [STEP] degrees in which something is still missing. */
+    fun gaps(): List<Int> {
+        val n = (360 / STEP).toInt()
+        return (0 until n).filter { s -> (s * w / n until (s + 1) * w / n).any { !done[it] } }
     }
 
     /** Share of the circle that is covered. */

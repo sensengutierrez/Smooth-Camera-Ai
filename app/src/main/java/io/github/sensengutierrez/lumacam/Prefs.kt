@@ -131,6 +131,14 @@ class Prefs(context: Context) {
     var hiddenMark: Boolean
         get() = p.getBoolean("hidden_mark", true)
         set(v) = p.edit { putBoolean("hidden_mark", v) }
+    /** Spoken guides: 0 off, 1 English, 2 Tagalog. */
+    var voice: Int
+        get() = p.getInt("voice", 1).coerceIn(0, 2)
+        set(v) = p.edit { putInt("voice", v) }
+    /** "Add me" photos are taken with the phone on a stick. */
+    var stick: Boolean
+        get() = p.getBoolean("stick", false)
+        set(v) = p.edit { putBoolean("stick", v) }
     var lensReport: String
         get() = p.getString("lens_report", null) ?: ""
         set(v) = p.edit { putString("lens_report", v) }

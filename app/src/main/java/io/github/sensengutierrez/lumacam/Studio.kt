@@ -159,6 +159,43 @@ object Studio {
         return Plane(w, h, out).blur(1)
     }
 
+    /** Takes out of [cut] what reaches in from the border and is no part of the [person]: a stick, a holder. */
+    fun unstick(cut: Plane, person: Plane): Plane {
+        val w = cut.w
+        val h = cut.h
+        val near = Plane(w, h, FloatArray(w * h) { person.at(it % w, it / w, w, h) }).blur(maxOf(1, w / 90))
+        val odd = BooleanArray(w * h) { cut.v[it] > 0.15f && near.v[it] < 0.22f }
+        val out = cut.v.clone()
+        val stack = IntArray(w * h)
+        val seen = BooleanArray(w * h)
+        for (s in odd.indices) {
+            if (!odd[s] || seen[s]) continue
+            var end = 0
+            var edge = false
+            var top = h
+            var bottom = 0
+            var i = 0
+            stack[end++] = s
+            seen[s] = true
+            while (i < end) {
+                val q = stack[i++]
+                val x = q % w
+                val y = q / w
+                top = minOf(top, y)
+                bottom = maxOf(bottom, y)
+                if (x == 0 || x == w - 1 || y == h - 1) edge = true
+                for (n in intArrayOf(if (x > 0) q - 1 else -1, if (x < w - 1) q + 1 else -1, if (y > 0) q - w else -1, if (y < h - 1) q + w else -1)) {
+                    if (n < 0 || seen[n] || !odd[n]) continue
+                    seen[n] = true
+                    stack[end++] = n
+                }
+            }
+            // Something broad is more likely a coat or legs that the person finder missed.
+            if (edge && end / (bottom - top + 1f) < 0.2f * w) for (k in 0 until end) out[stack[k]] = 0f
+        }
+        return Plane(w, h, out)
+    }
+
     /** The subject alone on a clear ground, cut to its size, with clean colours at the rim. Null when there is nothing. */
     fun sticker(img: ArrayPix, mask: Plane): ArrayPix? {
         val w = img.w

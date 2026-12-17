@@ -28,6 +28,11 @@ class TurnGuide(context: Context) : View(context) {
             }
         }
 
+    /** Reads the guide aloud. */
+    var voice: Voice? = null
+    private var begunTurn = 0L
+    private var half = false
+
     private enum class Step { NONE, READY, TURN }
 
     private var step = Step.NONE
@@ -80,6 +85,7 @@ class TurnGuide(context: Context) : View(context) {
             else -> { good = true; "Good! Press the button" }
         }
         if (was != "$step$say") invalidate()
+        voice?.status(say, if (good) 60_000 else 12_000)
     }
 
     fun turning(p: WorldShot.Progress, panorama: Boolean) {
@@ -87,6 +93,9 @@ class TurnGuide(context: Context) : View(context) {
             lastAz = p.az
             travel = 0f
             way = 1
+            half = false
+            begunTurn = SystemClock.elapsedRealtime()
+            voice?.tell(if (panorama) "Turn slowly, then press again to finish." else "Walk slowly around the phone. Keep the phone in one place.")
         }
         step = Step.TURN
         flat = panorama
@@ -103,6 +112,7 @@ class TurnGuide(context: Context) : View(context) {
             say = if (p.stage == 1) "Now point straight up" else if (p.stage == 2) "Now point straight down" else "Done!"
             val there = if (p.stage == 1) p.elevation > 71 else p.elevation < -68
             if (there) { good = true; say = "Hold still…" }
+            voice?.status(say, 5000)
             invalidate()
             return
         }
@@ -126,6 +136,13 @@ class TurnGuide(context: Context) : View(context) {
             ahead > 2 && have > n / 2 -> "Go on to the gap in the ring"
             have > n * 0.85 -> { good = true; "Almost there!" }
             else -> { good = true; if (way > 0) "Turn slowly to the right" else "Turn slowly to the left" }
+        }
+        // First the long sentence, then only what matters.
+        if (SystemClock.elapsedRealtime() - begunTurn > 5000) {
+            if (!flat && !half && have >= n / 2) {
+                half = true
+                voice?.tell("Halfway there. Keep going.")
+            } else voice?.status(say, if (good) 20_000 else 4500)
         }
         invalidate()
     }

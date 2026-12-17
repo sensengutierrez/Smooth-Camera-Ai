@@ -129,6 +129,21 @@ mode("SLO-MO"); tap("Zoom 0.5×", 8); shot("19e_slow_wide"); tap("Zoom 1×", 6)
 mode("MACRO"); tap("Lens 1", 6) if "Lens 1" in ui() else None; shot("19f_macro_wide"); tap("Main", 5)
 mode("PANORAMA"); shot("19g_pano"); tap("Start turn", 12); shot("19h_pano_turning"); adb("shell", "input", "tap", *map(str, tap.at)); time.sleep(25); shot("19i_pano_done")
 mode("WORLD"); shot("20_world"); tap("Start turn", 12); shot("20b_turning"); time.sleep(110); shot("20c_done"); tap("Open gallery", 5); shot("20d_gallery")
+adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "--ez", "turn", "true", "--ez", "oval", "true"); time.sleep(10)
+mode("WORLD"); shot("20_world"); time.sleep(8)
+tap("Voice: English", 4); shot("20v_voice"); tap("Voice: Tagalog", 2); tap("Voice: Off", 3)
+tap("Start turn", 10); shot("20b_turning")
+for k in range(60):
+    if "world:" in adb("logcat", "-d", "-s", "LumaCam"): break
+    time.sleep(4)
+time.sleep(50); note(media())
+tap("Open gallery", 5); adb("shell", "input", "tap", "180", "400"); time.sleep(5); shot("21_viewer")
+for k in range(3):
+    if "_planet" in ui(): break
+    tap("Older ›", 4)
+tap("+ Add me", 9) if "+ Add me" in ui() else tap("＋ Add me", 9); shot("22_me"); tap("With stick", 3); shot("22b_stick"); tap("Without stick", 3)
+tap("Take my photo", 1); shot("22c_armed"); time.sleep(1); shot("22d_count"); time.sleep(14); shot("23_added"); tap("Save", 10); shot("24_saved")
+adb("shell", "am", "start", "-n", f"{PKG}/.SettingsActivity"); time.sleep(4); adb("shell", "input", "swipe", "500", "1500", "500", "900"); time.sleep(2); shot("25_settings")
 adb("pull", "/sdcard/DCIM/LumaCam", str(OUT / "media"))
 log = adb("logcat", "-d", "-v", "threadtime")
 (OUT / "log.txt").write_text("\n".join(l for l in log.splitlines() if re.search(r"LumaCam|LutProc|AndroidRuntime|FATAL|lumacam\.", l))[-600000:])

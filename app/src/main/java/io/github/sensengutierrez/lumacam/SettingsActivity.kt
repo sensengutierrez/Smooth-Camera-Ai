@@ -65,6 +65,12 @@ class SettingsActivity : ComponentActivity() {
         list.toggle("Video stabilization", "Uses the motion sensor; Super steady is in the VIDEO mode", prefs.stabilize) { prefs.stabilize = it }
         list.toggle("Mirror selfies", "Save selfies the way you see them", prefs.mirrorSelfie) { prefs.mirrorSelfie = it }
 
+        val voiceBtn = pill("") {}
+        fun showVoice() { voiceBtn.text = "Voice guide: ${Voice.NAMES[prefs.voice]}" }
+        showVoice()
+        voiceBtn.setOnClickListener { prefs.voice = (prefs.voice + 1) % 3; showVoice() }
+        list.addView(voiceBtn, LinearLayout.LayoutParams(MATCH, dp(48)).apply { topMargin = dp(8) })
+
         list.section("Watermark and ownership")
         val nameBtn = pill("") {}
         fun showName() { nameBtn.text = if (prefs.author.isEmpty()) "Your name: not set" else "Your name: ${prefs.author}" }

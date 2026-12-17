@@ -36,8 +36,21 @@ class AddActivity : ComponentActivity() {
     private var saving = false
 
     private val pick = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) cutOut(uri) else if (board.sticker == null) finish()
+        if (uri != null) cutOut(uri, me = false) else if (board.sticker == null) finish()
     }
+
+    private val camera = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val photo = r.data?.getStringExtra("photo")
+        when {
+            photo != null -> cutOut(Uri.parse(photo), me = true, stick = r.data?.getBooleanExtra("stick", false) == true)
+            r.data?.getBooleanExtra("gallery", false) == true -> pick.launch("image/*")
+            board.sticker == null -> finish()
+        }
+    }
+
+    private fun openCamera() = camera.launch(
+        Intent(this, MeActivity::class.java).putExtra("uri", target.toString()).putExtra("name", intent.getStringExtra("name")),
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,14 +59,14 @@ class AddActivity : ComponentActivity() {
         val root = column().apply { fitsSystemWindows = true; setBackgroundColor(INK) }
         val top = row().apply { setPadding(dp(8), dp(4), dp(16), dp(4)) }
         top.addView(pill("Back") { finish() }, lp(WRAP, dp(44), margin = dp(3)))
-        status = label("Choose a photo of yourself", 13f, MUTED)
+        status = label("Add yourself", 13f, MUTED)
         top.addView(status, lp(0, WRAP, 1f).apply { marginStart = dp(12) })
         root.addView(top, lp(MATCH, WRAP))
         board = Board(this)
         root.addView(board, lp(MATCH, 0, 1f))
         val bottom = row().apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(6), dp(8), dp(12)) }
         saveBtn = pill("Save") { save() }.apply { highlight(true) }
-        for (v in listOf(pill("Other photo") { pick.launch("image/*") }, pill("Flip") { board.flip() }, saveBtn)) {
+        for (v in listOf(pill("Camera") { openCamera() }, pill("Gallery") { pick.launch("image/*") }, pill("Flip") { board.flip() }, saveBtn)) {
             bottom.addView(v, lp(0, dp(48), 1f, dp(3)))
         }
         root.addView(bottom, lp(MATCH, WRAP))
@@ -73,7 +86,7 @@ class AddActivity : ComponentActivity() {
                 }
                 board.setBase(bmp, intent.getStringExtra("name") ?: "")
                 val test = intent.getStringExtra("add")
-                if (savedInstanceState == null) if (BuildConfig.DEBUG && test != null) cutOut(Uri.parse(test)) else pick.launch("image/*")
+                if (savedInstanceState == null) if (BuildConfig.DEBUG && test != null) cutOut(Uri.parse(test), me = false) else openCamera()
             }
         }
     }
@@ -86,12 +99,14 @@ class AddActivity : ComponentActivity() {
             if (k < 1) d.setTargetSize((i.size.width * k).toInt(), (i.size.height * k).toInt())
         }
 
-    private fun cutOut(uri: Uri) {
+    private fun cutOut(uri: Uri, me: Boolean, stick: Boolean = false) {
         status.text = "Cutting out…"
         io.execute {
+            var cropped = false
             val cut = try {
                 val photo = open(uri, 2000)
-                val mask = Ai.subject(photo)
+                val mask = if (me) Ai.whole(photo, stick) else Ai.subject(photo)
+                cropped = mask?.let { Stand.of(it) }?.cropped == true
                 val pix = ArrayPix(photo.width, photo.height)
                 BitmapPix(photo).read(0, photo.height, pix.px)
                 photo.recycle()
@@ -100,13 +115,14 @@ class AddActivity : ComponentActivity() {
                 android.util.Log.w("LumaCam", "add", e)
                 null
             }
+            if (uri.scheme == "file" && me) uri.path?.let { File(it).delete() }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 if (cut == null) {
-                    status.text = "Nobody found in that photo. Try another one."
+                    status.text = "Nobody found. Try again with more light."
                     return@runOnUiThread
                 }
-                board.put(cut)
+                board.put(cut, cropped)
                 status.text = "One finger moves, two fingers size and turn"
             }
         }
@@ -172,17 +188,38 @@ class AddActivity : ComponentActivity() {
             invalidate()
         }
 
-        fun put(cut: Bitmap) {
-            val b = base ?: return
+        /** A quick look while the camera runs; null takes the person away. */
+        fun live(cut: Bitmap?, cropped: Boolean) {
+            val old = sticker
+            sticker = cut.takeIf { base != null }
+            if (sticker != null) seat(cropped)
+            invalidate()
+            old?.recycle()
+        }
+
+        fun put(cut: Bitmap, cropped: Boolean) {
+            if (base == null) return
             sticker = cut
             shadow = cut.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(cut.height / 28f, BlurMaskFilter.Blur.NORMAL) }, shadowAt)
-            turn = 0f
             mirror = false
-            size = b.height * (if (name.contains("_planet")) 0.27f else 0.34f) / cut.height
+            seat(cropped)
+            invalidate()
+        }
+
+        private fun seat(cropped: Boolean) {
+            val b = base ?: return
+            val cut = sticker ?: return
+            turn = 0f
             x = b.width / 2f
+            if (cropped) {
+                // Half a person would float; they look up from the lower edge, as if they held the camera.
+                size = minOf(b.height * 0.5f / cut.height, b.width * 0.8f / cut.width)
+                y = b.height - cut.height * size / 2 + 1
+                return
+            }
+            size = b.height * (if (name.contains("_planet")) 0.27f else 0.34f) / cut.height
             // On a planet they stand on top of it; elsewhere near the lower edge.
             y = if (name.contains("_planet")) b.height / 2f - b.width * 0.22f - cut.height * size / 2 else b.height * 0.94f - cut.height * size / 2
-            invalidate()
         }
 
         fun flip() {
