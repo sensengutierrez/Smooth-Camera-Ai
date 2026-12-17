@@ -48,8 +48,12 @@ class Recipe(
     val stretch: Float = 1f,
     /** Set for photos from the hidden ultrawide. */
     val lens: LensFix? = null,
+    /** Put a slightly crooked picture straight. [roll]: how far gravity says it leans clockwise, null when unknown. */
+    val align: Boolean = false,
+    val roll: Float? = null,
+    val stamp: Stamp? = null,
 ) {
-    val plain get() = (lut == null || lutStrength <= 0f) && !enhance && blur == null && phoneStyle == null && !night && lens == null && fx == Fx.NONE && stretch <= 1.001f
+    val plain get() = !align && (stamp == null || (!stamp.visible && stamp.codes.isEmpty())) && (lut == null || lutStrength <= 0f) && !enhance && blur == null && phoneStyle == null && !night && lens == null && fx == Fx.NONE && stretch <= 1.001f
 }
 
 /** One exposure: the JPEG and its brightness relative to the normal shot. */
@@ -62,10 +66,11 @@ object PhotoSaver {
 
     /** Develops the shots and publishes the photo. Returns a remark for the person, or null when all went as asked. */
     @Throws(IOException::class)
-    fun save(context: Context, shots: List<Shot>, recipe: Recipe): String? {
+    fun save(context: Context, shots: List<Shot>, recipe: Recipe, live: java.util.concurrent.Future<LiveCut?>? = null): String? {
         val main = shots.minByOrNull { kotlin.math.abs(it.ev) } ?: throw IOException("No photo")
         var remark: String? = null
-        val stamp = stamp()
+        // Galleries recognise live photos by this ending.
+        val stamp = stamp() + if (live != null) ".MP" else ""
         if (recipe.keepNormal) {
             if (recipe.lens == null) publish(context, main.file, "IMG_$stamp$NORMAL")
             else {
@@ -109,6 +114,7 @@ object PhotoSaver {
             val upright = upright(img, exif)
             val (done, note) = develop(upright, recipe)
             remark = note
+            finish(done, recipe)
             write(done, main.file)
             done.recycle()
             ExifInterface(main.file).apply {
@@ -117,14 +123,32 @@ object PhotoSaver {
                 saveAttributes()
             }
         }
-        publish(context, main.file, "IMG_$stamp")
+        val clip = try {
+            live?.get(5, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (e: Exception) {
+            null
+        }
+        if (live != null && clip == null) remark = "Saved without the live clip"
+        try {
+            publish(context, main.file, "IMG_$stamp", clip)
+        } finally {
+            clip?.file?.delete()
+        }
         return remark
+    }
+
+    /** The marks of origin go on last, at the final size. */
+    private fun finish(b: Bitmap, recipe: Recipe) {
+        val stamp = recipe.stamp ?: return
+        Mark.embed(BitmapPix(b), stamp.codes)
+        stamp.draw(b)
     }
 
     fun savePanorama(context: Context, pix: ArrayPix, recipe: Recipe) {
         val raw = Bitmap.createBitmap(pix.w, pix.h, Bitmap.Config.ARGB_8888)
         raw.setPixels(pix.px, 0, pix.w, 0, 0, pix.w, pix.h)
         val (done, _) = develop(raw, recipe)
+        finish(done, recipe)
         val file = File(context.cacheDir, "panorama.jpg")
         write(done, file)
         done.recycle()
@@ -141,6 +165,7 @@ object PhotoSaver {
         done.getPixels(sphere.px, 0, sphere.w, 0, 0, sphere.w, sphere.h)
         val file = File(context.cacheDir, "world.jpg")
         fun keep(b: Bitmap, name: String) {
+            finish(b, recipe)
             write(b, file)
             publish(context, file, name)
         }
@@ -171,6 +196,11 @@ object PhotoSaver {
                 // Pictures cut from another one are not always writable.
                 img = if (inner.isMutable) inner else inner.copy(Bitmap.Config.ARGB_8888, true).also { inner.recycle() }
             }
+        }
+        var lean = 0f
+        if (recipe.align && recipe.fx == Fx.NONE) {
+            lean = Level.choose(recipe.roll, Level.lines(Bands.shrink(BitmapPix(img), 640)))
+            if (lean != 0f) img = straighten(img, lean)
         }
         var out = img
         var remark: String? = null
@@ -222,7 +252,24 @@ object PhotoSaver {
             pix.read(0, pix.h, copy.px)
             Warp.apply(copy, pix, recipe.fx, recipe.zoomOut, recipe.spin, recipe.stretch, recipe.curve)
         }
+        if (lean != 0f) {
+            val text = String.format(Locale.US, "straightened %.1f°", kotlin.math.abs(lean))
+            remark = if (remark == null) text.replaceFirstChar(Char::uppercase) else "$remark, $text"
+        }
         return out to remark
+    }
+
+    /** Turns [b] back by [lean] degrees and cuts off the empty corners. */
+    private fun straighten(b: Bitmap, lean: Float): Bitmap {
+        val k = Level.keeps(b.width, b.height, lean)
+        val out = Bitmap.createBitmap((b.width * k).toInt(), (b.height * k).toInt(), Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(out).apply {
+            translate(out.width / 2f, out.height / 2f)
+            rotate(-lean)
+            drawBitmap(b, -b.width / 2f, -b.height / 2f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        }
+        b.recycle()
+        return out
     }
 
     fun decode(file: File): Bitmap = BitmapFactory.decodeFile(
@@ -258,7 +305,9 @@ object PhotoSaver {
     /** Ending of the name of an untouched copy; the gallery uses it to offer a comparison. */
     const val NORMAL = "_normal"
 
-    fun publish(context: Context, jpeg: File, name: String = "IMG_${stamp()}"): Uri {
+    fun publish(context: Context, jpeg: File, name: String = "IMG_${stamp()}", live: LiveCut? = null): Uri {
+        sign(context, jpeg)
+        if (live != null) Motion.attach(jpeg, live.file, live.at)
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.jpg")
@@ -278,6 +327,22 @@ object PhotoSaver {
             throw e as? IOException ?: IOException(e)
         }
         return uri
+    }
+
+    /** Writes the app and the author into the photo's details. */
+    private fun sign(context: Context, jpeg: File) = try {
+        val author = Prefs(context).author
+        ExifInterface(jpeg).apply {
+            setAttribute(ExifInterface.TAG_SOFTWARE, "LumaCam ${BuildConfig.VERSION_NAME}")
+            if (author.isNotEmpty()) {
+                setAttribute(ExifInterface.TAG_ARTIST, author)
+                val year = SimpleDateFormat("yyyy", Locale.US).format(Date())
+                setAttribute(ExifInterface.TAG_COPYRIGHT, "Copyright $year $author")
+            }
+            saveAttributes()
+        }
+    } catch (e: Exception) {
+        android.util.Log.w("LumaCam", "photo details", e)
     }
 
     private val KEEP_TAGS = listOf(

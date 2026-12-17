@@ -103,7 +103,8 @@ class GalleryActivity : ComponentActivity() {
             val key = item.uri.toString()
             cell.tag = key
             cell.contentDescription = item.name
-            cell.badge.visibility = if (item.video) View.VISIBLE else View.GONE
+            cell.badge.text = if (item.video) "▶ Video" else "◉ Live"
+            cell.badge.visibility = if (item.video || item.live) View.VISIBLE else View.GONE
             val hit = cache.get(key)
             cell.image.setImageBitmap(hit)
             if (hit == null && !io.isShutdown) io.execute {

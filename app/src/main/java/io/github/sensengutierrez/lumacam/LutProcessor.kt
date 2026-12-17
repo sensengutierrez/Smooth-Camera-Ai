@@ -76,6 +76,13 @@ class LutProcessor : SurfaceProcessor {
     private val still = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
     private var tap: FrameTap? = null
 
+    // Live photos: the viewfinder is also drawn into a small video encoder.
+    private var liveFolder: java.io.File? = null
+    private var live: LiveClip? = null
+    private var liveSurface: EGLSurface? = null
+    private var liveLast = 0L
+    private var liveTurn = 0
+
     // Live background blur.
     private var dof = Dof.OFF
     private var dofStrength = 0.5f
@@ -227,6 +234,49 @@ class LutProcessor : SurfaceProcessor {
         t.frame(px, gw, gh)
     }
 
+    /** Starts keeping the last seconds for live photos, with clips written to [folder]; null stops it. */
+    fun setLive(folder: java.io.File?) = handler.post {
+        liveFolder = folder
+        if (folder == null) dropLive()
+    }
+
+    /** Cuts a clip around this moment. The answer comes a little later, and is null when there is no clip. */
+    fun cutLive(): java.util.concurrent.Future<LiveCut?> {
+        val answer = java.util.concurrent.CompletableFuture<LiveCut?>()
+        handler.post { live?.cut(liveLast / 1000, liveTurn, answer) ?: answer.complete(null) }
+        return answer
+    }
+
+    private fun dropLive() {
+        liveSurface?.let(::destroySurface)
+        liveSurface = null
+        live?.close()
+        live = null
+    }
+
+    private fun drawLive(w: Int, h: Int, up: FloatArray, small: Int?, time: Long) {
+        val folder = liveFolder ?: return
+        if (live != null && time >= liveLast && time - liveLast < 30_000_000L) return
+        if (live?.shape != w to h || time < liveLast) dropLive()
+        val clip = live ?: try {
+            LiveClip(folder, w, h).also {
+                live = it
+                liveSurface = EGL14.eglCreateWindowSurface(display, config, it.surface, intArrayOf(EGL14.EGL_NONE), 0)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "live clip", e)
+            liveFolder = null
+            return
+        }
+        val surface = liveSurface
+        if (surface == null || !EGL14.eglMakeCurrent(display, surface, surface, context)) return
+        liveLast = time
+        liveTurn = if (up[0] > 0.5f) 270 else if (up[0] < -0.5f) 90 else if (up[1] < 0) 180 else 0
+        draw(w, h, up, PASS_FINAL, small, clip.w, clip.h)
+        EGLExt.eglPresentationTimeANDROID(display, surface, time)
+        EGL14.eglSwapBuffers(display, surface)
+    }
+
     /** Holds video frames back until [startLapse], because the recorder ignores frames from before its start. */
     fun prepareLapse(speed: Int) = handler.post {
         lapse = speed
@@ -348,6 +398,7 @@ class LutProcessor : SurfaceProcessor {
             draw(w, h, up, PASS_FINAL, small)
             EGLExt.eglPresentationTimeANDROID(display, surface, time)
             EGL14.eglSwapBuffers(display, surface)
+            if (!isVideo) drawLive(w, h, up, small, texture.timestamp)
         }
         EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
     }
@@ -625,6 +676,7 @@ class LutProcessor : SurfaceProcessor {
                 output.close()
             }
             outputs.clear()
+            dropLive()
             released = true
             liveMask.close()
             if (display != EGL14.EGL_NO_DISPLAY) {

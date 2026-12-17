@@ -7,7 +7,9 @@ import android.provider.MediaStore
 
 /** Photos and videos taken with LumaCam, newest first. Do not call on the main thread. */
 object MediaRepo {
-    data class Item(val uri: Uri, val name: String, val video: Boolean, val added: Long)
+    data class Item(val uri: Uri, val name: String, val video: Boolean, val added: Long) {
+        val live get() = !video && name.endsWith(".MP.jpg")
+    }
 
     fun list(context: Context): List<Item> =
         (query(context, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false) +

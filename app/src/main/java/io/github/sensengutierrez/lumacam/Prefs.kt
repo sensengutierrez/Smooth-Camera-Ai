@@ -94,6 +94,36 @@ class Prefs(context: Context) {
     var lensGain: FloatArray?
         get() = p.getString("lens_gain", null)?.split(",")?.mapNotNull(String::toFloatOrNull)?.takeIf { it.size == 3 }?.toFloatArray()
         set(v) = p.edit { putString("lens_gain", v?.joinToString(",")) }
+    /** Photos: take out a slant and put the lines straight, as a part of Smart AI. */
+    var straighten: Boolean
+        get() = p.getBoolean("straighten", true)
+        set(v) = p.edit { putBoolean("straighten", v) }
+    /** What to go back to when Smart AI is switched off. */
+    var styleBefore: Boolean
+        get() = p.getBoolean("style_before", false)
+        set(v) = p.edit { putBoolean("style_before", v) }
+    var live: Boolean
+        get() = p.getBoolean("live", false)
+        set(v) = p.edit { putBoolean("live", v) }
+    var touchShoot: Boolean
+        get() = p.getBoolean("touch_shoot", false)
+        set(v) = p.edit { putBoolean("touch_shoot", v) }
+    var level: Boolean
+        get() = p.getBoolean("level", true)
+        set(v) = p.edit { putBoolean("level", v) }
+    /** Visible watermark: 0 none, 1 name, 2 time, 3 both. */
+    var watermark: Int
+        get() = p.getInt("watermark", 0)
+        set(v) = p.edit { putInt("watermark", v) }
+    var author: String
+        get() = p.getString("author", "") ?: ""
+        set(v) = p.edit { putString("author", v.trim()) }
+    var passcode: String
+        get() = p.getString("passcode", "") ?: ""
+        set(v) = p.edit { putString("passcode", v.trim()) }
+    var hiddenMark: Boolean
+        get() = p.getBoolean("hidden_mark", true)
+        set(v) = p.edit { putBoolean("hidden_mark", v) }
     var lensReport: String
         get() = p.getString("lens_report", null) ?: ""
         set(v) = p.edit { putString("lens_report", v) }

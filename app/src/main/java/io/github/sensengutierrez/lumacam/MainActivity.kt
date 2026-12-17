@@ -178,7 +178,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var flashBtn: ImageView
     private lateinit var lutBtn: ImageView
     private lateinit var fxBtn: ImageView
-    private lateinit var aiBtn: ImageView
+    private lateinit var liveBtn: ImageView
+    private lateinit var smartBtn: TextView
+    private lateinit var notes: LinearLayout
+    private val tilt by lazy { Tilt(this) { showLevel() } }
     private lateinit var optionRow: LinearLayout
     private lateinit var modeScroll: HorizontalScrollView
     private lateinit var menuBtn: ImageView
@@ -217,6 +220,12 @@ class MainActivity : ComponentActivity() {
             arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO),
         )
         if (prefs.autoUpdateCheck) checkForUpdate()
+        if (!BuildConfig.DEBUG && !Origin.genuine(this)) AlertDialog.Builder(this)
+            .setTitle("Not the original LumaCam")
+            .setMessage("This copy was changed and released by someone else. The original is made by ${Origin.MAKER}.")
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Get the original") { _, _ -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Updater.SITE))) }
+            .show()
     }
 
     private val rotationListener by lazy {
@@ -249,6 +258,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         rotationListener.enable()
+        tilt.start()
+        applyLive()
         if (camera != null) applySteady()
         info.post(readout)
         info.postDelayed(lensWatch, 1500)
@@ -269,6 +280,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         rotationListener.disable()
+        tilt.stop()
+        processor.setLive(null)
         attitude.stop()
         info.removeCallbacks(readout)
         info.removeCallbacks(lensWatch)
@@ -884,7 +897,7 @@ class MainActivity : ComponentActivity() {
         lockLight(false)
         val recipe = Recipe(
             lut = lut, lutStrength = prefs.lutStrength / 100f, enhance = prefs.aiEnhance,
-            phoneStyle = if (prefs.phoneStyle) prefs.clarity / 100f else null,
+            phoneStyle = if (prefs.phoneStyle) prefs.clarity / 100f else null, stamp = Stamp.of(prefs),
         )
         if (keep) {
             developing++
@@ -924,7 +937,7 @@ class MainActivity : ComponentActivity() {
         focusY = spot().second,
         focusSize = prefs.focusSize / 100f,
         phoneStyle = if (prefs.phoneStyle) prefs.clarity / 100f else null,
-        keepNormal = prefs.keepNormal && (prefs.phoneStyle || fx != Fx.NONE || (mode == Mode.PORTRAIT && prefs.blurMode != 2)),
+        keepNormal = prefs.keepNormal && (prefs.phoneStyle || prefs.aiEnhance || fx != Fx.NONE || (mode == Mode.PORTRAIT && prefs.blurMode != 2)),
         night = mode == Mode.NIGHT,
         fx = fx,
         curve = prefs.curve / 100f,
@@ -932,13 +945,66 @@ class MainActivity : ComponentActivity() {
         spin = processor.spinNow,
         stretch = stretch,
         lens = lensFix(),
+        align = prefs.aiEnhance && prefs.straighten,
+        // Unmirrored selfies lean the other way than the screen showed.
+        roll = tilt.lean?.let { if (front && !prefs.mirrorSelfie) -it else it },
+        stamp = Stamp.of(prefs),
     )
+
+    /** Live photos work wherever a single picture is taken from the viewfinder. */
+    private fun liveFits() = !videoMode && !mode.turns && mode != Mode.NIGHT
+
+    private fun applyLive() = processor.setLive(if (prefs.live && liveFits()) cacheDir else null)
+
+    private fun toggleLive() {
+        prefs.live = !prefs.live
+        if (prefs.live) prefs.hdr = false // its changing light would flicker in the clip
+        applyLive()
+        hint(if (prefs.live) "Live on: each photo keeps the moments around it" else "Live off")
+        syncUi()
+    }
+
+    private fun toggleHdr() {
+        prefs.hdr = !prefs.hdr
+        if (prefs.hdr && prefs.live) {
+            prefs.live = false
+            applyLive()
+            hint("HDR on, Live off")
+        }
+        syncUi()
+    }
+
+    private fun toggleSmart() {
+        if (prefs.aiEnhance) {
+            prefs.aiEnhance = false
+            prefs.phoneStyle = prefs.styleBefore
+        } else {
+            prefs.styleBefore = prefs.phoneStyle
+            prefs.phoneStyle = false
+            prefs.aiEnhance = true
+        }
+        hint(if (prefs.aiEnhance) (if (prefs.straighten) "Smart AI on: colour, light, straight lines" else "Smart AI on: colour and light") else "Smart AI off")
+        if (panel == Panel.STYLE) showPanel(Panel.STYLE)
+        syncUi()
+    }
+
+    private fun showLevel() {
+        overlay.up = if (prefs.level && fx == Fx.NONE && !mode.turns && world == null) tilt.up else null
+    }
+
+    /** A message that leaves by itself. */
+    private fun hint(text: String, ms: Long = 2000) {
+        if (developing > 0 || rolling || saving) return
+        say(text)
+        message.postDelayed({ if (message.text.toString() == text) say(null) }, ms)
+    }
 
     private fun takePhoto() {
         saving = true
         shutter.isEnabled = false
         val recipe = recipe()
         val plan = hdrPlan()
+        val live = if (prefs.live && liveFits() && plan == null) processor.cutLive() else null
         if (mode == Mode.NIGHT) {
             say("Night · hold still")
             imageCapture?.flashMode = ImageCapture.FLASH_MODE_OFF
@@ -947,7 +1013,7 @@ class MainActivity : ComponentActivity() {
             capture { file, error ->
                 flashFrame()
                 photoDone()
-                if (file != null) develop(listOf(Shot(file)), recipe) else toast("Photo failed: $error")
+                if (file != null) develop(listOf(Shot(file)), recipe, live) else toast("Photo failed: $error")
             }
         } else {
             say("HDR · hold still")
@@ -1045,14 +1111,14 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Processes and saves in the background; the next shot can be taken meanwhile. */
-    private fun develop(shots: List<Shot>, recipe: Recipe) {
+    private fun develop(shots: List<Shot>, recipe: Recipe, live: java.util.concurrent.Future<LiveCut?>? = null) {
         if (io.isShutdown) return
         val slow = shots.size > 1 || !recipe.plain
         developing++
-        if (slow) say("Processing…")
+        if (slow) say(if (live != null) "◉ LIVE" else "Processing…")
         io.execute {
             val remark = try {
-                PhotoSaver.save(applicationContext, shots, recipe)
+                PhotoSaver.save(applicationContext, shots, recipe, live)
             } catch (e: Throwable) {
                 // Out of memory included: better the plain photo than none.
                 Log.e(TAG, "develop", e)
@@ -1535,15 +1601,19 @@ class MainActivity : ComponentActivity() {
         add(R.drawable.ic_style, "Luma Natural", "bright, soft", true, false)
         add(R.drawable.ic_enhance, "AI Enhance", "by scene", false, true)
         addView(line)
-        if (prefs.phoneStyle) {
-            addView(sliderRow("Clarity", 100, prefs.clarity, { "$it%" }) { prefs.clarity = it })
+        if (prefs.phoneStyle) addView(sliderRow("Clarity", 100, prefs.clarity, { "$it%" }) { prefs.clarity = it })
+        if (prefs.aiEnhance) addView(pill(if (prefs.straighten) "Straighten lines: on" else "Straighten lines: off") {
+            prefs.straighten = !prefs.straighten
+            showPanel(Panel.STYLE)
+        }.apply { highlight(prefs.straighten) }, lp(WRAP, dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(6) })
+        if (prefs.phoneStyle || prefs.aiEnhance) {
             addView(pill(if (prefs.keepNormal) "Also keep normal photo: on" else "Also keep normal photo: off") {
                 prefs.keepNormal = !prefs.keepNormal
                 showPanel(Panel.STYLE)
             }.apply { highlight(prefs.keepNormal) }, lp(WRAP, dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL })
         }
         addView(label(
-            if (prefs.phoneStyle && prefs.keepNormal) "Open the photo and hold the compare button to see the normal one."
+            if ((prefs.phoneStyle || prefs.aiEnhance) && prefs.keepNormal) "Open the photo and hold the compare button to see the normal one."
             else "The finish appears in the saved photo.", 12f, MUTED,
         ).apply { setPadding(dp(6), dp(2), dp(6), dp(2)) })
     }
@@ -1708,6 +1778,9 @@ class MainActivity : ComponentActivity() {
         }
         val old = frame.layoutParams as FrameLayout.LayoutParams
         if (old.width == fw && old.height == fh && old.topMargin == top) return
+        // Messages sit wholly inside the picture, never across its upper edge.
+        (notes.layoutParams as FrameLayout.LayoutParams).topMargin = (top - stage.top).coerceAtLeast(0) + dp(4)
+        notes.requestLayout()
         frame.layoutParams = FrameLayout.LayoutParams(fw, fh, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = top }
     }
 
@@ -1759,17 +1832,21 @@ class MainActivity : ComponentActivity() {
         val box = column()
         tiles.clear()
         val all = listOf<Triple<String, Int, () -> Unit>>(
-            Triple("HDR", R.drawable.ic_hdr) { prefs.hdr = !prefs.hdr; syncUi() },
+            Triple("HDR", R.drawable.ic_hdr) { toggleHdr() },
             Triple("Flash", R.drawable.ic_flash) { nextFlash() },
             Triple("Timer", R.drawable.ic_timer) {
                 prefs.timer = when (prefs.timer) { 0 -> 3; 3 -> 10; else -> 0 }
                 syncUi()
             },
+            Triple("Live", R.drawable.ic_live) { toggleLive() },
             Triple("AI & style", R.drawable.ic_enhance) { showPanel(Panel.STYLE) },
             Triple("Looks", R.drawable.ic_lut) { showPanel(Panel.LUT) },
             Triple("Lens FX", R.drawable.ic_planet) { showPanel(Panel.FX) },
             Triple("Pro", R.drawable.ic_pro) { showPanel(Panel.PRO) },
+            Triple("Touch shot", R.drawable.ic_touch) { prefs.touchShoot = !prefs.touchShoot; syncUi() },
+            Triple("Watermark", R.drawable.ic_watermark) { prefs.watermark = (prefs.watermark + 1) % 4; syncUi() },
             Triple("Grid", R.drawable.ic_grid) { prefs.grid = !prefs.grid; syncUi() },
+            Triple("Level", R.drawable.ic_level) { prefs.level = !prefs.level; showLevel(); syncUi() },
             Triple("4K video", R.drawable.ic_quality) { prefs.uhdVideo = !prefs.uhdVideo; rebindVideo() },
             Triple("Steady", R.drawable.ic_steady) { prefs.steady = (prefs.steady + 1) % 3; rebindVideo() },
             Triple("Mirror", R.drawable.ic_flip) { prefs.mirrorSelfie = !prefs.mirrorSelfie; syncUi() },
@@ -1828,20 +1905,20 @@ class MainActivity : ComponentActivity() {
         val controls = column()
 
         // Top: live exposure on the left, quick switches in one glass capsule on the right.
-        val top = row().apply { setPadding(dp(18), dp(6), dp(12), dp(6)) }
-        info = label("", 13f).apply { typeface = android.graphics.Typeface.MONOSPACE }
+        val top = row().apply { setPadding(dp(14), dp(6), dp(12), dp(6)) }
+        info = label("", 11.5f).apply { typeface = android.graphics.Typeface.MONOSPACE }
         top.addView(info, lp(0, WRAP, 1f))
         val capsule = row().apply {
             background = glass(24)
             setPadding(dp(4), 0, dp(4), 0)
         }
-        hdrBtn = icon(R.drawable.ic_hdr, "HDR") { prefs.hdr = !prefs.hdr; syncUi() }
+        hdrBtn = icon(R.drawable.ic_hdr, "HDR") { toggleHdr() }
         flashBtn = icon(R.drawable.ic_flash, "Flash") { nextFlash() }
-        aiBtn = icon(R.drawable.ic_enhance, "AI and style") { togglePanel(Panel.STYLE) }
+        liveBtn = icon(R.drawable.ic_live, "Live photo") { toggleLive() }
         lutBtn = icon(R.drawable.ic_lut, "Luma Looks") { togglePanel(Panel.LUT) }
         fxBtn = icon(R.drawable.ic_planet, "Lens effects") { togglePanel(Panel.FX) }
         menuBtn = icon(R.drawable.ic_menu, "All controls") { togglePanel(Panel.MENU) }
-        for (v in listOf(hdrBtn, flashBtn, aiBtn, lutBtn, fxBtn, menuBtn)) capsule.addView(v, lp(dp(44), dp(46)))
+        for (v in listOf(hdrBtn, flashBtn, liveBtn, lutBtn, fxBtn, menuBtn)) capsule.addView(v, lp(dp(44), dp(46)))
         top.addView(capsule, lp(WRAP, WRAP))
         controls.addView(top, lp(MATCH, WRAP))
 
@@ -1850,7 +1927,7 @@ class MainActivity : ComponentActivity() {
         slowView = android.view.TextureView(this).apply { visibility = View.GONE }
         previewView = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
         overlay = OverlayView(this)
-        message = label("", 15f).apply {
+        message = label("", 14f).apply {
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(8), dp(16), dp(8))
             background = glass(18)
@@ -1872,7 +1949,7 @@ class MainActivity : ComponentActivity() {
         root.addView(controls, FrameLayout.LayoutParams(MATCH, MATCH))
         stage.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> root.post(::placeFrame) }
         shapeBox = column().apply { background = glass(25, 0x8C101216.toInt()) }
-        val notes = column().apply { gravity = Gravity.CENTER_HORIZONTAL }
+        notes = column().apply { gravity = Gravity.CENTER_HORIZONTAL }
         notes.addView(message, lp(WRAP, WRAP, margin = dp(6)))
         notes.addView(updateBtn, lp(WRAP, WRAP, margin = dp(6)))
         stage.addView(notes, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
@@ -1918,6 +1995,12 @@ class MainActivity : ComponentActivity() {
         val press = FrameLayout(this)
         press.addView(shutter, FrameLayout.LayoutParams(dp(82), dp(82), Gravity.CENTER))
         press.addView(shapeBox, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = dp(22) })
+        smartBtn = pill("✦ AI") { toggleSmart() }.apply {
+            contentDescription = "Smart AI"
+            setPadding(dp(4), 0, dp(4), 0)
+            setOnLongClickListener { togglePanel(Panel.STYLE); true }
+        }
+        press.addView(smartBtn, FrameLayout.LayoutParams(dp(60), dp(48), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = dp(22) })
         controls.addView(press, lp(MATCH, WRAP).apply {
             topMargin = dp(14)
             bottomMargin = dp(14)
@@ -2005,6 +2088,11 @@ class MainActivity : ComponentActivity() {
                     return true
                 }
                 val cam = camera ?: return false
+                val shoot = prefs.touchShoot && !videoMode && !mode.turns && countdown == 0 && !saving
+                if (shoot && (focus != null || fx != Fx.NONE)) {
+                    onShutter()
+                    return true
+                }
                 if (focus != null || fx != Fx.NONE) return false
                 if (mode.blurs) {
                     spotX = (e.x / overlay.width).coerceIn(0f, 1f)
@@ -2012,7 +2100,19 @@ class MainActivity : ComponentActivity() {
                     applyDof()
                 }
                 val point = previewView.meteringPointFactory.createPoint(e.x, e.y)
-                cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
+                val focused = cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
+                if (shoot) {
+                    // Shoot as soon as it is sharp, but do not wait for ever on a blank wall.
+                    var done = false
+                    val go = Runnable {
+                        if (!done && !isDestroyed) {
+                            done = true
+                            onShutter()
+                        }
+                    }
+                    focused.addListener(go, ContextCompat.getMainExecutor(this@MainActivity))
+                    overlay.postDelayed(go, 1500)
+                }
                 overlay.showFocus(e.x, e.y)
                 return true
             }
@@ -2040,6 +2140,8 @@ class MainActivity : ComponentActivity() {
             fx = Fx.NONE
         }
         applyFx()
+        applyLive()
+        showLevel()
         shapesOpen = false
         showPanel(Panel.NONE)
         buildOptions()
@@ -2051,9 +2153,10 @@ class MainActivity : ComponentActivity() {
         if (mode.turns) {
             turnOutputs()
             setZoom(if (mode == Mode.PANO) 1f else plan.min)
-            say(
+            hint(
                 if (mode == Mode.PANO) "Hold the phone upright, press the button and turn slowly. Press again to finish."
                 else "Hold the phone upright, tilt it a little down, press the button and turn all the way around",
+                7000,
             )
         }
         if (mode == Mode.MACRO) macroHint()
@@ -2170,7 +2273,7 @@ class MainActivity : ComponentActivity() {
 
     private fun syncUi() {
         val busy = rolling || world != null
-        zoomControl.visibility = if (mode == Mode.WORLD || world != null) View.INVISIBLE else View.VISIBLE
+        zoomControl.visibility = if (panel == Panel.MENU) View.GONE else if (mode == Mode.WORLD || world != null) View.INVISIBLE else View.VISIBLE
         val photo = mode == Mode.PHOTO
         val flash = prefs.flash
         val flashOn = if (videoMode) flash == 2 else flash != 0
@@ -2187,11 +2290,13 @@ class MainActivity : ComponentActivity() {
             v.alpha = if (on) 1f else 0.35f
         }
         val styled = prefs.aiEnhance || prefs.phoneStyle
-        aiBtn.highlight(styled && !videoMode)
-        usable(aiBtn, !videoMode)
+        liveBtn.highlight(prefs.live && liveFits())
+        usable(liveBtn, liveFits())
+        smartBtn.highlight(prefs.aiEnhance)
+        smartBtn.visibility = if (videoMode || busy) View.GONE else View.VISIBLE
         usable(lutBtn, effects)
         usable(fxBtn, effects && mode != Mode.WORLD)
-        optionRow.visibility = if (optionRow.childCount == 0 || busy) View.GONE else View.VISIBLE
+        optionRow.visibility = if (optionRow.childCount == 0 || busy || panel == Panel.MENU) View.GONE else View.VISIBLE
         lutBtn.highlight(lut != null && effects)
         fxBtn.highlight(fx != Fx.NONE)
         menuBtn.highlight(panel == Panel.MENU)
@@ -2215,6 +2320,10 @@ class MainActivity : ComponentActivity() {
         val manual = iso != null || shutterNs != null || focus != null ||
             whiteBalance != CameraMetadata.CONTROL_AWB_MODE_AUTO
         tiles["Pro"]?.show(manual, if (manual) "Manual" else "Auto")
+        tiles["Live"]?.show(prefs.live && liveFits(), if (liveFits()) onOff(prefs.live) else "Photo only", liveFits())
+        tiles["Touch shot"]?.show(prefs.touchShoot && !videoMode, if (videoMode) "Photo only" else onOff(prefs.touchShoot), !videoMode)
+        tiles["Watermark"]?.show(prefs.watermark > 0, listOf("Off", "Name", "Time", "Both")[prefs.watermark])
+        tiles["Level"]?.show(prefs.level, onOff(prefs.level))
         tiles["Grid"]?.show(prefs.grid, onOff(prefs.grid))
         tiles["4K video"]?.show(prefs.uhdVideo, onOff(prefs.uhdVideo), !busy)
         tiles["Steady"]?.show(prefs.stabilize, arrayOf("Off", "On", "Super")[prefs.steady], !busy)

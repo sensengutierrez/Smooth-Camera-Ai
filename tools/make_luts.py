@@ -1,5 +1,7 @@
 """Generates LumaCam's own looks as 33-point .cube files for the app and the site."""
 import colorsys
+import hashlib
+import os
 import pathlib
 
 N = 33
@@ -151,12 +153,27 @@ LOOKS = {"Luma Blue HD": luma_blue_hd, "Luma Smooth": luma_smooth, "Luma Cinema"
          "Golden Hour": golden, "Teal Amber": teal_amber, "Soft Film": soft_film,
          "Cool Morning": cool_morning, "Deep Mono": deep_mono}
 
+def owned(numbers, code):
+    """Writes the numbers so that their last decimal, far too small to see, proves who made the file (see Mark.kt)."""
+    out, block = [], b""
+    for i, v in enumerate(numbers):
+        if i % 256 == 0:
+            block = hashlib.sha256(f"cube|{code}|{i // 256}".encode()).digest()
+        n = round(clamp(v) * 1e6)
+        if code and n % 2 != block[i % 256 // 8] >> (i % 8) & 1:
+            n += -1 if n >= 1000000 else 1
+        out.append(f"{n // 1000000}.{n % 1000000:06d}")
+    return out
+
+
+# The maker's passcode is never stored in the repository. Without it the files are the same, only unmarked.
+CODE = os.environ.get("LUMA_PASSCODE", "")
+
 for name, fn in LOOKS.items():
-    rows = [f'TITLE "{name}"', f"LUT_3D_SIZE {N}", ""]
+    rows = ["# LumaCam look. Copyright (c) 2026 sensengutierrez. All rights reserved.", f'TITLE "{name}"', f"LUT_3D_SIZE {N}", ""]
     m = N - 1
-    for b in range(N):
-        for g in range(N):
-            for r in range(N):
-                rows.append(" ".join(f"{clamp(v):.5f}" for v in fn([r / m, g / m, b / m])))
+    flat = [v for b in range(N) for g in range(N) for r in range(N) for v in fn([r / m, g / m, b / m])]
+    text = owned(flat, CODE)
+    rows += [" ".join(text[i:i + 3]) for i in range(0, len(text), 3)]
     for d in ("app/src/main/assets/luts", "docs/luts"):
         (ROOT / d / (name.replace(" ", "_") + ".cube")).write_text("\n".join(rows) + "\n")

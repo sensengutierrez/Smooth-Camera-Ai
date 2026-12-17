@@ -159,6 +159,35 @@ class OverlayView(context: Context) : View(context) {
             field = v
             invalidate()
         }
+    /** Where "up" is on the screen in degrees, or null to show no level line. */
+    var up: Float? = null
+        set(v) {
+            if (v == field || (v != null && field != null && kotlin.math.abs(v - field!!) < 0.2f)) return
+            field = v
+            invalidate()
+        }
+    private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeWidth = context.dp(2).toFloat()
+        strokeCap = Paint.Cap.ROUND
+        setShadowLayer(context.dp(1).toFloat(), 0f, 0f, 0x80000000.toInt())
+    }
+
+    /** Two fixed ticks and a line that follows the horizon; it turns amber when the phone is straight. */
+    private fun drawLevel(canvas: Canvas, up: Float) {
+        val rest = 90f * Math.round(up / 90)
+        val cx = width / 2f
+        val cy = height / 2f
+        val r = context.dp(34).toFloat()
+        val straight = kotlin.math.abs(up - rest) < 0.8f
+        bar.color = if (straight) AMBER else 0xCCFFFFFF.toInt()
+        canvas.save()
+        canvas.rotate(rest, cx, cy)
+        canvas.drawLine(cx - r * 1.5f, cy, cx - r * 1.2f, cy, bar)
+        canvas.drawLine(cx + r * 1.2f, cy, cx + r * 1.5f, cy, bar)
+        canvas.rotate(if (straight) 0f else up - rest, cx, cy)
+        canvas.drawLine(cx - r, cy, cx + r, cy, bar)
+        canvas.restore()
+    }
     private var fx = -1f
     private var fy = -1f
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -187,6 +216,7 @@ class OverlayView(context: Context) : View(context) {
             canvas.drawLine(w * i / 3, 0f, w * i / 3, h, line)
             canvas.drawLine(0f, h * i / 3, w, h * i / 3, line)
         }
+        up?.let { drawLevel(canvas, it) }
         if (fx >= 0) canvas.drawCircle(fx, fy, context.dp(32).toFloat(), ring)
     }
 }

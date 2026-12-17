@@ -61,6 +61,8 @@ adb("logcat", "-c")
 # System dialogs about other apps would cover ours.
 adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
 adb("shell", "am", "force-stop", "com.google.android.apps.nexuslauncher")
+SET = '<map><string name="author">Smoke Test</string><string name="passcode">smoke-code</string><int name="watermark" value="3" /></map>'
+subprocess.run(["adb", "shell", f"run-as {PKG} sh -c 'mkdir -p shared_prefs; cat > shared_prefs/lumacam.xml'"], input=SET.encode())
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
 time.sleep(12)
 def rec(name, secs=7):
@@ -78,7 +80,13 @@ def mode(m, wait=5):
 mode.now = "PHOTO"; mode.shape = "4:3"
 clear_dialog(); shot("01_start")
 tap("All controls"); shot("02_menu"); tap("All controls", 1)
-tap("AI and style"); tap("Luma Natural"); shot("03_style"); tap("AI and style", 1)
+tap("Live photo", 3); tap("Smart AI", 0.5); shot("02b_smart_live"); time.sleep(3); tap("Take photo", 1); shot("02c_live_taken"); time.sleep(14); note("live:\n" + media())
+tap("Open gallery", 5); shot("02d_gallery_live"); adb("shell", "input", "tap", "180", "400"); time.sleep(6); tap("◉ Play live", 2); shot("02e_live_playing"); time.sleep(5); shot("02f_live_over"); tap("Back", 3); tap("Back", 3)
+tap("All controls"); tap("Touch shot", 1); shot("02g_touch_on"); tap("All controls", 1); adb("shell", "input", "tap", "400", "900"); time.sleep(16); note("touch:\n" + media())
+tap("All controls"); tap("Touch shot", 1); tap("Settings", 4); shot("02h_settings"); adb("shell", "input", "swipe", "500", "1500", "500", "300"); time.sleep(2); shot("02i_owner"); adb("shell", "input", "keyevent", "4"); time.sleep(4)
+if "Reset all to Auto" in ui() or "Touch shot" in ui(): tap("All controls", 1)
+tap("Live photo", 2); tap("Smart AI", 3)
+tap("All controls"); tap("AI &amp; style"); tap("Luma Natural"); shot("03_style"); tap("Smart AI", 2); tap("Smart AI", 2); tap("All controls", 2); tap("All controls", 2)
 tap("Take photo", 15); note("style:\n" + media())
 mode("PORTRAIT"); shot("04_portrait_ai"); tap("Take photo", 20)
 tap("Depth ƒ4.2", 2); shot("04b_portrait_panel"); tap("Focus spot", 3); shot("05_portrait_spot")

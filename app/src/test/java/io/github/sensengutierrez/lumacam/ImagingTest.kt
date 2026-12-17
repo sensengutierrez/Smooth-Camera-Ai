@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import kotlin.math.abs
 
 class ImagingTest {
@@ -249,5 +250,66 @@ class ImagingTest {
         assertTrue(LensFix.lift(0.95f) > 1.6f)
         assertEquals(LensFix.diagonal(300f, 400f), 250f, 0.01f)
         assertEquals(LensFix.diagonal(300f, 300f), 250f, 0.01f)
+    }
+
+    /** Something like a photo: soft shapes, hard edges and grain. */
+    private fun scene(w: Int, h: Int, lean: Double = 0.0): ArrayPix {
+        val rnd = java.util.Random(5)
+        val c = kotlin.math.cos(Math.toRadians(lean))
+        val s = kotlin.math.sin(Math.toRadians(lean))
+        return ArrayPix(w, h, IntArray(w * h) {
+            val x = it % w - w / 2
+            val y = it / w - h / 2
+            // Turned clockwise by [lean].
+            val u = x * c + y * s
+            val v = -x * s + y * c
+            val shelf = if (Math.floorMod(v.toInt(), 170) < 12 || Math.floorMod(u.toInt(), 240) < 8) 60.0 else 150.0
+            val l = shelf + 30 * kotlin.math.sin(u / 90) * kotlin.math.cos(v / 70) + rnd.nextGaussian() * 2
+            rgb(l.toFloat(), (l * 0.9).toFloat(), (l * 0.8).toFloat())
+        })
+    }
+
+    @Test fun hiddenMarkSurvivesShrinkingAndStaysUnseen() {
+        val before = scene(2400, 1800)
+        val marked = ArrayPix(before.w, before.h, before.px.clone())
+        Mark.embed(marked, listOf(Mark.APP, Stampless.mine("secret")))
+        val most = before.px.indices.maxOf { kotlin.math.abs((before.px[it] shr 8 and 255) - (marked.px[it] shr 8 and 255)) }
+        assertTrue("change of $most", most <= 5)
+        val small = Bands.shrink(marked, 1200)
+        assertTrue(Mark.find(small, Mark.APP) > Mark.SURE)
+        assertTrue(Mark.find(small, Stampless.mine("secret")) > Mark.SURE)
+        assertTrue(Mark.find(small, Stampless.mine("guess")) < Mark.SURE)
+        assertTrue(Mark.find(Bands.shrink(before, 1200), Mark.APP) < Mark.SURE)
+    }
+
+    private object Stampless { fun mine(code: String) = "own|$code" }
+
+    @Test fun crookedLinesAreMeasured() {
+        for (a in listOf(-7.0, -2.5, 0.0, 1.2, 5.0)) assertEquals(a.toFloat(), Level.lines(scene(900, 1200, a))!!, 0.4f)
+        val rnd = java.util.Random(1)
+        val noise = ArrayPix(600, 600, IntArray(360000) { rnd.nextInt(256).let { v -> rgb(v.toFloat(), v.toFloat(), v.toFloat()) } })
+        assertEquals(null, Level.lines(noise))
+    }
+
+    @Test fun gravityDecidesWhatIsCrooked() {
+        assertEquals(3f, Level.choose(3f, null), 0f)
+        assertEquals(3.4f, Level.choose(3f, 3.4f), 0f)
+        assertEquals(0f, Level.choose(25f, 4f), 0f) // held like that on purpose
+        assertEquals(4f, Level.choose(null, 4f), 0f)
+        assertEquals(0f, Level.choose(0.1f, 6f), 0f)
+    }
+
+    @Test fun livePhotoKeepsPictureAndClip() {
+        val jpeg = byteArrayOf(-1, 0xD8.toByte(), -1, 0xE1.toByte(), 0, 8) + "Exif\u0000\u0000".toByteArray() + byteArrayOf(-1, 0xDB.toByte(), 0, 2, 7, 7, -1, 0xD9.toByte())
+        val photo = File.createTempFile("live", ".jpg").apply { writeBytes(jpeg) }
+        val clip = File.createTempFile("live", ".mp4").apply { writeBytes(ByteArray(5000) { it.toByte() }) }
+        Motion.attach(photo, clip, 1_500_000)
+        val all = photo.readBytes()
+        assertEquals("Exif", String(all, 6, 4))
+        assertTrue(String(all, Charsets.ISO_8859_1).contains("MotionPhotoPresentationTimestampUs=\"1500000\""))
+        val back = File.createTempFile("live", ".out")
+        assertTrue(Motion.extract(photo, back))
+        assertTrue(clip.readBytes().contentEquals(back.readBytes()))
+        listOf(photo, clip, back).forEach { it.delete() }
     }
 }

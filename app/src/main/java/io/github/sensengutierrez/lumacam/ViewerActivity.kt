@@ -40,6 +40,7 @@ class ViewerActivity : ComponentActivity() {
     private lateinit var browse: View
     private lateinit var compareNormal: TextView
     private lateinit var focusBtn: TextView
+    private lateinit var liveBtn: TextView
     private var normal: Bitmap? = null
     private lateinit var review: android.widget.LinearLayout
     private var before: Bitmap? = null
@@ -114,6 +115,8 @@ class ViewerActivity : ComponentActivity() {
         tools.addView(compareNormal, lp(WRAP, dp(44), margin = dp(3)))
         focusBtn = pill("◎ Focus") { openFocus() }.apply { highlight(true) }
         tools.addView(focusBtn, lp(WRAP, dp(44), margin = dp(3)))
+        liveBtn = pill("◉ Play live") { playLive() }.apply { visibility = View.GONE }
+        tools.addView(liveBtn, lp(WRAP, dp(44), margin = dp(3)))
         tools.addView(enhance, lp(WRAP, dp(44), margin = dp(3)))
         root.addView(tools, lp(MATCH, WRAP).apply { topMargin = dp(6) })
         for (v in listOf(newer, pill("Share") { share() }, pill("Delete") { confirmDelete() }, older)) {
@@ -160,6 +163,8 @@ class ViewerActivity : ComponentActivity() {
         if (index !in items.indices || busy) return
         enhance.visibility = if (items[index].video) View.GONE else View.VISIBLE
         focusBtn.visibility = enhance.visibility
+        liveBtn.visibility = if (items[index].live) View.VISIBLE else View.GONE
+        video.setOnCompletionListener(null)
         at = index
         val item = items[index]
         normal = null
@@ -179,6 +184,41 @@ class ViewerActivity : ComponentActivity() {
             video.setOnPreparedListener { video.start() }
         } else {
             io.execute { loadPhoto(item.uri) }
+        }
+    }
+
+    /** Plays the moments around a live photo once, then shows the photo again. */
+    private fun playLive() {
+        val item = items.getOrNull(at) ?: return
+        if (busy || !item.live || video.visibility == View.VISIBLE) return
+        io.execute {
+            val photo = File(cacheDir, "live_view.jpg")
+            val clip = File(cacheDir, "live_view.mp4")
+            val ok = try {
+                contentResolver.openInputStream(item.uri)?.use { input -> photo.outputStream().use { input.copyTo(it) } }
+                Motion.extract(photo, clip)
+            } catch (e: IOException) {
+                false
+            }
+            photo.delete()
+            runOnUiThread {
+                if (isDestroyed || items.getOrNull(at) != item || busy) return@runOnUiThread
+                if (!ok) {
+                    toast("This photo has no clip")
+                    return@runOnUiThread
+                }
+                video.visibility = View.VISIBLE
+                video.setVideoPath(clip.path)
+                video.setOnPreparedListener {
+                    image.visibility = View.GONE
+                    video.start()
+                }
+                video.setOnCompletionListener {
+                    video.stopPlayback()
+                    video.visibility = View.GONE
+                    image.visibility = View.VISIBLE
+                }
+            }
         }
     }
 
@@ -251,6 +291,7 @@ class ViewerActivity : ComponentActivity() {
                 image.setImageBitmap(shown)
                 enhance.visibility = View.GONE
                 focusBtn.visibility = View.GONE
+                liveBtn.visibility = View.GONE
                 compareNormal.visibility = View.GONE
                 browse.visibility = View.GONE
                 review.visibility = View.VISIBLE
@@ -286,6 +327,7 @@ class ViewerActivity : ComponentActivity() {
         image.setImageBitmap(before)
         enhance.visibility = View.VISIBLE
         focusBtn.visibility = View.VISIBLE
+        if (items.getOrNull(at)?.live == true) liveBtn.visibility = View.VISIBLE
         if (normal != null) compareNormal.visibility = View.VISIBLE
         browse.visibility = View.VISIBLE
         review.visibility = View.GONE
