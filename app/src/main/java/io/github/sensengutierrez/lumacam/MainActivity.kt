@@ -689,7 +689,7 @@ class MainActivity : ComponentActivity() {
             val speed = prefs.lapseSpeed
             val more = if (s / speed < 3) "  ·  good from ${clock(3 * speed)}" else ""
             say(String.format(Locale.US, "●  %s  →  %.1f s video%s", clock(s.toInt()), s / speed, more))
-            message.postDelayed(this, 500)
+            message.postDelayed(this, 1000)
         }
     }
 
