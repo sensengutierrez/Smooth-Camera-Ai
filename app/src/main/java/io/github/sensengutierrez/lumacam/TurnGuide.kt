@@ -66,15 +66,15 @@ class TurnGuide(context: Context) : View(context) {
         go = null
         travel = 0f
         val lean = tilt.up
-        val low = if (flat) -35f else 2f
-        val high = if (flat) 35f else 35f
+        val low = if (flat) -35f else -12f
+        val high = if (flat) 35f else 14f
         if (lean != null) turn = if (flat) Math.round(lean / 90) * 90 else 0
         val off = if (flat) tilt.lean else lean
         up = 0
         good = false
         say = when {
             tilt.down > high -> { up = 1; "Raise the phone" }
-            tilt.down < low -> { up = -1; "Tilt the phone down a little" }
+            tilt.down < low -> { up = -1; if (flat) "Tilt the phone down a little" else "Lower the phone" }
             !flat && lean != null && abs(lean) > 45 -> "Hold the phone upright, not sideways"
             off != null && abs(off) > 10 -> "Hold the phone straight"
             else -> { good = true; "Good! Press the button" }
@@ -98,6 +98,14 @@ class TurnGuide(context: Context) : View(context) {
         lastAz = p.az
         travel = travel * 0.85f + move
         if (abs(travel) > 0.03f) way = if (travel > 0) 1 else -1
+        if (p.stage > 0) {
+            good = false
+            say = if (p.stage == 1) "Now point straight up" else if (p.stage == 2) "Now point straight down" else "Done!"
+            val there = if (p.stage == 1) p.elevation > 71 else p.elevation < -68
+            if (there) { good = true; say = "Hold still…" }
+            invalidate()
+            return
+        }
         val n = p.slices.size
         val have = p.slices.count { it }
         val here = Math.floorMod((p.az / (2 * PI) * n).toInt(), n)
@@ -192,7 +200,7 @@ class TurnGuide(context: Context) : View(context) {
         text.textSize = minOf(13 * sp, 15 * d)
         text.textAlign = Paint.Align.LEFT
         val steps = if (flat) listOf("1  Hold the phone upright or across", "2  Press the button once", "3  Turn around, or go up or down", "4  Press again to finish")
-        else listOf("1  Hold upright, tilt a little down", "2  Press the button once", "3  Turn on your feet, all the way", "4  It stops by itself at 360°")
+        else listOf("1  Hold upright, look straight ahead", "2  Press, then walk around the phone", "3  Point it straight up at the sky", "4  Point it straight down")
         steps.forEachIndexed { i, s -> fit(c, s, left + 120 * d, top + (28 + 23 * i) * d, left + w - 12 * d - (left + 120 * d), PAPER) }
         status(c, (left + left + w) / 2, top + h - 17 * d)
         postInvalidateOnAnimation()
@@ -200,6 +208,7 @@ class TurnGuide(context: Context) : View(context) {
 
     private fun drawTurn(c: Canvas) {
         val p = go ?: return
+        if (p.stage > 0) return drawCap(c, p)
         val w = 250 * d
         val h = 176 * d
         val top = panel(c, w, h)
@@ -253,6 +262,38 @@ class TurnGuide(context: Context) : View(context) {
         }
         line.alpha = 255
         status(c, cx, top + h - 20 * d)
+        postInvalidateOnAnimation()
+    }
+
+    /** A phone seen from the side that has to be brought onto the arrow. */
+    private fun drawCap(c: Canvas, p: WorldShot.Progress) {
+        val w = 250 * d
+        val h = 176 * d
+        val top = panel(c, w, h)
+        val cx = wide / 2f
+        val cy = top + 70 * d
+        val r = 46 * d
+        val up = p.stage == 1
+        line.strokeWidth = 5 * d
+        line.color = 0x40FFFFFF
+        box.set(cx - r, cy - r, cx + r, cy + r)
+        c.drawArc(box, -90f, 180f, false, line)
+        // Where to go: a mark at the top or at the bottom, beating gently.
+        val beat = 1 + 0.15f * sin(SystemClock.uptimeMillis() % 800 / 800f * 2 * PI).toFloat()
+        fill.color = AMBER
+        c.drawCircle(cx, if (up) cy - r else cy + r, 8 * d * beat, fill)
+        // Where the camera looks now.
+        val a = -p.elevation * PI / 180
+        line.color = if (good) 0xFF8FE388.toInt() else PAPER
+        c.drawLine(cx, cy, cx + cos(a).toFloat() * r * 0.8f, cy + sin(a).toFloat() * r * 0.8f, line)
+        fill.color = line.color
+        c.drawCircle(cx + cos(a).toFloat() * r, cy + sin(a).toFloat() * r, 6 * d, fill)
+        text.typeface = plain
+        text.textSize = 12 * d
+        text.textAlign = Paint.Align.CENTER
+        text.color = MUTED
+        c.drawText("press to skip", cx, top + h - 6 * d, text)
+        status(c, cx, top + h - 26 * d)
         postInvalidateOnAnimation()
     }
 

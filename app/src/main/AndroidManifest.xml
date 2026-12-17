@@ -40,6 +40,10 @@
             android:name=".FocusActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false" />
+        <activity
+            android:name=".AddActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" android:screenOrientation="portrait" />
 
         <receiver android:name=".InstallReceiver" android:exported="false" />

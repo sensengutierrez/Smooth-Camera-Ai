@@ -159,6 +159,42 @@ object Studio {
         return Plane(w, h, out).blur(1)
     }
 
+    /** The subject alone on a clear ground, cut to its size, with clean colours at the rim. Null when there is nothing. */
+    fun sticker(img: ArrayPix, mask: Plane): ArrayPix? {
+        val w = img.w
+        val h = img.h
+        val cut = Portrait.Cut(img, mask)
+        val alpha = Plane(w, h, FloatArray(w * h) { cut.at(it % w, it / w, w, h, img.px[it]) })
+        var x0 = w
+        var y0 = h
+        var x1 = -1
+        var y1 = -1
+        for (i in alpha.v.indices) if (alpha.v[i] > 0.3f) {
+            x0 = minOf(x0, i % w)
+            x1 = maxOf(x1, i % w)
+            y0 = minOf(y0, i / w)
+            y1 = maxOf(y1, i / w)
+        }
+        if (x1 - x0 < 8 || y1 - y0 < 8) return null
+        val sure = Plane(w, h, FloatArray(w * h) { smooth(0.9f, 1f, alpha.v[it]) + 1e-5f })
+        val own = Array(3) { c -> Plane(w, h, FloatArray(w * h) { (img.px[it] ushr (16 - 8 * c) and 255) * sure.v[it] }) }
+        val r = maxOf(1, w / 260)
+        sure.blur(r)
+        for (p in own) p.blur(r)
+        val out = ArrayPix(x1 - x0 + 1, y1 - y0 + 1)
+        for (y in 0 until out.h) for (x in 0 until out.w) {
+            val i = (y + y0) * w + x + x0
+            val a = alpha.v[i]
+            val k = 1 - smooth(0.85f, 1f, a)
+            fun mix(s: Int, c: Int): Float {
+                val v = (img.px[i] ushr s and 255).toFloat()
+                return v + (own[c].v[i] / sure.v[i] - v) * k
+            }
+            out.px[y * out.w + x] = (rgb(mix(16, 0), mix(8, 1), mix(0, 2)) and 0xFFFFFF) or ((a * 255 + 0.5f).toInt() shl 24)
+        }
+        return out
+    }
+
     /** Puts the subject in front of [colour], with a soft shadow so that it does not float. */
     fun place(img: Pix, cut: Portrait.Cut, colour: Int) {
         val low = Bands.shrink(img, 900)

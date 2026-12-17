@@ -433,4 +433,39 @@ class ImagingTest {
         assertTrue("ground in the middle", out.px[100 * 200 + 100] and 255 < 80)
         for (i in listOf(5 * 200 + 100, 100 * 200 + 5, 195 * 200 + 100, 100 * 200 + 195)) assertTrue("sky around", out.px[i] and 255 > 180)
     }
+
+    @Test fun skyAndGroundFillTheWorld() {
+        val tx = 0.75f
+        val ty = 1f
+        // Blue grows towards the sky, red to the east.
+        fun look(r: FloatArray, dim: Float = 1f) = ArrayPix(150, 200, IntArray(30000) {
+            val x = ((it % 150 + 0.5f) / 150 - 0.5f) * 2 * tx
+            val y = (0.5f - (it / 150 + 0.5f) / 200) * 2 * ty
+            val d = FloatArray(3) { k -> r[k * 3] * x + r[k * 3 + 1] * y - r[k * 3 + 2] }
+            val l = kotlin.math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+            rgb((128 + 70 * d[0] / l) * dim, 100f * dim, (128 + 90 * d[2] / l) * dim)
+        })
+        val s = Sweep(tx, ty, 720)
+        for (i in 0 until 72) phone(i * 5.0, 0.0, 0.0).let { s.add(look(it), it) }
+        phone(0.0, 89.0, 0.0).let { s.cap(look(it, 0.85f), it) }
+        phone(0.0, -89.0, 0.0).let { s.cap(look(it), it) }
+        val p = s.finish()
+        fun at(az: Int, el: Int) = p.px[(90 - el) * p.h / 180 * p.w + az * p.w / 360]
+        for (el in listOf(85, 70, 55, 0, -55, -70, -85)) for (az in listOf(10, 100, 190, 280)) {
+            val want = 128 + 90 * kotlin.math.sin(Math.toRadians(el.toDouble()))
+            assertEquals("blue at $az,$el", want, (at(az, el) and 255).toDouble(), 16.0)
+            val east = 128 + 70 * kotlin.math.cos(Math.toRadians(el.toDouble())) * kotlin.math.sin(Math.toRadians(az.toDouble()))
+            assertEquals("red at $az,$el", east, (at(az, el) shr 16 and 255).toDouble(), 18.0)
+        }
+    }
+
+    @Test fun stickerKeepsOnlyTheSubject() {
+        val w = 300
+        val img = ArrayPix(w, w, IntArray(w * w) { if (it % w in 100..200 && it / w in 60..240) rgb(30f, 120f, 130f) else rgb(150f, 110f, 80f) })
+        val mask = Plane(w, w, FloatArray(w * w) { if (it % w in 100..200 && it / w in 60..240) 1f else 0f })
+        val s = Studio.sticker(img, mask)!!
+        assertTrue("${s.w} x ${s.h}", s.w in 95..110 && s.h in 175..190)
+        assertEquals(255, s.px[s.h / 2 * s.w + s.w / 2] ushr 24)
+        assertEquals(120, s.px[s.h / 2 * s.w + s.w / 2] shr 8 and 255)
+    }
 }

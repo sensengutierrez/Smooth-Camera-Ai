@@ -54,6 +54,97 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
         frames++
     }
 
+    /**
+     * Adds one picture of the sky or of the ground to a finished circle. What the circle has seen stays; the new frame
+     * fills what lies beyond it, matched in direction and brightness where the two overlap.
+     */
+    fun cap(frame: ArrayPix, r: FloatArray) {
+        val up = elevation(r) > 0
+        val out = FloatArray(2)
+        // Per column, the last row that the circle has seen on this side.
+        val rim = IntArray(w) { x ->
+            var y = if (up) 0 else h - 1
+            val step = if (up) 1 else -1
+            while (y in 0 until h && weight[y * w + x] <= 0f) y += step
+            y
+        }
+        val pts = ArrayList<FloatArray>()
+        for (x in 0 until w step maxOf(1, w / 240)) for (d in 1..26 step 5) {
+            val y = rim[x] + (if (up) d else -d) * h / 360
+            if (y in 0 until h && weight[y * w + x] > 0f) pts += floatArrayOf(azOf(x), elOf(y), luma(px[y * w + x]), (y * w + x).toFloat())
+        }
+        fun cost(da: Float, de: Float): Float {
+            var sum = 0f
+            var bias = 0f
+            var n = 0
+            val diff = FloatArray(pts.size)
+            for (p in pts) {
+                if (!project(r, p[0] - da, p[1] - de, out)) continue
+                val d = luma(sample(frame, out[0], out[1])) - p[2]
+                diff[n++] = d
+                bias += d
+            }
+            if (n < 40) return Float.MAX_VALUE
+            bias /= n
+            for (i in 0 until n) sum += minOf(abs(diff[i] - bias), 0.25f)
+            return sum / n
+        }
+        var turn = fixAz
+        var tip = fixEl
+        val start = cost(turn, tip)
+        if (start < Float.MAX_VALUE) {
+            var best = start
+            var bestA = turn
+            var bestE = tip
+            for (step in floatArrayOf(3f, 1f, 0.3f)) {
+                val a0 = bestA
+                val e0 = bestE
+                for (i in -4..4) for (j in -2..2) {
+                    val c = cost(a0 + i * step * RAD, e0 + j * step * RAD)
+                    if (c < best) {
+                        best = c
+                        bestA = a0 + i * step * RAD
+                        bestE = e0 + j * step * RAD
+                    }
+                }
+            }
+            if (best < start * 0.93f) {
+                turn = bestA
+                tip = bestE
+            }
+        }
+        // The light of the two where they overlap.
+        val mine = FloatArray(3)
+        val theirs = FloatArray(3)
+        var n = 0
+        for (p in pts) if (project(r, p[0] - turn, p[1] - tip, out)) {
+            val a = sample(frame, out[0], out[1])
+            val b = px[p[3].toInt()]
+            for (c in 0..2) {
+                mine[c] += (a ushr (16 - 8 * c) and 255).toFloat()
+                theirs[c] += (b ushr (16 - 8 * c) and 255).toFloat()
+            }
+            n++
+        }
+        val gain = FloatArray(3) { if (n < 40) 1f else ((theirs[it] + 1) / (mine[it] + 1)).coerceIn(0.7f, 1.4f) }
+        val fade = h / 36
+        for (x in 0 until w) {
+            val end = rim[x] + if (up) fade else -fade
+            val rows = if (up) 0..minOf(h - 1, end) else maxOf(0, end)..h - 1
+            for (y in rows) {
+                if (!project(r, azOf(x) - turn, elOf(y) - tip, out)) continue
+                val edge = smooth(0f, 0.06f, minOf(minOf(out[1], 1 - out[1]), minOf(out[0], 1 - out[0])) - 0.01f)
+                val beyond = if (up) rim[x] - y else y - rim[x]
+                val k = if (beyond > 0) 1f else smooth(-fade.toFloat(), 0f, beyond.toFloat()) * edge
+                val q = sample(frame, out[0], out[1])
+                val i = y * w + x
+                val lit = rgb((q ushr 16 and 255) * gain[0], (q ushr 8 and 255) * gain[1], (q and 255) * gain[2])
+                px[i] = if (beyond > 0) lit else mix(px[i], lit, k)
+                weight[i] = maxOf(weight[i], 1e-3f)
+            }
+        }
+    }
+
     /** Share of the circle that is covered. */
     fun covered() = done.count { it } / w.toFloat()
 
@@ -130,9 +221,48 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
     fun finish(): ArrayPix {
         val seen = BooleanArray(w * h) { weight[it] > 0f }
         borrow(seen)
+        bridge(seen)
         fill(seen, fromTop = true)
         fill(seen, fromTop = false)
         return ArrayPix(w, h, px)
+    }
+
+    /** Closes the strip that can stay open between the circle and a picture of the sky or ground. */
+    private fun bridge(seen: BooleanArray) {
+        fun near(x: Int, y: Int, step: Int): Int {
+            var r = 0
+            var g = 0
+            var b = 0
+            var n = 0
+            for (dx in -3..3) for (k in 1..5) {
+                val yy = y + k * step
+                val i = yy * w + Math.floorMod(x + dx * 2, w)
+                if (yy !in 0 until h || !seen[i]) continue
+                r += px[i] ushr 16 and 255
+                g += px[i] ushr 8 and 255
+                b += px[i] and 255
+                n++
+            }
+            return if (n == 0) px[(y + step).coerceIn(0, h - 1) * w + x] else rgb(r / n.toFloat(), g / n.toFloat(), b / n.toFloat())
+        }
+        val added = ArrayList<Int>()
+        for (x in 0 until w) {
+            var y = 0
+            while (y < h && !seen[y * w + x]) y++
+            while (y < h) {
+                while (y < h && seen[y * w + x]) y++
+                val from = y
+                while (y < h && !seen[y * w + x]) y++
+                if (y >= h) break
+                val a = near(x, from, -1)
+                val b = near(x, y - 1, 1)
+                for (k in from until y) {
+                    px[k * w + x] = mix(a, b, smooth(0f, 1f, (k - from + 1f) / (y - from + 1f)))
+                    added += k * w + x
+                }
+            }
+        }
+        for (i in added) seen[i] = true
     }
 
     private fun borrow(seen: BooleanArray) {
