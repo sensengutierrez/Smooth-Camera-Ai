@@ -387,7 +387,7 @@ class MeActivity : ComponentActivity() {
             s.add(pix, phone)
         }
         val down = Math.toDegrees(angle.toDouble())
-        val done = down < -47 || (feet >= 3 && down < -22 && s.highest - s.lowest > 0.35f) || since > 25
+        val done = down < -47 || (feet >= 3 && down < -36) || since > 25
         runOnUiThread {
             if (strip !== s || isDestroyed) return@runOnUiThread
             if (done) return@runOnUiThread endTilt()
