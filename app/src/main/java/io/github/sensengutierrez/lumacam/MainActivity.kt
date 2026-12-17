@@ -187,6 +187,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var guide: TurnGuide
     private lateinit var voice: Voice
     private lateinit var voiceBtn: TextView
+    private lateinit var firstBtn: TextView
     private val tilt by lazy { Tilt(this) { showLevel() } }
     private lateinit var optionRow: LinearLayout
     private lateinit var modeScroll: HorizontalScrollView
@@ -204,6 +205,16 @@ class MainActivity : ComponentActivity() {
 
     private val askPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (hasCamera()) startCamera() else showPermissionHelp()
+    }
+    /** The person who goes into the next world. */
+    private var figure: Figure? = null
+    private val firstMe = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val data = r.data ?: return@registerForActivityResult
+        if (mode != Mode.WORLD) return@registerForActivityResult
+        figure = if (data.getBooleanExtra("figure", false)) Figure.latest else null
+        Figure.latest = null
+        guide.auto = true
+        voice.tell("Now the world. Hold the phone upright.")
     }
     private val pickLut = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importLut(uri)
@@ -278,6 +289,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         refreshLuts() // picks up files dropped into the folder, or a folder changed in Settings
         refreshThumb()
+        syncUi()
         if (provider != null) {
             val changed = videoMode && (boundUhd != prefs.uhdVideo || boundStabilize != prefs.stabilize)
             if ((changed || (mode == Mode.SLOW && slow == null)) && !rolling) bind()
@@ -866,6 +878,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startWorld() {
+        if (mode == Mode.WORLD && prefs.selfieFirst && figure == null && !guide.auto) {
+            if (developing > 0) toast("Still working on the last photo")
+            else firstMe.launch(Intent(this, MeActivity::class.java).putExtra("first", true))
+            return
+        }
+        guide.auto = false
         val cam = camera ?: return
         if (developing > 0) {
             toast("Still working on the last photo")
@@ -915,11 +933,14 @@ class MainActivity : ComponentActivity() {
             say(null)
         }
         val flat = worldFlat
+        val me = figure
+        figure = null
         shot.stop { sphere ->
+            var mine: Uri? = null
             var problem: String? = if (sphere == null) (if (flat) "Turn a little further for a panorama" else "Turn further around to make a world") else null
             if (keep && sphere != null) try {
                 if (flat) PhotoSaver.savePanorama(applicationContext, sphere, recipe)
-                else PhotoSaver.saveWorld(applicationContext, sphere, shot.front, recipe)
+                else mine = PhotoSaver.saveWorld(applicationContext, sphere, shot.front, recipe, me)
             } catch (e: Throwable) {
                 Log.e(TAG, "world", e)
                 problem = "This was not saved: ${e.message}"
@@ -929,7 +950,13 @@ class MainActivity : ComponentActivity() {
                 developing--
                 say(null)
                 toast(problem ?: if (flat) "Panorama saved" else "Saved as planet, tunnel and panorama")
-                if (mode.turns) voice.tell(problem ?: if (flat) "Panorama saved" else "Your world is ready. Open it and tap Add me.")
+                val made = mine
+                if (made != null && world == null && !rolling && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                    voice.tell("Done! This is you in your world.")
+                    message.postDelayed({
+                        if (!isDestroyed) startActivity(Intent(this, ViewerActivity::class.java).putExtra("uri", made.toString()))
+                    }, if (prefs.voice > 0) 1800 else 0)
+                } else if (mode.turns) voice.tell(problem ?: if (flat) "Panorama saved" else "Your world is ready. Open it and tap Add me.")
                 refreshThumb()
             }
         }
@@ -1007,12 +1034,21 @@ class MainActivity : ComponentActivity() {
         if (!on && guide.visibility == View.VISIBLE && !mode.turns) voice.hush()
         guide.visibility = if (on) View.VISIBLE else View.GONE
         voiceBtn.visibility = guide.visibility
+        firstBtn.visibility = if (before && mode == Mode.WORLD) View.VISIBLE else View.GONE
+        val first = if (figure != null) "You are in ✓" else "Selfie first: " + onOff(prefs.selfieFirst)
+        if (firstBtn.text.toString() != first) firstBtn.text = first
         if (on) {
             val text = if (prefs.voice > 0 && voice.silent) "Volume is off" else "Voice: ${Voice.NAMES[prefs.voice]}"
             if (voiceBtn.text.toString() != text) voiceBtn.text = text
         }
         guide.raised = if (mode == Mode.PANO && world == null) dp(70) else dp(8)
-        if (before) guide.prepare(mode == Mode.PANO, tilt)
+        if (before) {
+            guide.prepare(mode == Mode.PANO, tilt)
+            // After the selfie nobody has to press again.
+            if (guide.auto && mode == Mode.WORLD && guide.goodSince > 0 && camera != null &&
+                android.os.SystemClock.elapsedRealtime() - guide.goodSince > 2600 && framesSeen > 5 && countdown == 0
+            ) startWorld()
+        }
     }
 
     private fun showLevel() {
@@ -1929,7 +1965,7 @@ class MainActivity : ComponentActivity() {
             Triple("Lens FX", R.drawable.ic_planet) { showPanel(Panel.FX) },
             Triple("Pro", R.drawable.ic_pro) { showPanel(Panel.PRO) },
             Triple("Touch shot", R.drawable.ic_touch) { prefs.touchShoot = !prefs.touchShoot; syncUi() },
-            Triple("Watermark", R.drawable.ic_watermark) { prefs.watermark = (prefs.watermark + 1) % 4; syncUi() },
+            Triple("Watermark", R.drawable.ic_watermark) { startActivity(Intent(this, WatermarkActivity::class.java)) },
             Triple("Grid", R.drawable.ic_grid) { prefs.grid = !prefs.grid; syncUi() },
             Triple("Level", R.drawable.ic_level) { prefs.level = !prefs.level; showLevel(); syncUi() },
             Triple("4K video", R.drawable.ic_quality) { prefs.uhdVideo = !prefs.uhdVideo; rebindVideo() },
@@ -2043,7 +2079,15 @@ class MainActivity : ComponentActivity() {
             if (prefs.voice > 0) voice.showVolume()
             showGuide()
         }.apply { visibility = View.GONE }
-        frame.addView(voiceBtn, FrameLayout.LayoutParams(WRAP, dp(44), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(10), dp(10), 0) })
+        firstBtn = pill("") {
+            if (figure != null) figure = null else prefs.selfieFirst = !prefs.selfieFirst
+            guide.auto = false
+            showGuide()
+        }.apply { visibility = View.GONE }
+        val pills = column().apply { gravity = Gravity.END }
+        pills.addView(voiceBtn, lp(WRAP, dp(44)))
+        pills.addView(firstBtn, lp(WRAP, dp(44)).apply { topMargin = dp(8) })
+        frame.addView(pills, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(10), dp(10), 0) })
         frame.addView(big, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(frame, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(controls, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -2240,6 +2284,8 @@ class MainActivity : ComponentActivity() {
         if (next == Mode.MACRO) zoom = if (macroChoice() == null) 2f else 1f
         else if (mode == Mode.MACRO) zoom = 1f
         mode = next
+        guide.auto = false
+        figure = null
         if (developing == 0) say(null)
         picked = false
         processor.setPick(null, null)

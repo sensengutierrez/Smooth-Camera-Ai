@@ -527,4 +527,63 @@ class ImagingTest {
         val half = Plane(w, h, FloatArray(w * h) { if (inBody(it % w, it / w) && it / w < 160) 1f else 0f })
         assertEquals(1f, Studio.unstick(cut, half).v[240 * w + 100], 0.01f)
     }
+
+    @Test fun theGlobeMatchesTheRolledPicture() {
+        // One red spot in the panorama must show where the globe says.
+        val w = 720
+        for (tunnel in listOf(false, true)) for ((az, el) in listOf(0 to 10, 40 to -20, 300 to 25)) {
+            val pano = ArrayPix(w, 360, IntArray(w * 360) {
+                val dx = Math.floorMod(it % w - az * 2 + 360, 720) - 360
+                val dy = it / w - (90 - el) * 2
+                if (dx * dx + dy * dy < 40) rgb(255f, 0f, 0f) else rgb(0f, 0f, 0f)
+            })
+            val out = ArrayPix(200, 250)
+            Sweep.roll(pano, out, 0f, tunnel)
+            var x = 0.0
+            var y = 0.0
+            var n = 0
+            for (i in out.px.indices) if (out.px[i] shr 16 and 255 > 90) { x += i % 200; y += i / 200; n++ }
+            val at = FloatArray(2)
+            val globe = Globe(200, 250, tunnel)
+            globe.spot(Math.toRadians(az.toDouble()).toFloat(), Math.toRadians(el.toDouble()).toFloat(), at, 0)
+            assertTrue("$tunnel $az $el: $n", n > 0)
+            assertEquals(at[0].toDouble(), x / n + 0.5, 1.5)
+            assertEquals(at[1].toDouble(), y / n + 0.5, 1.5)
+            assertEquals(el.toDouble(), Math.toDegrees(globe.direction(at[0], at[1])[1].toDouble()), 0.5)
+        }
+    }
+
+    @Test fun cutOffBodiesRunOnToTheGround() {
+        val w = 300
+        val h = 400
+        fun figure(y1: Int, x0: Int) = Figure.of(ArrayPix(200, y1 - 60, IntArray(200 * (y1 - 60)) { rgb(40f, 90f, 160f) }), x0, 60, w, h, FloatArray(3))
+        val half = figure(400, 50)
+        assertTrue(half.tail && half.cropped)
+        val under = half.px.px[(half.px.h * 80 / 100) * 200 + 100]
+        assertTrue("the shirt goes on", under ushr 24 > 200 && (under and 255) in 110..165)
+        assertTrue("and ends", half.px.px[(half.px.h - 1) * 200 + 100] ushr 24 < 10)
+        val whole = figure(340, 50)
+        assertTrue(!whole.tail && !whole.cropped)
+        val side = figure(340, 0)
+        assertTrue(side.cropped && side.px.px[100 * 200] ushr 24 < 10 && side.px.px[100 * 200 + 199] ushr 24 == 255)
+        // Upright at the top of a planet, and at the bottom of a tunnel.
+        for (tunnel in listOf(false, true)) {
+            val net = whole.net(Globe(2160, 2700, tunnel), whole.pose(tunnel))
+            val c = Figure.COLS / 2
+            val last = whole.rows * (Figure.COLS + 1) + c
+            assertTrue("head above feet", net[2 * c + 1] < net[2 * last + 1])
+            assertEquals(1080f, net[2 * c], 20f)
+            assertTrue(if (tunnel) net[2 * c + 1] > 1350 else net[2 * last + 1] < 1350)
+        }
+    }
+
+    @Test fun theFloorIsNoPartOfAPerson() {
+        val w = 120
+        val person = Plane(w, 160, FloatArray(w * 160) { if (it % w in 40..80 && it / w in 30..159) 1f else 0f })
+        val floor = Plane(w, 160, FloatArray(w * 160) { if (person.v[it] > 0 || it / w > 90) 1f else 0f })
+        val out = Studio.only(floor, person)
+        assertTrue(out.v[140 * w + 10] < 0.1f && out.v[140 * w + 60] > 0.9f)
+        val scrap = Plane(w, 160, person.v.clone()).also { for (i in 100..110) for (x in 100..110) it.v[i * w + x] = 1f }
+        assertTrue(Studio.only(scrap, person).v[105 * w + 105] < 0.1f)
+    }
 }

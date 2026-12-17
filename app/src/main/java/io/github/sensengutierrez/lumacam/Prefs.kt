@@ -135,6 +135,14 @@ class Prefs(context: Context) {
     var voice: Int
         get() = p.getInt("voice", 1).coerceIn(0, 2)
         set(v) = p.edit { putInt("voice", v) }
+    /** WORLD begins with a selfie and puts the person into it at the end. */
+    var selfieFirst: Boolean
+        get() = p.getBoolean("selfie_first", true)
+        set(v) = p.edit { putBoolean("selfie_first", v) }
+    /** The design of the visible watermark, as numbers into the lists of [Stamp]. */
+    var markLook: Stamp.Look
+        get() = Stamp.Look.parse(p.getString("mark_look", null))
+        set(v) = p.edit { putString("mark_look", v.toString()) }
     /** "Add me" photos are taken with the phone on a stick. */
     var stick: Boolean
         get() = p.getBoolean("stick", false)

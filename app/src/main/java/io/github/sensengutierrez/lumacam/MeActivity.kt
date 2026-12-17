@@ -57,11 +57,15 @@ class MeActivity : ComponentActivity() {
     private lateinit var turned: OrientationEventListener
     private var provider: ProcessCameraProvider? = null
     private var capture: ImageCapture? = null
+    private var bound = emptyArray<androidx.camera.core.UseCase>()
     private var selfie = true
     private var held = Surface.ROTATION_0
 
     /** Waiting for the person to stand well; only without a stick. */
     private var armedAt = 0L
+
+    /** The world is taken after this; the person is cut out here already, so that a failure shows in time. */
+    private val first by lazy { intent.getBooleanExtra("first", false) }
     private var fineSince = 0L
     private var count = 0
     private var taking = false
@@ -94,7 +98,11 @@ class MeActivity : ComponentActivity() {
             }
         }
         top.addView(voiceBtn, lp(WRAP, dp(44), margin = dp(3)))
-        top.addView(pill("Gallery") { setResult(RESULT_OK, Intent().putExtra("gallery", true)); finish() }, lp(WRAP, dp(44), margin = dp(3)))
+        top.addView(
+            if (first) pill("Skip selfie") { setResult(RESULT_OK, Intent().putExtra("skip", true)); finish() }
+            else pill("Gallery") { setResult(RESULT_OK, Intent().putExtra("gallery", true)); finish() },
+            lp(WRAP, dp(44), margin = dp(3)),
+        )
         root.addView(top, lp(MATCH, WRAP))
 
         val stage = FrameLayout(this)
@@ -140,7 +148,7 @@ class MeActivity : ComponentActivity() {
                 capture?.targetRotation = held
             }
         }
-        io.execute {
+        if (first) world.visibility = View.GONE else io.execute {
             val small = try {
                 val uri = Uri.parse(intent.getStringExtra("uri"))
                 ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { d, i, _ ->
@@ -203,8 +211,10 @@ class MeActivity : ComponentActivity() {
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).setOutputImageRotationEnabled(true).build()
         frames.setAnalyzer(io, ::look)
         try {
-            p.unbindAll()
-            p.bindToLifecycle(this, lens, preview, photo, frames)
+            // Only its own: the provider is shared with the main screen, whose camera has to come back afterwards.
+            p.unbind(*bound)
+            bound = arrayOf(preview, photo, frames)
+            p.bindToLifecycle(this, lens, *bound)
             capture = photo
         } catch (e: Exception) {
             Log.e("LumaCam", "me", e)
@@ -232,7 +242,7 @@ class MeActivity : ComponentActivity() {
         buf.rewind()
         finder.find(buf, w, h, false, LATER) { mask ->
             val stand = mask?.let { Stand.of(it) }
-            val cut = if (mask == null || stand == null) null else try {
+            val cut = if (mask == null || stand == null || first) null else try {
                 val x0 = (stand.left * w).toInt()
                 val y0 = (stand.top * h).toInt()
                 val cw = ((stand.right - stand.left) * w).toInt().coerceIn(1, w - x0)
@@ -243,15 +253,18 @@ class MeActivity : ComponentActivity() {
                     val a = smooth(0.35f, 0.75f, mask.at(x0 + i % cw, y0 + i / cw, w, h))
                     px[i] = px[i] and 0xFFFFFF or ((a * 255).toInt() shl 24)
                 }
-                Bitmap.createBitmap(px, cw, ch, Bitmap.Config.ARGB_8888)
+                Cutter.Sticker(Figure.of(ArrayPix(cw, ch, px), x0, y0, w, h, FloatArray(3)))
             } catch (e: RuntimeException) {
                 null
             }
             bmp.recycle()
             runOnUiThread {
                 looking = false
-                if (isDestroyed || taking) return@runOnUiThread
-                world.live(cut, stand?.cropped == true)
+                if (isDestroyed || taking) {
+                    cut?.recycle()
+                    return@runOnUiThread
+                }
+                if (!first) world.live(cut)
                 follow(stand)
             }
         }
@@ -330,6 +343,7 @@ class MeActivity : ComponentActivity() {
                 override fun onImageSaved(r: ImageCapture.OutputFileResults) {
                     voice.tell("Got it!")
                     status.text = "Got it!"
+                    if (first) return cutOut(Uri.fromFile(file))
                     setResult(RESULT_OK, Intent().putExtra("photo", Uri.fromFile(file).toString()).putExtra("stick", prefs.stick))
                     // The voice would be cut off in the middle of it.
                     big.postDelayed({ finish() }, if (prefs.voice > 0) 700 else 0)
@@ -344,6 +358,34 @@ class MeActivity : ComponentActivity() {
                 }
             },
         )
+    }
+
+    private fun cutOut(photo: Uri) {
+        status.text = "Cutting you out…"
+        val stick = prefs.stick
+        io.execute {
+            val figure = try {
+                Cutter.figure(applicationContext, photo, me = true, stick = stick, longest = 1500)
+            } catch (e: Throwable) {
+                Log.e("LumaCam", "me", e)
+                null
+            }
+            File(cacheDir, "me.jpg").delete()
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (figure == null) {
+                    taking = false
+                    shutter.isEnabled = true
+                    showWay()
+                    status.text = "Nobody found. Try again with more light."
+                    voice.tell("Nobody found. Try again with more light.")
+                    return@runOnUiThread
+                }
+                Figure.latest = figure
+                setResult(RESULT_OK, Intent().putExtra("figure", true))
+                finish()
+            }
+        }
     }
 
     /** Sticks with a button send one of these keys. */
@@ -372,7 +414,7 @@ class MeActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         voice.close()
-        provider?.unbindAll()
+        provider?.unbind(*bound)
         finder.close()
         io.shutdown()
     }

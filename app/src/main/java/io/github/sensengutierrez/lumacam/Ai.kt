@@ -58,9 +58,10 @@ object Ai {
     /** A person who takes a picture of themselves, without the [stick] that holds the phone. */
     fun whole(img: Bitmap, stick: Boolean): Plane? {
         if (pretend) return oval(384, 384 * img.height / img.width)
-        val found = find(img) ?: return null
-        if (!stick) return found
-        return Studio.unstick(found, person(scaled(img, 0, 0, img.width, img.height, 768)) ?: return found)
+        val found = find(img)
+        val person = person(scaled(img, 0, 0, img.width, img.height, 768)) ?: return found
+        val mask = Studio.only(found, person)
+        return if (stick) Studio.unstick(mask, person) else mask
     }
 
     /** Emulators do not get the subject finder; their tests make do with an oval in the middle. */

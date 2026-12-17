@@ -4,9 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
-import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.net.Uri
@@ -73,7 +71,7 @@ class AddActivity : ComponentActivity() {
         setContentView(root)
         io.execute {
             val bmp = try {
-                open(uri, 2700)
+                Cutter.open(applicationContext, uri, 2700)
             } catch (e: Throwable) {
                 null
             }
@@ -91,26 +89,13 @@ class AddActivity : ComponentActivity() {
         }
     }
 
-    private fun open(uri: Uri, longest: Int): Bitmap =
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { d, i, _ ->
-            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            d.isMutableRequired = true
-            val k = longest.toFloat() / maxOf(i.size.width, i.size.height)
-            if (k < 1) d.setTargetSize((i.size.width * k).toInt(), (i.size.height * k).toInt())
-        }
+    private fun name() = intent.getStringExtra("name") ?: ""
 
     private fun cutOut(uri: Uri, me: Boolean, stick: Boolean = false) {
         status.text = "Cutting out…"
         io.execute {
-            var cropped = false
             val cut = try {
-                val photo = open(uri, 2000)
-                val mask = if (me) Ai.whole(photo, stick) else Ai.subject(photo)
-                cropped = mask?.let { Stand.of(it) }?.cropped == true
-                val pix = ArrayPix(photo.width, photo.height)
-                BitmapPix(photo).read(0, photo.height, pix.px)
-                photo.recycle()
-                mask?.let { Studio.sticker(pix, it) }?.let { Bitmap.createBitmap(it.px, it.w, it.h, Bitmap.Config.ARGB_8888) }
+                Cutter.figure(applicationContext, uri, me, stick, if (Cutter.tunnel(name()) != null) 1500 else 2000)?.let { Cutter.Sticker(it) }
             } catch (e: Throwable) {
                 android.util.Log.w("LumaCam", "add", e)
                 null
@@ -122,8 +107,8 @@ class AddActivity : ComponentActivity() {
                     status.text = "Nobody found. Try again with more light."
                     return@runOnUiThread
                 }
-                board.put(cut, cropped)
-                status.text = "One finger moves, two fingers size and turn"
+                board.put(cut)
+                status.text = if (Cutter.tunnel(name()) != null) "Drag around the world, pinch for size" else "One finger moves, two fingers size and turn"
             }
         }
     }
@@ -162,21 +147,24 @@ class AddActivity : ComponentActivity() {
         io.shutdown()
     }
 
-    /** The picture with the cut-out on it. The cut-out's place is kept in pixels of the picture. */
+    /**
+     * The picture with the person in it. In a planet or a tunnel they are bent with the world and moved around it; in other
+     * pictures their place is kept in pixels of the picture.
+     */
     class Board(context: Context) : View(context) {
-        var sticker: Bitmap? = null
+        var sticker: Cutter.Sticker? = null
             private set
         private var base: Bitmap? = null
-        private var name = ""
-        private var shadow: Bitmap? = null
-        private val shadowAt = IntArray(2)
+        private var mean = FloatArray(3)
+        private var globe: Globe? = null
+        private var pose = Pose(0f, 0f, 1f)
         private var x = 0f
         private var y = 0f
         private var size = 1f
         private var turn = 0f
         private var mirror = false
+        private var quick = false
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        private val dark = Paint(Paint.FILTER_BITMAP_FLAG).apply { color = 0xFF000000.toInt(); alpha = 90 }
 
         init {
             contentDescription = "Place the cut-out"
@@ -184,42 +172,51 @@ class AddActivity : ComponentActivity() {
 
         fun setBase(b: Bitmap, title: String) {
             base = b
-            name = title
+            mean = Cutter.mean(b)
+            globe = Cutter.tunnel(title)?.let { Globe(b.width, b.height, it) }
             invalidate()
         }
 
         /** A quick look while the camera runs; null takes the person away. */
-        fun live(cut: Bitmap?, cropped: Boolean) {
+        fun live(next: Cutter.Sticker?) {
+            quick = true
+            show(next)
+        }
+
+        fun put(next: Cutter.Sticker) {
+            quick = false
+            mirror = false
+            show(next)
+        }
+
+        private fun show(next: Cutter.Sticker?) {
             val old = sticker
-            sticker = cut.takeIf { base != null }
-            if (sticker != null) seat(cropped)
+            sticker = next.takeIf { base != null }
+            sticker?.let {
+                it.suit(mean)
+                seat(it.figure)
+            }
             invalidate()
             old?.recycle()
         }
 
-        fun put(cut: Bitmap, cropped: Boolean) {
-            if (base == null) return
-            sticker = cut
-            shadow = cut.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(cut.height / 28f, BlurMaskFilter.Blur.NORMAL) }, shadowAt)
-            mirror = false
-            seat(cropped)
-            invalidate()
-        }
-
-        private fun seat(cropped: Boolean) {
+        private fun seat(f: Figure) {
             val b = base ?: return
-            val cut = sticker ?: return
-            turn = 0f
-            x = b.width / 2f
-            if (cropped) {
-                // Half a person would float; they look up from the lower edge, as if they held the camera.
-                size = minOf(b.height * 0.5f / cut.height, b.width * 0.8f / cut.width)
-                y = b.height - cut.height * size / 2 + 1
+            val on = globe
+            if (on != null) {
+                pose = f.pose(on.tunnel)
                 return
             }
-            size = b.height * (if (name.contains("_planet")) 0.27f else 0.34f) / cut.height
-            // On a planet they stand on top of it; elsewhere near the lower edge.
-            y = if (name.contains("_planet")) b.height / 2f - b.width * 0.22f - cut.height * size / 2 else b.height * 0.94f - cut.height * size / 2
+            turn = 0f
+            x = b.width / 2f
+            if (f.cropped) {
+                // Half a person would float; they look up from the lower edge, as if they held the camera.
+                size = minOf(b.height * 0.5f / f.px.h, b.width * 0.8f / f.px.w)
+                y = b.height - f.px.h * size / 2 + 1
+                return
+            }
+            size = b.height * 0.34f / f.px.h
+            y = b.height * 0.94f - f.px.h * size / 2
         }
 
         fun flip() {
@@ -228,7 +225,7 @@ class AddActivity : ComponentActivity() {
         }
 
         private fun place(): Matrix = Matrix().apply {
-            val s = sticker!!
+            val s = sticker!!.bmp
             postTranslate(-s.width / 2f, -s.height / 2f)
             postScale(if (mirror) -size else size, size)
             postRotate(turn)
@@ -237,14 +234,17 @@ class AddActivity : ComponentActivity() {
 
         private fun paintOn(c: Canvas) {
             val s = sticker ?: return
-            val m = place()
-            shadow?.let {
-                val under = Matrix().apply { setTranslate(shadowAt[0].toFloat(), shadowAt[1].toFloat()) }
-                under.postConcat(m)
-                under.postTranslate(s.height * size * 0.012f, s.height * size * 0.02f)
-                c.drawBitmap(it, under, dark)
+            val on = globe ?: return s.paintFlat(c, place(), size)
+            c.save()
+            if (mirror) {
+                // About the line from the centre through the person.
+                val a = Math.toDegrees(pose.az.toDouble()).toFloat() * if (on.tunnel) -1 else 1
+                c.rotate(a, on.w / 2f, on.h / 2f)
+                c.scale(-1f, 1f, on.w / 2f, on.h / 2f)
+                c.rotate(-a, on.w / 2f, on.h / 2f)
             }
-            c.drawBitmap(s, m, paint)
+            s.paintInto(c, on, pose, shade = !quick)
+            c.restore()
         }
 
         fun render(): Bitmap? {
@@ -272,20 +272,41 @@ class AddActivity : ComponentActivity() {
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(e: MotionEvent): Boolean {
+            val b = base ?: return true
             if (sticker == null) return true
             val up = if (e.actionMasked == MotionEvent.ACTION_POINTER_UP) e.actionIndex else -1
             val on = (0 until e.pointerCount).filter { it != up }.take(2)
-            val mx = on.map { e.getX(it) }.average().toFloat()
-            val my = on.map { e.getY(it) }.average().toFloat()
+            if (on.isEmpty()) return true
+            val k = scale()
+            val mx = (on.map { e.getX(it) }.average().toFloat() - (width - b.width * k) / 2) / k
+            val my = (on.map { e.getY(it) }.average().toFloat() - (height - b.height * k) / 2) / k
             val gap = if (on.size < 2) 0f else hypot(e.getX(on[1]) - e.getX(on[0]), e.getY(on[1]) - e.getY(on[0]))
             val angle = if (on.size < 2) 0f else Math.toDegrees(atan2(e.getY(on[1]) - e.getY(on[0]), e.getX(on[1]) - e.getX(on[0])).toDouble()).toFloat()
             if (e.actionMasked == MotionEvent.ACTION_MOVE && on.size == fingers) {
-                val k = scale()
-                x += (mx - lastX) / k
-                y += (my - lastY) / k
-                if (on.size == 2 && lastGap > 20) {
-                    size = (size * gap / lastGap).coerceIn(0.03f, 8f)
-                    turn += angle - lastAngle
+                val ball = globe
+                val two = on.size == 2 && lastGap > 20
+                var more = angle - lastAngle
+                if (more > 180) more -= 360
+                if (more < -180) more += 360
+                if (ball == null) {
+                    x += mx - lastX
+                    y += my - lastY
+                    if (two) {
+                        size = (size * gap / lastGap).coerceIn(0.03f, 8f)
+                        turn += more
+                    }
+                } else {
+                    // Close to the centre a small step would turn the whole world.
+                    if (ball.fromCentre(mx, my) > 0.1f && ball.fromCentre(lastX, lastY) > 0.1f) {
+                        val from = ball.direction(lastX, lastY)
+                        val to = ball.direction(mx, my)
+                        pose.az += to[0] - from[0]
+                        pose.top = (pose.top + to[1] - from[1]).coerceIn(-0.9f, 1.45f)
+                    }
+                    if (two) {
+                        pose.size = (pose.size * gap / lastGap).coerceIn(0.2f, 4f)
+                        pose.lean = (pose.lean + Math.toRadians(more.toDouble()).toFloat() * if (mirror) -1 else 1).coerceIn(-1.2f, 1.2f)
+                    }
                 }
                 invalidate()
             }

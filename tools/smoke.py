@@ -132,18 +132,27 @@ mode("WORLD"); shot("20_world"); tap("Start turn", 12); shot("20b_turning"); tim
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "--ez", "turn", "true", "--ez", "oval", "true"); time.sleep(10)
 mode("WORLD"); shot("20_world"); time.sleep(8)
 tap("Voice: English", 4); shot("20v_voice"); tap("Voice: Tagalog", 2); tap("Voice: Off", 3)
-tap("Start turn", 10); shot("20b_turning")
-for k in range(60):
+shot("20c_pills"); tap("Start turn", 8); shot("20d_selfie_first"); tap("Take my photo", 14); shot("20e_back_for_world"); time.sleep(8); shot("20f_turning")
+for k in range(70):
     if "world:" in adb("logcat", "-d", "-s", "LumaCam"): break
     time.sleep(4)
-time.sleep(50); note(media())
-tap("Open gallery", 5); adb("shell", "input", "tap", "180", "400"); time.sleep(5); shot("21_viewer")
-for k in range(3):
-    if "_planet" in ui(): break
+for k in range(40):
+    if "+ Add me" in ui(): break
+    time.sleep(4)
+time.sleep(3); shot("21_opened_itself"); note(media())
+for k in range(4):
+    if re.search(r"_planet\.jpg", ui()): break
     tap("Older ›", 4)
-tap("+ Add me", 9) if "+ Add me" in ui() else tap("＋ Add me", 9); shot("22_me"); tap("With stick", 3); shot("22b_stick"); tap("Without stick", 3)
-tap("Take my photo", 1); shot("22c_armed"); time.sleep(1); shot("22d_count"); time.sleep(14); shot("23_added"); tap("Save", 10); shot("24_saved")
-adb("shell", "am", "start", "-n", f"{PKG}/.SettingsActivity"); time.sleep(4); adb("shell", "input", "swipe", "500", "1500", "500", "900"); time.sleep(2); shot("25_settings")
+tap("+ Add me", 9); shot("22_me"); tap("With stick", 3); shot("22b_stick"); tap("Without stick", 3)
+tap("Take my photo", 12); shot("23_added"); adb("shell", "input", "swipe", "540", "700", "800", "1000", "600"); time.sleep(2); shot("23b_dragged"); tap("Flip", 2); shot("23c_flipped"); tap("Save", 10); shot("24_saved")
+for k in range(3):
+    if "Back" in ui(): adb("shell", "input", "keyevent", "4"); time.sleep(4)
+shot("25_main_again")
+if "All controls" not in ui(): adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity"); time.sleep(5); shot("25b_main")
+tap("All controls", 2); tap("Watermark", 6); shot("26_watermark"); 
+for k, v in enumerate((("Glow", "Signature"), ("Neon", "Playful"), ("Edge glow", "Elegant"), ("Metal", "Classic"))):
+    tap(v[0], 1); tap(v[1], 1); shot(f"26{k}_{v[0].replace(' ', '')}")
+tap("Done", 4); shot("27_main")
 adb("pull", "/sdcard/DCIM/LumaCam", str(OUT / "media"))
 log = adb("logcat", "-d", "-v", "threadtime")
 (OUT / "log.txt").write_text("\n".join(l for l in log.splitlines() if re.search(r"LumaCam|LutProc|AndroidRuntime|FATAL|lumacam\.", l))[-600000:])

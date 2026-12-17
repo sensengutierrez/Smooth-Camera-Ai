@@ -29,6 +29,13 @@ class SettingsActivity : ComponentActivity() {
             changeFolder(uri)
         }
     }
+    private var refresh: () -> Unit = {}
+
+    override fun onResume() {
+        super.onResume()
+        refresh()
+    }
+
     private val pickLuts = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) importAll(uris)
     }
@@ -80,9 +87,10 @@ class SettingsActivity : ComponentActivity() {
         }
         list.addView(nameBtn, LinearLayout.LayoutParams(MATCH, dp(48)).apply { topMargin = dp(8) })
         val markBtn = pill("") {}
-        fun showMark() { markBtn.text = "Watermark: " + WATERMARKS[prefs.watermark] }
+        fun showMark() { markBtn.text = "Watermark design: " + WATERMARKS[prefs.watermark] }
         showMark()
-        markBtn.setOnClickListener { prefs.watermark = (prefs.watermark + 1) % 4; showMark() }
+        markBtn.setOnClickListener { startActivity(Intent(this, WatermarkActivity::class.java)) }
+        refresh = { showName(); showMark() }
         list.addView(markBtn, LinearLayout.LayoutParams(MATCH, dp(48)).apply { topMargin = dp(8) })
         list.toggle("Hidden mark in photos", "Cannot be seen. Proves that a copy of a photo came from here", prefs.hiddenMark) { prefs.hiddenMark = it }
         val codeBtn = pill("") {}

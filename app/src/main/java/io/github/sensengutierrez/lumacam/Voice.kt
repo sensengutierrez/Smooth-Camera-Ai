@@ -177,6 +177,11 @@ class Voice(context: Context, private val prefs: Prefs) {
             "Look at the camera" to "Tumingin ka sa camera",
             "Put the phone down, press the button, then step back." to "Ipatong mo ang phone, pindutin ang button, tapos umatras ka.",
             "Hold the stick out and press the button." to "Iunat mo ang stick at pindutin ang button.",
+            "Nobody found. Try again with more light." to "Walang nakita. Ulitin mo sa mas maliwanag.",
+            "First a photo of you." to "Ikaw muna ang kukunan.",
+            "Now the world. Hold the phone upright." to "Ngayon naman ang mundo. Itayo mo ang phone.",
+            "Good! Starting…" to "Ayos! Magsisimula na",
+            "Done! This is you in your world." to "Tapos na! Ito ka sa mundo mo.",
             "Got it!" to "Ayos, nakuha na!",
             "3" to "Tatlo", "2" to "Dalawa", "1" to "Isa",
         )

@@ -185,17 +185,30 @@ object PhotoSaver {
     }
 
     /** Finishes a full turn: saves it rolled into a planet, as a tunnel, and as the flat panorama. */
-    fun saveWorld(context: Context, sphere: ArrayPix, front: Float, recipe: Recipe) {
+    fun saveWorld(context: Context, sphere: ArrayPix, front: Float, recipe: Recipe, me: Figure? = null): Uri? {
         val stamp = stamp()
         val raw = Bitmap.createBitmap(sphere.w, sphere.h, Bitmap.Config.ARGB_8888)
         raw.setPixels(sphere.px, 0, sphere.w, 0, 0, sphere.w, sphere.h)
         val (done, _) = develop(raw, recipe)
         done.getPixels(sphere.px, 0, sphere.w, 0, 0, sphere.w, sphere.h)
         val file = File(context.cacheDir, "world.jpg")
-        fun keep(b: Bitmap, name: String) {
+        fun keep(b: Bitmap, name: String): Uri {
             finish(b, recipe)
             write(b, file)
-            publish(context, file, name)
+            return publish(context, file, name)
+        }
+        val sticker = me?.let { Cutter.Sticker(it) }
+        var best: Uri? = null
+        fun both(out: Bitmap, tunnel: Boolean) {
+            Sweep.roll(sphere, BitmapPix(out), front, tunnel)
+            val name = "IMG_${stamp}_" + if (tunnel) "tunnel" else "planet"
+            val mine = if (me == null) null else out.copy(Bitmap.Config.ARGB_8888, true)
+            keep(out, name)
+            if (me == null || mine == null || sticker == null) return
+            sticker.suit(Cutter.mean(mine))
+            sticker.paintInto(android.graphics.Canvas(mine), Globe(mine.width, mine.height, tunnel), me.pose(tunnel), shade = true)
+            best = keep(mine, name + "_me")
+            mine.recycle()
         }
         // The flat version without the filled-in top and bottom.
         val flat = Bitmap.createBitmap(done, 0, done.height / 4, done.width, done.height / 2)
@@ -203,12 +216,12 @@ object PhotoSaver {
         flat.recycle()
         if (done !== flat) done.recycle()
         val out = Bitmap.createBitmap(2160, 2700, Bitmap.Config.ARGB_8888)
-        Sweep.roll(sphere, BitmapPix(out), front, tunnel = true)
-        keep(out, "IMG_${stamp}_tunnel")
-        Sweep.roll(sphere, BitmapPix(out), front, tunnel = false)
-        keep(out, "IMG_${stamp}_planet")
+        both(out, tunnel = true)
+        both(out, tunnel = false)
         out.recycle()
+        sticker?.recycle()
         file.delete()
+        return best
     }
 
     /** Applies [recipe] to an upright picture. The returned bitmap may be [img] itself. */

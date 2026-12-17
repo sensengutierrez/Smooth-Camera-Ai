@@ -30,6 +30,12 @@ class TurnGuide(context: Context) : View(context) {
 
     /** Reads the guide aloud. */
     var voice: Voice? = null
+    /** The turn starts by itself once the phone is held well. */
+    var auto = false
+
+    /** Since when the phone has been held well, or 0. */
+    var goodSince = 0L
+        private set
     private var begunTurn = 0L
     private var half = false
 
@@ -82,8 +88,9 @@ class TurnGuide(context: Context) : View(context) {
             tilt.down < low -> { up = -1; if (flat) "Tilt the phone down a little" else "Lower the phone" }
             !flat && lean != null && abs(lean) > 45 -> "Hold the phone upright, not sideways"
             off != null && abs(off) > 10 -> "Hold the phone straight"
-            else -> { good = true; "Good! Press the button" }
+            else -> { good = true; if (auto) "Good! Starting…" else "Good! Press the button" }
         }
+        if (!good) goodSince = 0L else if (goodSince == 0L) goodSince = SystemClock.elapsedRealtime()
         if (was != "$step$say") invalidate()
         voice?.status(say, if (good) 60_000 else 12_000)
     }

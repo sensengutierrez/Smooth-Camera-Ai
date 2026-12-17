@@ -159,6 +159,21 @@ object Studio {
         return Plane(w, h, out).blur(1)
     }
 
+    /**
+     * The person and nothing else. The finder of things ([found]) draws finer outlines, but now and then it takes the floor for
+     * a part of somebody; then, and wherever the [person] finder sees nobody near, it is not believed.
+     */
+    fun only(found: Plane?, person: Plane): Plane {
+        val sure = Masks.clean(person) ?: person
+        if (found == null) return sure
+        val w = found.w
+        val h = found.h
+        val body = Plane(w, h, FloatArray(w * h) { sure.at(it % w, it / w, w, h) })
+        if (Masks.overlap(found, body) < 0.8f) return body
+        val near = Plane(w, h, body.v.clone()).blur(maxOf(1, w / 60))
+        return Plane(w, h, FloatArray(w * h) { found.v[it] * smooth(0.02f, 0.16f, near.v[it]) })
+    }
+
     /** Takes out of [cut] what reaches in from the border and is no part of the [person]: a stick, a holder. */
     fun unstick(cut: Plane, person: Plane): Plane {
         val w = cut.w
@@ -197,7 +212,7 @@ object Studio {
     }
 
     /** The subject alone on a clear ground, cut to its size, with clean colours at the rim. Null when there is nothing. */
-    fun sticker(img: ArrayPix, mask: Plane): ArrayPix? {
+    fun sticker(img: ArrayPix, mask: Plane, at: IntArray? = null): ArrayPix? {
         val w = img.w
         val h = img.h
         val cut = Portrait.Cut(img, mask)
@@ -213,6 +228,7 @@ object Studio {
             y1 = maxOf(y1, i / w)
         }
         if (x1 - x0 < 8 || y1 - y0 < 8) return null
+        at?.let { it[0] = x0; it[1] = y0 }
         val sure = Plane(w, h, FloatArray(w * h) { smooth(0.9f, 1f, alpha.v[it]) + 1e-5f })
         val own = Array(3) { c -> Plane(w, h, FloatArray(w * h) { (img.px[it] ushr (16 - 8 * c) and 255) * sure.v[it] }) }
         val r = maxOf(1, w / 260)
