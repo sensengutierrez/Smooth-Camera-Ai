@@ -178,7 +178,7 @@ class AddActivity : ComponentActivity() {
             shadow = cut.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(cut.height / 28f, BlurMaskFilter.Blur.NORMAL) }, shadowAt)
             turn = 0f
             mirror = false
-            size = b.height * 0.34f / cut.height
+            size = b.height * (if (name.contains("_planet")) 0.27f else 0.34f) / cut.height
             x = b.width / 2f
             // On a planet they stand on top of it; elsewhere near the lower edge.
             y = if (name.contains("_planet")) b.height / 2f - b.width * 0.22f - cut.height * size / 2 else b.height * 0.94f - cut.height * size / 2
