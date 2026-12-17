@@ -106,7 +106,9 @@ class LutProcessor : SurfaceProcessor {
 
     // Time-lapse: null for normal video. Frames are added up in linear light in [sums] and shown as their mean.
     private var lapse: Lapse? = null
-    private var lapseHold = false
+    private var lapseWish: Pair<java.io.File, (Boolean) -> Unit>? = null
+    private var recorder: LapseRecorder? = null
+    private var lapseSurface: EGLSurface? = null
     private var sums: Sums? = null
     private var summed = 0
     private var canSum = false
@@ -189,7 +191,7 @@ class LutProcessor : SurfaceProcessor {
         steadyTan = tan
     }
 
-    private fun fastCalm() = lapse?.let { if (lapseHold) null else Lapse.calm(it.speed) }
+    private fun fastCalm() = lapse?.let { Lapse.calm(it.speed) }
 
     private fun steady(time: Long, w: Int, h: Int, up: FloatArray) {
         still.copyInto(steadyNow)
@@ -298,22 +300,65 @@ class LutProcessor : SurfaceProcessor {
         val surface = liveSurface
         if (surface == null || !EGL14.eglMakeCurrent(display, surface, surface, context)) return
         liveLast = time
-        liveTurn = if (up[0] > 0.5f) 270 else if (up[0] < -0.5f) 90 else if (up[1] < 0) 180 else 0
+        liveTurn = turnOf(up)
         draw(w, h, up, PASS_FINAL, small, clip.w, clip.h)
         EGLExt.eglPresentationTimeANDROID(display, surface, time)
         EGL14.eglSwapBuffers(display, surface)
     }
 
-    /** Holds video frames back until [startLapse], because the recorder ignores frames from before its start. */
-    fun prepareLapse(speed: Int) = handler.post {
-        if (speed == 0) lapse?.let { Log.i(TAG, "time-lapse ${it.speed}x ended, mixing ${if (canSum) "on" else "off"}") }
-        lapse = if (speed > 1) Lapse(speed) else null
-        lapseHold = true
+    /** Starts a time-lapse into [file]. The viewfinder goes on as always. [done]: see [LapseRecorder]. */
+    fun startLapse(speed: Int, file: java.io.File, done: (Boolean) -> Unit) = handler.post {
+        endLapse()
+        lapse = Lapse(speed)
+        lapseWish = file to done
         summed = 0
-        if (speed == 0) dropSums()
     }
 
-    fun startLapse() = handler.post { lapseHold = false }
+    fun stopLapse() = handler.post { endLapse() }
+
+    private fun endLapse() {
+        val was = lapse ?: return
+        Log.i(TAG, "time-lapse ${was.speed}x ended, mixing ${if (canSum) "on" else "off"}")
+        lapse = null
+        dropSums()
+        lapseSurface?.let(::destroySurface)
+        lapseSurface = null
+        recorder?.finish()
+        recorder = null
+        // Not one frame came.
+        lapseWish?.second?.invoke(false)
+        lapseWish = null
+    }
+
+    private fun drawLapse(w: Int, h: Int, up: FloatArray, small: Int?, now: Long) {
+        val clock = lapse ?: return
+        lapseWish?.let { (file, done) ->
+            lapseWish = null
+            try {
+                val r = LapseRecorder(file, w, h, turnOf(up), done)
+                recorder = r
+                lapseSurface = EGL14.eglCreateWindowSurface(display, config, r.surface, intArrayOf(EGL14.EGL_NONE), 0)
+            } catch (e: Exception) {
+                Log.e(TAG, "time-lapse", e)
+                if (recorder == null) done(false)
+            }
+        }
+        val r = recorder ?: return
+        val surface = lapseSurface ?: return
+        val step = clock.step(now)
+        if (step == Lapse.Step.SKIP) return
+        val mix = sums(r.w, r.h)
+        if (mix != null) addFrame(mix, w, h, up, small)
+        if (step == Lapse.Step.ADD || !EGL14.eglMakeCurrent(display, surface, surface, context)) return
+        if (mix != null) {
+            copy(meanProgram, mix.tex[1], r.w, r.h, 1f / summed)
+            summed = 0
+        } else draw(w, h, up, PASS_FINAL, small, r.w, r.h)
+        EGLExt.eglPresentationTimeANDROID(display, surface, clock.time)
+        EGL14.eglSwapBuffers(display, surface)
+    }
+
+    private fun turnOf(up: FloatArray) = if (up[0] > 0.5f) 270 else if (up[0] < -0.5f) 90 else if (up[1] < 0) 180 else 0
 
     private fun dropSums() {
         val s = sums ?: return
@@ -357,7 +402,7 @@ class LutProcessor : SurfaceProcessor {
     private fun addFrame(s: Sums, w: Int, h: Int, up: FloatArray, small: Int?) {
         EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, s.fbo[0])
-        draw(w, h, up, PASS_FINAL, small)
+        draw(w, h, up, PASS_FINAL, small, s.w, s.h)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, s.fbo[1])
         if (summed == 0) {
             GLES30.glClearColor(0f, 0f, 0f, 0f)
@@ -365,7 +410,7 @@ class LutProcessor : SurfaceProcessor {
         }
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
-        copy(addProgram, s.tex[0], w, h, 1f)
+        copy(addProgram, s.tex[0], s.w, s.h, 1f)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         summed++
@@ -444,6 +489,7 @@ class LutProcessor : SurfaceProcessor {
             output.close()
         } else {
             outputs[output] = egl
+            Log.i(TAG, "output for ${output.targets}: ${output.size}")
         }
     }
 
@@ -459,43 +505,32 @@ class LutProcessor : SurfaceProcessor {
         if (spinning) spin = (spin + dt * 0.35f) % (2 * Math.PI.toFloat())
         spinNow = spin
         val list = outputs.entries.toList()
-        (list.firstOrNull { it.key.targets and CameraEffect.VIDEO_CAPTURE == 0 } ?: list.firstOrNull())?.let {
+        // In the video modes CameraX may share one output between viewfinder and recorder; then that one is the viewfinder too.
+        val view = (list.firstOrNull { it.key.targets and CameraEffect.VIDEO_CAPTURE == 0 } ?: list.firstOrNull())
+        val film = (list.firstOrNull { it.key.targets and CameraEffect.VIDEO_CAPTURE != 0 } ?: view)?.key
+        view?.let {
             steady(texture.timestamp, it.key.size.width, it.key.size.height, up(it.key))
         }
         for ((output, surface) in list) {
-            val isVideo = output.targets and CameraEffect.VIDEO_CAPTURE != 0
-            var time = texture.timestamp
-            var step = Lapse.Step.SHOW
-            val fast = if (isVideo) lapse else null
-            if (fast != null) {
-                if (lapseHold) continue
-                step = fast.step(time)
-                if (step == Lapse.Step.SKIP) continue
-                time = fast.time
-            }
+            val isView = output === view?.key
             output.updateTransformMatrix(outMatrix, texMatrix)
             val up = up(output)
             val w = output.size.width
             val h = output.size.height
-            if (!isVideo && probe != null) serveProbe(w, h, up)
-            if (!isVideo) tap?.let { if (it.wants(texture.timestamp)) serveTap(it, w, h, up) }
+            if (isView && probe != null) serveProbe(w, h, up)
+            if (isView) tap?.let { if (it.wants(texture.timestamp)) serveTap(it, w, h, up) }
             val blur = dof != Dof.OFF && fx == Fx.NONE
-            if (blur && dof == Dof.SUBJECT && !isVideo) askForMask(w, h, up)
+            if (blur && dof == Dof.SUBJECT && isView) askForMask(w, h, up)
             val small = if (blur) drawBlur(w, h, up) else null
-            val mix = if (fast != null) sums(w, h) else null
-            if (mix != null) addFrame(mix, w, h, up, small)
-            if (step == Lapse.Step.ADD) continue
             if (!EGL14.eglMakeCurrent(display, surface, surface, context)) {
                 Log.w(TAG, "eglMakeCurrent failed: ${EGL14.eglGetError()}")
                 continue
             }
-            if (mix != null) {
-                copy(meanProgram, mix.tex[1], w, h, 1f / summed)
-                summed = 0
-            } else draw(w, h, up, PASS_FINAL, small)
-            EGLExt.eglPresentationTimeANDROID(display, surface, time)
+            draw(w, h, up, PASS_FINAL, small)
+            EGLExt.eglPresentationTimeANDROID(display, surface, texture.timestamp)
             EGL14.eglSwapBuffers(display, surface)
-            if (!isVideo) drawLive(w, h, up, small, texture.timestamp)
+            if (isView) drawLive(w, h, up, small, texture.timestamp)
+            if (output === film) drawLapse(w, h, up, small, texture.timestamp)
         }
         EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
     }
@@ -792,6 +827,7 @@ class LutProcessor : SurfaceProcessor {
             }
             outputs.clear()
             dropLive()
+            endLapse()
             released = true
             liveMask.close()
             if (display != EGL14.EGL_NO_DISPLAY) {

@@ -127,7 +127,8 @@ class MainActivity : ComponentActivity() {
     private val attitude by lazy { Attitude(this) }
     private var slowMin = 1f
     private val macroBad = HashSet<String>()
-    private val rolling get() = recording != null || slowRolling
+    private var lapsing = false
+    private val rolling get() = recording != null || slowRolling || lapsing
     private var boundShape = 0f
     private var zoomNow = 1f
     private var shapesOpen = false
@@ -311,6 +312,7 @@ class MainActivity : ComponentActivity() {
         lastLook = null
         cancelCountdown()
         recording?.stop()
+        if (lapsing) processor.stopLapse()
         if (world != null) endWorld(keep = false)
         if (slow != null) {
             stopSlow()
@@ -682,7 +684,7 @@ class MainActivity : ComponentActivity() {
     /** How long it has run, and how long the video is by now. */
     private val lapseClock = object : Runnable {
         override fun run() {
-            if (recording == null || mode != Mode.LAPSE) return
+            if (!lapsing) return
             val s = (android.os.SystemClock.elapsedRealtime() - lapseSince) / 1000f
             val speed = prefs.lapseSpeed
             val more = if (s / speed < 3) "  ·  good from ${clock(3 * speed)}" else ""
@@ -825,7 +827,7 @@ class MainActivity : ComponentActivity() {
         if (rolling) {
             if (slowRolling) endSlow() else {
                 shutter.isEnabled = false
-                recording?.stop()
+                if (lapsing) processor.stopLapse() else recording?.stop()
             }
             return
         }
@@ -1246,12 +1248,45 @@ class MainActivity : ComponentActivity() {
         previewView.animate().alpha(1f).setDuration(180).start()
     }
 
+    /** Without sound, which cannot be sped up along with the picture. */
+    private fun startLapse() {
+        if (camera == null) return
+        val speed = prefs.lapseSpeed
+        val file = java.io.File(cacheDir, "lapse_${PhotoSaver.stamp()}.mp4")
+        val name = "VID_${PhotoSaver.stamp()}_${speed}x"
+        lapsing = true
+        lapseSince = android.os.SystemClock.elapsedRealtime()
+        processor.startLapse(speed, file) { good ->
+            val problem = if (!good) "Time-lapse failed" else try {
+                PhotoSaver.publishVideo(applicationContext, file, name)
+                null
+            } catch (e: Exception) {
+                Log.e(TAG, "time-lapse", e)
+                "Time-lapse could not be saved: ${e.message}"
+            }
+            file.delete()
+            runOnUiThread {
+                lapsing = false
+                if (isDestroyed) return@runOnUiThread
+                message.removeCallbacks(lapseClock)
+                shutter.isEnabled = true
+                say(null)
+                val made = (android.os.SystemClock.elapsedRealtime() - lapseSince) / 1000f / speed
+                if (problem != null) toast(problem)
+                else if (made < 2) toast(String.format(Locale.US, "Only %.1f s of video. Record longer, or choose a lower speed.", made))
+                syncUi()
+                refreshThumb()
+            }
+        }
+        lapseClock.run()
+        syncUi()
+    }
+
     @SuppressLint("MissingPermission")
     private fun startRecording() {
+        if (mode == Mode.LAPSE) return startLapse()
         val vc = videoCapture
         if (vc == null) return
-        val speed = if (mode == Mode.LAPSE) prefs.lapseSpeed else 0
-        processor.prepareLapse(speed)
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "VID_${PhotoSaver.stamp()}.mp4")
             put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
@@ -1260,31 +1295,16 @@ class MainActivity : ComponentActivity() {
         val options = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
             .setContentValues(values).build()
         var pending = vc.output.prepareRecording(this, options)
-        // Sound cannot be sped up or slowed down along with the picture.
-        if (mode == Mode.LAPSE) Unit
-        else if (hasMic()) pending = pending.withAudioEnabled() else toast("Recording without sound (no microphone permission)")
+        if (hasMic()) pending = pending.withAudioEnabled() else toast("Recording without sound (no microphone permission)")
         recording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
             when (event) {
-                is VideoRecordEvent.Start -> {
-                    processor.startLapse()
-                    if (speed > 0) {
-                        lapseSince = android.os.SystemClock.elapsedRealtime()
-                        lapseClock.run()
-                    }
-                }
-                is VideoRecordEvent.Status -> if (speed == 0) {
+                is VideoRecordEvent.Status -> {
                     val s = event.recordingStats.recordedDurationNanos / 1_000_000_000
                     val text = String.format(Locale.US, "●  %02d:%02d", s / 60, s % 60)
                     if (message.text.toString() != text) message.text = text
                 }
                 is VideoRecordEvent.Finalize -> {
                     recording = null
-                    if (speed > 0) {
-                        message.removeCallbacks(lapseClock)
-                        val made = (android.os.SystemClock.elapsedRealtime() - lapseSince) / 1000f / speed
-                        if (made < 2) toast(String.format(Locale.US, "Only %.1f s of video. Record longer, or choose a lower speed.", made))
-                    }
-                    processor.prepareLapse(0)
                     shutter.isEnabled = true
                     message.visibility = View.GONE
                     if (event.hasError() && event.error != VideoRecordEvent.Finalize.ERROR_SOURCE_INACTIVE) {
