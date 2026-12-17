@@ -70,8 +70,9 @@ class WatermarkActivity : ComponentActivity() {
         show()
         io.execute {
             val b = try {
-                val last = MediaRepo.list(this).firstOrNull { !it.video }
-                last?.let { Cutter.open(applicationContext, it.uri, 1280) }
+                val last = MediaRepo.list(this).firstOrNull { !it.video && "_panorama" !in it.name }
+                // Without its lower end, where an older watermark would show through the new one.
+                last?.let { Cutter.open(applicationContext, it.uri, 1400) }?.let { Bitmap.createBitmap(it, 0, 0, it.width, it.height * 85 / 100) }
             } catch (e: Throwable) {
                 null
             } ?: SampleScene.draw(900).let { Bitmap.createBitmap(it.px, it.w, it.h, Bitmap.Config.ARGB_8888) }
