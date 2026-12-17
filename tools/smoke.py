@@ -101,8 +101,8 @@ mode("NIGHT"); shot("07_night"); tap("Take photo", 30); shot("08_night_done"); n
 mode("VIDEO"); shot("09a_video"); tap("Super steady", 5); rec("09_video"); tap("Steady", 4)
 mode("CINEMATIC"); shot("10_cinematic"); rec("11_cinematic_rec")
 mode("SLO-MO"); shot("12_slow"); tap("Start recording", 6); shot("12a_after_refusal"); tap("Start recording", 6); shot("12a2_after_second"); rec("12b_slow_rec", 9); shot("12bb_back_to_view"); tap("Zoom 2×", 3); shot("12c_slow_zoom")
-mode("TIME-LAPSE"); shot("13_lapse"); tap("5×", 2)
-rec("14_lapse_rec", 40); note("video:\n" + media())
+mode("TIME-LAPSE"); shot("13_lapse"); tap("5×", 2); shot("13b_hint")
+rec("14_lapse_rec", 40); tap("30×", 2); rec("14b_lapse30", 75); tap("2×", 2); rec("14c_lapse2", 12); note("video:\n" + media())
 mode("PHOTO"); tap("Switch camera", 6); mode("PORTRAIT"); tap("AI", 4); shot("15_front_portrait")
 tap("Take photo", 20); tap("Switch camera", 5); mode("PHOTO")
 for s in ("Full", "16:9", "1:1", "4:3"):

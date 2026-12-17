@@ -677,6 +677,28 @@ class MainActivity : ComponentActivity() {
         shutter.isEnabled = true
     }
 
+    private var lapseSince = 0L
+
+    /** How long it has run, and how long the video is by now. */
+    private val lapseClock = object : Runnable {
+        override fun run() {
+            if (recording == null || mode != Mode.LAPSE) return
+            val s = (android.os.SystemClock.elapsedRealtime() - lapseSince) / 1000f
+            val speed = prefs.lapseSpeed
+            val more = if (s / speed < 3) "  ·  good from ${clock(3 * speed)}" else ""
+            say(String.format(Locale.US, "●  %s  →  %.1f s video%s", clock(s.toInt()), s / speed, more))
+            message.postDelayed(this, 500)
+        }
+    }
+
+    private fun clock(s: Int) = String.format(Locale.US, "%02d:%02d", s / 60, s % 60)
+
+    private fun lapseHint() {
+        val speed = prefs.lapseSpeed
+        val made = 60f / speed
+        hint(String.format(Locale.US, if (made % 1 == 0f) "1 minute becomes %.0f s" else "1 minute becomes %.1f s", made) + if (speed >= 15) " · best on a stand" else "", 3500)
+    }
+
     private val slowClock = object : Runnable {
         override fun run() {
             if (!slowRolling) return
@@ -864,7 +886,7 @@ class MainActivity : ComponentActivity() {
         val sensor = if (focal == null || size == null) 0.7f else maxOf(size.width, size.height) / 2 / focal
         // Tall shapes use the sensor's full length, squarer ones its full width.
         val long = if (boundShape <= 0.75f) sensor else sensor * 0.75f / boundShape
-        processor.setSteady(attitude, if (prefs.steady == 2) 0.74f else 0.87f, held, long / zoomNow.coerceAtLeast(0.1f))
+        processor.setSteady(attitude, if (prefs.steady == 2 || (mode == Mode.LAPSE && prefs.lapseSpeed >= 5)) 0.74f else 0.87f, held, long / zoomNow.coerceAtLeast(0.1f))
     }
 
     private fun lockLight(on: Boolean) {
@@ -1243,15 +1265,25 @@ class MainActivity : ComponentActivity() {
         else if (hasMic()) pending = pending.withAudioEnabled() else toast("Recording without sound (no microphone permission)")
         recording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
             when (event) {
-                is VideoRecordEvent.Start -> processor.startLapse()
-                is VideoRecordEvent.Status -> {
+                is VideoRecordEvent.Start -> {
+                    processor.startLapse()
+                    if (speed > 0) {
+                        lapseSince = android.os.SystemClock.elapsedRealtime()
+                        lapseClock.run()
+                    }
+                }
+                is VideoRecordEvent.Status -> if (speed == 0) {
                     val s = event.recordingStats.recordedDurationNanos / 1_000_000_000
-                    val text = String.format(Locale.US, "●  %02d:%02d", s / 60, s % 60) +
-                        if (speed > 0) "  ·  $speed×" else ""
+                    val text = String.format(Locale.US, "●  %02d:%02d", s / 60, s % 60)
                     if (message.text.toString() != text) message.text = text
                 }
                 is VideoRecordEvent.Finalize -> {
                     recording = null
+                    if (speed > 0) {
+                        message.removeCallbacks(lapseClock)
+                        val made = (android.os.SystemClock.elapsedRealtime() - lapseSince) / 1000f / speed
+                        if (made < 2) toast(String.format(Locale.US, "Only %.1f s of video. Record longer, or choose a lower speed.", made))
+                    }
                     processor.prepareLapse(0)
                     shutter.isEnabled = true
                     message.visibility = View.GONE
@@ -1722,6 +1754,8 @@ class MainActivity : ComponentActivity() {
                 if (mode == Mode.LAPSE) {
                     prefs.lapseSpeed = v
                     buildOptions()
+                    applySteady()
+                    lapseHint()
                 } else if (v != now) {
                     prefs.slowFps = v
                     bind()
@@ -2309,6 +2343,8 @@ class MainActivity : ComponentActivity() {
             setZoom(if (mode == Mode.PANO) 1f else plan.min)
         }
         if (mode == Mode.MACRO) macroHint()
+        if (!rebind) applySteady()
+        if (mode == Mode.LAPSE) lapseHint()
         centreMode()
     }
 

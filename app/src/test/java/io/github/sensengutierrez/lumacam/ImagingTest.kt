@@ -586,4 +586,58 @@ class ImagingTest {
         val scrap = Plane(w, 160, person.v.clone()).also { for (i in 100..110) for (x in 100..110) it.v[i * w + x] = 1f }
         assertTrue(Studio.only(scrap, person).v[105 * w + 105] < 0.1f)
     }
+
+    @Test fun lapseKeepsAnEvenBeat() {
+        val rnd = java.util.Random(4)
+        for (speed in listOf(2, 5, 10, 15, 30, 60)) for (fps in listOf(30, 24, 15)) {
+            val l = Lapse(speed)
+            val times = ArrayList<Long>()
+            var mixed = 0
+            var most = 0
+            for (i in 0 until fps * speed * 4) {
+                val now = 5_000_000_000L + i * 1_000_000_000L / fps + (rnd.nextGaussian() * 1_500_000).toLong()
+                val step = l.step(now)
+                if (step != Lapse.Step.SKIP) mixed++
+                if (step == Lapse.Step.SHOW) { times += l.time; most = maxOf(most, mixed); mixed = 0 }
+            }
+            for ((a, b) in times.zipWithNext()) assertEquals("$speed x at $fps", Lapse.FRAME.toDouble(), (b - a).toDouble(), 2.0)
+            assertTrue("$speed x at $fps: ${times.size}", times.size in 117..121)
+            assertTrue("$speed x mixes $most", if (speed == 2) most in 1..3 else most in 2..14)
+        }
+    }
+
+    @Test fun fastVideoIsSteadyToo() {
+        // Breathing and swaying of somebody who holds the phone: slow, so ordinary steadying lets it through.
+        fun walk(speed: Int, calm: Float): Double {
+            val base = Quat.norm(floatArrayOf(0.7071f, 0f, 0f, 0.7071f))
+            val s = Steadier()
+            val f = 2.6f
+            var before: FloatArray? = null
+            var sum = 0.0
+            var n = 0
+            for (i in 0 until 60 * 30) {
+                val t = i / 30.0
+                val a = 0.022 * Math.sin(t * 1.3) + 0.012 * Math.sin(t * 2.9 + 1) + 0.004 * Math.sin(t * 17)
+                val b = 0.018 * Math.cos(t * 1.1) + 0.010 * Math.sin(t * 3.7)
+                val phone = Quat.norm(Quat.times(base, Quat.norm(floatArrayOf((a / 2).toFloat(), (b / 2).toFloat(), 0f, 1f))))
+                val h = s.frame(phone, 1_000_000_000L + i * 33_333_333L, 0, f, 1f, 16f / 9, 0.74f, calm)
+                // Where the world's straight ahead shows in the output: the shift of the window undoes the shift of the camera.
+                val cam = Quat.matrix(phone)
+                val w = Quat.matrix(base).let { floatArrayOf(-it[2], -it[5], -it[8]) }
+                val d = FloatArray(3) { c -> cam[c] * w[0] + cam[3 + c] * w[1] + cam[6 + c] * w[2] }
+                val now = floatArrayOf((f * d[0] / -d[2] - h[2]) / 0.74f, (f * d[1] / -d[2] - h[5]) / 0.74f)
+                if (i % speed == 0) {
+                    before?.let { if (i > 300) { sum += Math.hypot((now[0] - it[0]).toDouble(), (now[1] - it[1]).toDouble()); n++ } }
+                    before = now
+                }
+            }
+            return sum / n
+        }
+        for (speed in listOf(5, 10, 30)) {
+            val old = walk(speed, 1.1f)
+            val new = walk(speed, Lapse.calm(speed))
+            println("-> $speed x: jump per picture $old, now $new")
+            assertTrue(new < old * 0.6)
+        }
+    }
 }

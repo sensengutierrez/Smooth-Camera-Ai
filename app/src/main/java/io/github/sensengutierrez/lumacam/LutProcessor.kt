@@ -104,11 +104,16 @@ class LutProcessor : SurfaceProcessor {
     private val whiteNow = floatArrayOf(1f, 1f, 1f)
     private var backdrop: Int? = null
 
-    // Time-lapse: 0 normal, otherwise keep one frame per [lapse] output frames and close up their times.
-    private var lapse = 0
+    // Time-lapse: null for normal video. Frames are added up in linear light in [sums] and shown as their mean.
+    private var lapse: Lapse? = null
     private var lapseHold = false
-    private var lapseStart = 0L
-    private var lapseLast = 0L
+    private var sums: Sums? = null
+    private var summed = 0
+    private var canSum = false
+    private var addProgram = 0
+    private var meanProgram = 0
+
+    private class Sums(val w: Int, val h: Int, val tex: IntArray, val fbo: IntArray)
     private val texMatrix = FloatArray(16)
     private val outMatrix = FloatArray(16)
 
@@ -184,6 +189,8 @@ class LutProcessor : SurfaceProcessor {
         steadyTan = tan
     }
 
+    private fun fastCalm() = lapse?.let { if (lapseHold) null else Lapse.calm(it.speed) }
+
     private fun steady(time: Long, w: Int, h: Int, up: FloatArray) {
         still.copyInto(steadyNow)
         val source = moves ?: return
@@ -192,7 +199,7 @@ class LutProcessor : SurfaceProcessor {
         val side = minOf(w, h).toFloat()
         val nx = (if (sideways) h else w) / side
         val ny = (if (sideways) w else h) / side
-        val m = steadier.frame(phone, time, steadyHeld, maxOf(nx, ny) / steadyTan, nx, ny, steadyRoom, if (steadyRoom < 0.8f) 1.1f else 0.5f)
+        val m = steadier.frame(phone, time, steadyHeld, maxOf(nx, ny) / steadyTan, nx, ny, steadyRoom, fastCalm() ?: if (steadyRoom < 0.8f) 1.1f else 0.5f)
         // GL wants columns first.
         for (r in 0..2) for (c in 0..2) steadyNow[c * 3 + r] = m[r * 3 + c]
     }
@@ -299,23 +306,79 @@ class LutProcessor : SurfaceProcessor {
 
     /** Holds video frames back until [startLapse], because the recorder ignores frames from before its start. */
     fun prepareLapse(speed: Int) = handler.post {
-        lapse = speed
+        if (speed == 0) lapse?.let { Log.i(TAG, "time-lapse ${it.speed}x ended, mixing ${if (canSum) "on" else "off"}") }
+        lapse = if (speed > 1) Lapse(speed) else null
         lapseHold = true
-        lapseStart = 0L
-        lapseLast = 0L
+        summed = 0
+        if (speed == 0) dropSums()
     }
 
     fun startLapse() = handler.post { lapseHold = false }
 
-    /** The time to write on a video frame, or null to leave the frame out. */
-    private fun videoTime(now: Long): Long? {
-        if (lapse == 0) return now
-        if (lapseHold) return null
-        if (lapseStart == 0L) lapseStart = now
-        val t = lapseStart + (now - lapseStart) / lapse
-        if (lapseLast != 0L && t - lapseLast < 30_000_000L) return null
-        lapseLast = t
-        return t
+    private fun dropSums() {
+        val s = sums ?: return
+        sums = null
+        if (released) return
+        EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
+        GLES30.glDeleteFramebuffers(2, s.fbo, 0)
+        GLES30.glDeleteTextures(2, s.tex, 0)
+    }
+
+    /** One texture for the finished frame, and one with room for the sum of many. Null when the GPU cannot do that. */
+    private fun sums(w: Int, h: Int): Sums? {
+        if (!canSum) return null
+        sums?.let { if (it.w == w && it.h == h) return it }
+        dropSums()
+        val s = Sums(w, h, IntArray(2), IntArray(2))
+        GLES30.glGenTextures(2, s.tex, 0)
+        GLES30.glGenFramebuffers(2, s.fbo, 0)
+        while (GLES30.glGetError() != GLES30.GL_NO_ERROR) Unit
+        var fine = true
+        for (i in 0..1) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, s.tex[i])
+            plainTexture()
+            if (i == 0) GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+            else GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA16F, w, h, 0, GLES30.GL_RGBA, GLES30.GL_HALF_FLOAT, null)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, s.fbo[i])
+            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, s.tex[i], 0)
+            fine = fine && GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        sums = s
+        if (!fine || GLES30.glGetError() != GLES30.GL_NO_ERROR) {
+            Log.w(TAG, "time-lapse: no room to mix frames")
+            canSum = false
+            dropSums()
+            return null
+        }
+        return s
+    }
+
+    private fun addFrame(s: Sums, w: Int, h: Int, up: FloatArray, small: Int?) {
+        EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, s.fbo[0])
+        draw(w, h, up, PASS_FINAL, small)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, s.fbo[1])
+        if (summed == 0) {
+            GLES30.glClearColor(0f, 0f, 0f, 0f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        }
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+        copy(addProgram, s.tex[0], w, h, 1f)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        summed++
+    }
+
+    private fun copy(with: Int, tex: Int, w: Int, h: Int, by: Float) {
+        GLES30.glViewport(0, 0, w, h)
+        GLES30.glUseProgram(with)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(with, "uSrc"), 0)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(with, "uBy"), by)
+        quad()
     }
 
     /** How far the sensor picture must be turned clockwise to stand upright, from how the phone is held. */
@@ -401,7 +464,15 @@ class LutProcessor : SurfaceProcessor {
         }
         for ((output, surface) in list) {
             val isVideo = output.targets and CameraEffect.VIDEO_CAPTURE != 0
-            val time = if (isVideo) videoTime(texture.timestamp) ?: continue else texture.timestamp
+            var time = texture.timestamp
+            var step = Lapse.Step.SHOW
+            val fast = if (isVideo) lapse else null
+            if (fast != null) {
+                if (lapseHold) continue
+                step = fast.step(time)
+                if (step == Lapse.Step.SKIP) continue
+                time = fast.time
+            }
             output.updateTransformMatrix(outMatrix, texMatrix)
             val up = up(output)
             val w = output.size.width
@@ -411,11 +482,17 @@ class LutProcessor : SurfaceProcessor {
             val blur = dof != Dof.OFF && fx == Fx.NONE
             if (blur && dof == Dof.SUBJECT && !isVideo) askForMask(w, h, up)
             val small = if (blur) drawBlur(w, h, up) else null
+            val mix = if (fast != null) sums(w, h) else null
+            if (mix != null) addFrame(mix, w, h, up, small)
+            if (step == Lapse.Step.ADD) continue
             if (!EGL14.eglMakeCurrent(display, surface, surface, context)) {
                 Log.w(TAG, "eglMakeCurrent failed: ${EGL14.eglGetError()}")
                 continue
             }
-            draw(w, h, up, PASS_FINAL, small)
+            if (mix != null) {
+                copy(meanProgram, mix.tex[1], w, h, 1f / summed)
+                summed = 0
+            } else draw(w, h, up, PASS_FINAL, small)
             EGLExt.eglPresentationTimeANDROID(display, surface, time)
             EGL14.eglSwapBuffers(display, surface)
             if (!isVideo) drawLive(w, h, up, small, texture.timestamp)
@@ -675,6 +752,9 @@ class LutProcessor : SurfaceProcessor {
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
         uploadLut(CubeLut(null, 2, FloatArray(24)))
         blurProgram = link(VERTEX, BLUR)
+        addProgram = link(VERTEX, ADD)
+        meanProgram = link(VERTEX, MEAN)
+        canSum = (GLES30.glGetString(GLES30.GL_EXTENSIONS) ?: "").let { "EXT_color_buffer_float" in it || "EXT_color_buffer_half_float" in it }
         program = link(VERTEX, FRAGMENT)
     }
 
@@ -747,6 +827,25 @@ void main() {
   }
   fragColor = sum / total;
 }"""
+
+        /** Squares stand in for linear light. */
+        private const val ADD = """#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+in vec2 vUv;
+out vec4 fragColor;
+void main() {
+  vec3 c = texture(uSrc, vUv).rgb;
+  fragColor = vec4(c * c, 1.0);
+}"""
+
+        private const val MEAN = """#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform float uBy;
+in vec2 vUv;
+out vec4 fragColor;
+void main() { fragColor = vec4(sqrt(texture(uSrc, vUv).rgb * uBy), 1.0); }"""
 
         private const val VERTEX = """#version 300 es
 layout(location = 0) in vec2 aPos;

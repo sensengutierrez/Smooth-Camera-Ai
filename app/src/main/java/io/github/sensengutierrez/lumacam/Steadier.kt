@@ -84,7 +84,9 @@ class Steadier {
         // Follow slowly at rest and faster the further the phone has moved on, as in a deliberate pan.
         val limit = ((1 - room) * maxOf(nx, ny) / focal).coerceAtLeast(0.01f)
         val off = Quat.angle(before, camera) / limit
-        val speed = (1 - exp(-dt / calmness)) * (1 + 3 * off * off)
+        // A very calm path must still get away from its limit before it hits it.
+        val catchUp = if (calmness > 2f) 3 * off * off + 60 * off * off * off * off * off * off else 3 * off * off
+        val speed = (1 - exp(-dt / calmness)) * (1 + catchUp)
         val wish = Quat.slerp(before, camera, speed.coerceAtMost(1f))
         // Never show what lies outside the frame.
         var keep = 1f
