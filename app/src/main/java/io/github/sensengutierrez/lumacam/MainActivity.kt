@@ -633,7 +633,7 @@ class MainActivity : ComponentActivity() {
                 slowReady = false
                 val next = slowSpeeds().minByOrNull { abs(it.fps - speed.fps) }
                 if (next != null) prefs.slowFps = next.fps
-                toast(if (next?.fps == speed.fps) "The camera stumbled at ${speed.fps} fps. Please press again." else if (next == null) "This camera refuses slow motion" else "${speed.fps} fps is refused by this phone. Switched to ${next.fps} fps, press again.")
+                toast(if (next?.fps == speed.fps) "The camera stumbled at ${speed.fps} fps ($why). Please press again." else if (next == null) "This camera refuses slow motion" else "${speed.fps} fps is refused by this phone ($why). Switched to ${next.fps} fps, press again.")
                 bind()
             },
             onLight = { i, s ->
@@ -2194,11 +2194,13 @@ class MainActivity : ComponentActivity() {
     /** Works out what the current camera can do; called whenever the camera or the lens effect changes. */
     private fun readZoomRange(cam: Camera) {
         val state = cam.cameraInfo.zoomState.value
-        val wide = if (front || mode == Mode.MACRO) null else backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.ratio
+        val wide = if (front || mode == Mode.MACRO || mode == Mode.PORTRAIT) null else backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.ratio
         // While the ultrawide is in use, the main lens is assumed to reach the dial's end like it does itself.
-        val mainMin = if (lensId == null) state?.minZoomRatio ?: 1f else 1f
+        val least = if (lensId == null) state?.minZoomRatio ?: 1f else 1f
+        // The wide view is too soft for a clean cut-out.
+        val mainMin = if (mode == Mode.PORTRAIT) maxOf(1f, least) else least
         val mainMax = if (lensId == null) state?.maxZoomRatio ?: 1f else ZoomPlan.MAX
-        plan = ZoomPlan(wide, mainMin, mainMax, canStretch = mode != Mode.SLOW && mode != Mode.WORLD)
+        plan = ZoomPlan(wide, mainMin, mainMax, canStretch = mode != Mode.SLOW && mode != Mode.WORLD && mode != Mode.PORTRAIT)
         dial.stops = plan.stops
         dial.mainFocal = if (front) 0f else mainFocal
         applyZoom()

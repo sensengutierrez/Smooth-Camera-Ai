@@ -1,5 +1,6 @@
 package io.github.sensengutierrez.lumacam
 
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
 
@@ -24,7 +25,12 @@ object Hands {
         for (i in 0 until n) chroma(g.px[i], lab, i)
         val within = BooleanArray(n) { subject.at(it % w, it / w, w, h) > 0.4f }
         // Surely skin, by any light that is not extreme.
-        var arm = reachingIn(BooleanArray(n) { within[it] && skin(g.px[it]) }, w, h) ?: return null
+        val guess = reachingIn(BooleanArray(n) { within[it] && skin(g.px[it]) }, w, h) ?: return null
+        // Leather, wood and walls pass for skin too, but seldom in the same shade as the hand: keep to the commonest one.
+        val usual = FloatArray(2) { c -> lab[c].filterIndexed { i, _ -> guess[i] }.sorted().let { it[it.size / 2] } }
+        var arm = reachingIn(BooleanArray(n) { i ->
+            guess[i] && lab[0][i] - usual[0] in -0.42f..1.3f && abs(lab[1][i] - usual[1]) < 1f
+        }, w, h) ?: return null
         if (arm.count { it } < n * 0.04f) return null
         // Somebody in clothes is more than skin.
         if (person != null) {
@@ -40,7 +46,7 @@ object Hands {
         repeat(3) { round ->
             p = learn(lab, arm, w, h)
             // A thumb in its own shade differs from the rest, but still has the colour of skin.
-            for (i in 0 until n) if (within[i] && vivid(g.px[i])) p[i] = 1 / (1 + exp(ln((1 - p[i]).coerceAtLeast(1e-6f) / p[i].coerceAtLeast(1e-6f)) - 9f))
+            for (i in 0 until n) if (within[i] && vivid(g.px[i]) && lab[0][i] > usual[0] - 0.3f) p[i] = 1 / (1 + exp(ln((1 - p[i]).coerceAtLeast(1e-6f) / p[i].coerceAtLeast(1e-6f)) - 14f))
             // Skin continues where skin is; the same colour elsewhere in the room is something else.
             val near = Plane(w, h, FloatArray(n) { if (arm[it]) 1f else 0f }).blur(maxOf(2, w / if (round == 0) 25 else 50))
             val calm = Plane(w, h, p.clone()).blur(1)
@@ -114,16 +120,14 @@ object Hands {
         val reach = w / 7
         val mean = Array(3) { c -> Plane(w, h, FloatArray(n) { on.v[it] * lab[c][it] }).blur(reach) }
         val weight = Plane(w, h, on.v.clone()).blur(reach)
-        var spread = FloatArray(3)
-        var count = 0
-        for (i in 0 until n) if (arm[i]) {
-            count++
-            for (c in 0..2) {
-                val d = lab[c][i] - mean[c].v[i] / weight.v[i]
-                spread[c] += d * d
-            }
+        // How much skin varies, judged by its calmer part: tattoos, nails and mistakes must not widen the search.
+        val spread = FloatArray(3) { c ->
+            val far = ArrayList<Float>()
+            for (i in 0 until n step 3) if (arm[i]) far += abs(lab[c][i] - mean[c].v[i] / weight.v[i])
+            far.sort()
+            val half = if (far.isEmpty()) 0f else far[far.size / 2] * 1.6f
+            half * half + if (c == 2) 0.02f else 0.004f
         }
-        spread = FloatArray(3) { spread[it] / count + 0.004f }
         return FloatArray(n) { i ->
             var d = 0f
             for (c in 0..2) {

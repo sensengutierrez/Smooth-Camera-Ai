@@ -36,13 +36,13 @@ object Mark {
     fun embed(pix: Pix, codes: List<String>) {
         if (codes.isEmpty() || pix.w < CELLS * 4 || pix.h < CELLS * 4) return
         val signs = codes.map { bits(it, CELLS * CELLS) }
-        val each = if (codes.size == 1) 0.9f else 0.7f
+        val each = if (codes.size == 1) 0.5f else 0.36f
         val w = pix.w
         val h = pix.h
         val busy = activity(pix)
         // Strength and sign of the pattern in every cell.
         val sum = FloatArray(CELLS * CELLS) { i ->
-            val a = each + 0.08f * minOf(busy[i], 14f)
+            val a = each + 0.09f * minOf(busy[i], 14f)
             signs.count { it[i] }.let { 2 * it - signs.size } * a
         }
         val cellX = IntArray(w) { (it.toLong() * CELLS / w).toInt() }

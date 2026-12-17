@@ -72,6 +72,7 @@ class SlowCamera(
     private var fast = false
     private var started: ((String?) -> Unit)? = null
     private var frames = 0
+    @Volatile private var shown = 0
 
     // Light. Some phones do not adjust it in the high-speed session, so if the recording turns out much darker than the
     // ordinary picture just before, it is set by hand, and if that is ignored, asked for with the brightness control.
@@ -96,7 +97,9 @@ class SlowCamera(
 
             override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) = Unit
             override fun onSurfaceTextureDestroyed(t: SurfaceTexture) = true
-            override fun onSurfaceTextureUpdated(t: SurfaceTexture) = Unit
+            override fun onSurfaceTextureUpdated(t: SurfaceTexture) {
+                shown++
+            }
         }
     }
 
@@ -228,7 +231,9 @@ class SlowCamera(
         }
         val results = object : CameraCaptureSession.CaptureCallback() {
             override fun onCaptureCompleted(c: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) {
-                if (c !== session) return
+                // Not compared with [c]: for high-speed sessions Android reports an inner session of its own here, and
+                // treating that as a stranger's is what made good recordings look as if they had no pictures.
+                if (s !== session) return
                 frames++
                 // Reading every one of 240 results a second would only keep the phone busy.
                 if (fast && frames % 8 != 1) return
@@ -313,6 +318,7 @@ class SlowCamera(
                 if (closed || !fast) return
                 session = c
                 frames = 0
+                val before = shown
                 try {
                     recorder?.start()
                     repeat()
@@ -325,7 +331,7 @@ class SlowCamera(
                 main.post { go?.invoke(null) }
                 main.postDelayed(watch, 400)
                 // Some cameras accept everything and then send nothing.
-                handler.postDelayed({ if (fast && c === session && frames == 0) back("no pictures") }, 3000)
+                handler.postDelayed({ if (fast && c === session && frames == 0 && shown - before < 5) back("no pictures") }, 4000)
             }
 
             override fun onConfigureFailed(c: CameraCaptureSession) = back("not accepted by the camera")
@@ -553,15 +559,15 @@ class SlowCamera(
         /** Speeds that failed here twice are not offered again, because one can take the phone's whole camera down for a while. */
         fun refused(context: Context, s: Speed): Boolean =
             (Build.MODEL.startsWith("NX659J") && s.fps >= 480) ||
-                context.getSharedPreferences("slow", Context.MODE_PRIVATE).getInt("failed ${key(s)}", 0) >= 2
+                context.getSharedPreferences("slow", Context.MODE_PRIVATE).getInt("errors ${key(s)}", 0) >= 2
 
         fun refuse(context: Context, s: Speed) =
             context.getSharedPreferences("slow", Context.MODE_PRIVATE).let {
-                it.edit().putInt("failed ${key(s)}", it.getInt("failed ${key(s)}", 0) + 1).apply()
+                it.edit().putInt("errors ${key(s)}", it.getInt("errors ${key(s)}", 0) + 1).apply()
             }
 
         fun forgive(context: Context, s: Speed) =
-            context.getSharedPreferences("slow", Context.MODE_PRIVATE).edit().remove("failed ${key(s)}").apply()
+            context.getSharedPreferences("slow", Context.MODE_PRIVATE).edit().remove("errors ${key(s)}").apply()
 
         /** The speeds worth trying for [camera], slowest first, each with its best picture size. */
         fun speeds(context: Context, camera: String, testing: Boolean = false): List<Speed> {

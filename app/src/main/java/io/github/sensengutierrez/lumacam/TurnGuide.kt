@@ -37,6 +37,12 @@ class TurnGuide(context: Context) : View(context) {
     private var up = 0 // -1 arrow down, 1 arrow up
     private var go: WorldShot.Progress? = null
     private var way = 1
+    private var upDown = false
+
+    /** Degrees the writing is turned by when a panorama is taken with the phone held across. */
+    private var turn = 0
+    private var wide = 0
+    private var tall = 0
     private var lastAz = 0f
     private var travel = 0f
 
@@ -60,15 +66,17 @@ class TurnGuide(context: Context) : View(context) {
         go = null
         travel = 0f
         val lean = tilt.up
-        val low = if (flat) -15f else 2f
-        val high = if (flat) 15f else 35f
+        val low = if (flat) -35f else 2f
+        val high = if (flat) 35f else 35f
+        if (lean != null) turn = if (flat) Math.round(lean / 90) * 90 else 0
+        val off = if (flat) tilt.lean else lean
         up = 0
         good = false
         say = when {
             tilt.down > high -> { up = 1; "Raise the phone" }
             tilt.down < low -> { up = -1; "Tilt the phone down a little" }
-            lean != null && abs(lean) > 45 -> "Hold the phone upright, not sideways"
-            lean != null && abs(lean) > 10 -> "Hold the phone straight"
+            !flat && lean != null && abs(lean) > 45 -> "Hold the phone upright, not sideways"
+            off != null && abs(off) > 10 -> "Hold the phone straight"
             else -> { good = true; "Good! Press the button" }
         }
         if (was != "$step$say") invalidate()
@@ -83,6 +91,7 @@ class TurnGuide(context: Context) : View(context) {
         step = Step.TURN
         flat = panorama
         go = p
+        upDown = p.upDown
         var move = p.az - lastAz
         if (move > PI) move -= (2 * PI).toFloat()
         if (move < -PI) move += (2 * PI).toFloat()
@@ -100,6 +109,7 @@ class TurnGuide(context: Context) : View(context) {
         up = 0
         good = false
         say = when {
+            upDown && abs(p.above) > 9 -> "Stay in line"
             p.above < -9 -> { up = 1; "Raise the phone" }
             p.above > 9 -> { up = -1; "Lower the phone" }
             p.fast -> "Slower, slower…"
@@ -113,6 +123,17 @@ class TurnGuide(context: Context) : View(context) {
     }
 
     override fun onDraw(c: Canvas) {
+        wide = width
+        tall = height
+        if (turn != 0) {
+            if (turn % 180 != 0) {
+                wide = height
+                tall = width
+            }
+            c.translate(width / 2f, height / 2f)
+            c.rotate(turn.toFloat())
+            c.translate(-wide / 2f, -tall / 2f)
+        }
         when (step) {
             Step.READY -> drawSteps(c)
             Step.TURN -> drawTurn(c)
@@ -121,8 +142,8 @@ class TurnGuide(context: Context) : View(context) {
     }
 
     private fun panel(c: Canvas, w: Float, h: Float): Float {
-        val x = (width - w) / 2
-        val y = height - raised - h
+        val x = (wide - w) / 2
+        val y = tall - (if (turn == 0) raised.toFloat() else 8 * d) - h
         box.set(x, y, x + w, y + h)
         fill.color = 0xC8101317.toInt()
         c.drawRoundRect(box, 22 * d, 22 * d, fill)
@@ -130,7 +151,7 @@ class TurnGuide(context: Context) : View(context) {
     }
 
     private fun drawSteps(c: Canvas) {
-        val w = minOf(width - 16 * d, 372 * d)
+        val w = minOf(wide - 16 * d, 372 * d)
         val h = 152 * d
         val top = panel(c, w, h)
         val left = box.left
@@ -170,7 +191,7 @@ class TurnGuide(context: Context) : View(context) {
         text.typeface = plain
         text.textSize = minOf(13 * sp, 15 * d)
         text.textAlign = Paint.Align.LEFT
-        val steps = if (flat) listOf("1  Stand still, hold the phone upright", "2  Press the button once", "3  Turn slowly to the right", "4  Press again to finish")
+        val steps = if (flat) listOf("1  Hold the phone upright or across", "2  Press the button once", "3  Turn around, or go up or down", "4  Press again to finish")
         else listOf("1  Hold upright, tilt a little down", "2  Press the button once", "3  Turn on your feet, all the way", "4  It stops by itself at 360°")
         steps.forEachIndexed { i, s -> fit(c, s, left + 120 * d, top + (28 + 23 * i) * d, left + w - 12 * d - (left + 120 * d), PAPER) }
         status(c, (left + left + w) / 2, top + h - 17 * d)
@@ -182,7 +203,7 @@ class TurnGuide(context: Context) : View(context) {
         val w = 250 * d
         val h = 176 * d
         val top = panel(c, w, h)
-        val cx = width / 2f
+        val cx = wide / 2f
         val cy = top + 70 * d
         val r = 46 * d
         box.set(cx - r, cy - r, cx + r, cy + r)
@@ -214,10 +235,19 @@ class TurnGuide(context: Context) : View(context) {
         // Arrows on the side to turn to, running in that direction.
         val phase = SystemClock.uptimeMillis() % 900 / 900f
         for (k in 0..2) {
-            val x = cx + way * (r + (20 + 14 * k) * d)
+            val from = r + (20 + 14 * k) * d
+            val x = cx + way * from
             line.color = AMBER
             line.alpha = (80 + 175 * (1 - abs(((phase * 3 - k) + 3) % 3 - 0.5f).coerceAtMost(1f))).toInt().coerceIn(60, 255)
             line.strokeWidth = 4 * d
+            if (upDown) {
+                // Beside the ring, pointing the way the phone goes.
+                val ax = cx + r + 34 * d
+                val ay = cy + way * (14 * k - 14) * d
+                c.drawLine(ax - 9 * d, ay, ax, ay + way * 8 * d, line)
+                c.drawLine(ax, ay + way * 8 * d, ax + 9 * d, ay, line)
+                continue
+            }
             c.drawLine(x, cy - 9 * d, x + way * 8 * d, cy, line)
             c.drawLine(x + way * 8 * d, cy, x, cy + 9 * d, line)
         }

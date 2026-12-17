@@ -332,4 +332,46 @@ class ImagingTest {
         // Nothing but the colour speaks for a hand: it could be a table leg.
         assertEquals(null, Hands.only(img, both, null, false))
     }
+
+    /** What a phone with axes [r] sees of a world where red grows upwards and green to the right. */
+    private fun view(r: FloatArray, tanX: Float, tanY: Float) = ArrayPix(150, 200, IntArray(30000) {
+        val x = ((it % 150 + 0.5f) / 150 - 0.5f) * 2 * tanX
+        val y = (0.5f - (it / 150 + 0.5f) / 200) * 2 * tanY
+        val d = FloatArray(3) { k -> r[k * 3] * x + r[k * 3 + 1] * y - r[k * 3 + 2] }
+        val l = kotlin.math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+        rgb(128 + 110 * d[2] / l, 128 + 110 * d[0] / l, 60f)
+    })
+
+    /** Phone looking [el] degrees up and [az] to the right, turned [roll] around its view. */
+    private fun phone(az: Double, el: Double, roll: Double): FloatArray {
+        fun m(a: Double, i: Int): FloatArray {
+            val c = kotlin.math.cos(Math.toRadians(a)).toFloat()
+            val s = kotlin.math.sin(Math.toRadians(a)).toFloat()
+            return if (i == 0) floatArrayOf(1f, 0f, 0f, 0f, c, -s, 0f, s, c) else floatArrayOf(c, -s, 0f, s, c, 0f, 0f, 0f, 1f)
+        }
+        return Sweep.times(Sweep.times(m(-az, 2), m(90 + el, 0)), m(roll, 2))
+    }
+
+    @Test fun panoramaWorksInEveryDirection() {
+        for (roll in listOf(0.0, 90.0)) {
+            val around = Sweep(0.5f, 0.67f, 1440, 45f)
+            for (i in -6..6) phone(i * 5.0, 0.0, roll).let { around.add(view(it, 0.5f, 0.67f), it) }
+            check(around.flat()!!, wide = true)
+            val up = Sweep(0.5f, 0.67f, 1440, 45f)
+            val tip = Sweep.tipped(phone(0.0, 0.0, roll))
+            for (i in -6..6) phone(0.0, i * 5.0, roll).let { up.add(view(it, 0.5f, 0.67f), Sweep.times(tip, it)) }
+            check(Sweep.stand(up.flat()!!), wide = false)
+        }
+    }
+
+    private fun check(p: ArrayPix, wide: Boolean) {
+        fun red(x: Int, y: Int) = p.px[y * p.w + x] shr 16 and 255
+        fun green(x: Int, y: Int) = p.px[y * p.w + x] shr 8 and 255
+        val m = 6
+        val text = "${p.w} x ${p.h}"
+        assertTrue(text, p.w > 100 && p.h > 100)
+        assertTrue("$text up", red(p.w / 2, m) > red(p.w / 2, p.h / 2) + 15 && red(p.w / 2, p.h / 2) > red(p.w / 2, p.h - m) + 15)
+        assertTrue("$text right", green(p.w - m, p.h / 2) > green(p.w / 2, p.h / 2) + 15 && green(p.w / 2, p.h / 2) > green(m, p.h / 2) + 15)
+        if (wide) assertTrue(text, p.w in 230..320)
+    }
 }

@@ -41,7 +41,8 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
             for (y in 0 until h) {
                 if (!project(r, azOf(x) - fixAz, elOf(y) - fixEl, out)) continue
                 // Fade towards the frame's upper and lower ends, which the next frame may see differently.
-                val edge = smooth(0f, 0.04f, minOf(out[1], 1 - out[1]) - 0.01f)
+                // (or to its sides, when the phone is held across).
+                val edge = smooth(0f, 0.04f, minOf(minOf(out[1], 1 - out[1]), minOf(out[0], 1 - out[0])) - 0.01f)
                 val k = k0 * (0.02f + 0.98f * edge)
                 val i = y * w + x
                 val t = k / (weight[i] + k)
@@ -246,6 +247,26 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
         /** Where the back camera looks, clockwise from the world's y axis, in radians. */
         fun azimuth(r: FloatArray) = atan2(-r[2], -r[5])
         fun elevation(r: FloatArray) = asin((-r[8]).coerceIn(-1f, 1f))
+
+        /**
+         * The axes for a panorama that goes up and down instead of around: turns the world so that tilting the phone,
+         * which looked along [r] at the start, becomes turning on the spot. Multiply attitudes with it from the left.
+         */
+        fun tipped(r: FloatArray): FloatArray {
+            val a = azimuth(r)
+            val fx = sin(a)
+            val fy = cos(a)
+            // New x is down, new y is ahead, new z is to the right.
+            return floatArrayOf(0f, 0f, -1f, fx, fy, 0f, fy, -fx, 0f)
+        }
+
+        fun times(a: FloatArray, b: FloatArray) =
+            FloatArray(9) { i -> (0..2).sumOf { (a[i / 3 * 3 + it] * b[it * 3 + i % 3]).toDouble() }.toFloat() }
+
+        /** Stands a tipped panorama upright again. */
+        fun stand(p: ArrayPix) = ArrayPix(p.h, p.w).also { out ->
+            for (y in 0 until p.h) for (x in 0 until p.w) out.px[x * out.w + p.h - 1 - y] = p.px[y * p.w + x]
+        }
 
         /**
          * Rolls the panorama up. The planet has the ground in the middle and [front] (radians) at the top; the

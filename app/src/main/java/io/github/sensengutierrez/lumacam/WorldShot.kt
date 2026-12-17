@@ -60,7 +60,7 @@ class WorldShot(
         sensors.unregisterListener(this)
         worker.execute {
             val result = try {
-                if (flat) sweep.flat() else if (sweep.covered() < 0.3f) null else sweep.finish()
+                if (flat) sweep.flat()?.let { if (tip != null) Sweep.stand(it) else it } else if (sweep.covered() < 0.3f) null else sweep.finish()
             } catch (e: Throwable) {
                 Log.e("LumaCam", "world", e)
                 null
@@ -97,8 +97,37 @@ class WorldShot(
 
     private var pending: FloatArray? = null
 
+    // A panorama may go around or up and down; which one shows in the first few degrees.
+    private var begun: FloatArray? = null
+    private var firstFrame: ArrayPix? = null
+    @Volatile private var tip: FloatArray? = null
+    @Volatile private var decided = !flat
+
+    /** True when the way of a panorama is known. Until then the first frame waits. */
+    private fun decide(r: FloatArray): Boolean {
+        if (decided) return true
+        val first = begun ?: return false
+        var across = Sweep.azimuth(r) - Sweep.azimuth(first)
+        if (across > PI) across -= (2 * PI).toFloat()
+        if (across < -PI) across += (2 * PI).toFloat()
+        across *= cos(Sweep.elevation(first))
+        val along = Sweep.elevation(r) - Sweep.elevation(first)
+        if (maxOf(abs(across), abs(along)) < 5 * PI / 180) return false
+        if (abs(along) > 1.2f * abs(across)) tip = Sweep.tipped(first)
+        decided = true
+        val from = seen(first)
+        slices[Math.floorMod(kotlin.math.floor(Sweep.azimuth(from) * 180 / PI / Sweep.STEP).toInt(), slices.size)] = true
+        worker.execute {
+            firstFrame?.let { sweep.add(it, from) }
+            firstFrame = null
+        }
+        return true
+    }
+
+    private fun seen(r: FloatArray) = tip?.let { Sweep.times(it, r) } ?: r
+
     /** How the turn is going: slices seen, direction now, whether it is too fast, and degrees above (+) the first view. */
-    class Progress(val slices: BooleanArray, val az: Float, val fast: Boolean, val above: Float)
+    class Progress(val slices: BooleanArray, val az: Float, val fast: Boolean, val above: Float, val upDown: Boolean)
 
     var onProgress: ((Progress) -> Unit)? = null
     private var told = 0L
@@ -109,13 +138,22 @@ class WorldShot(
         if (now - told < 70) return
         told = now
         val first = firstElevation ?: elevation.also { firstElevation = it }
-        val p = Progress(slices.clone(), az, fast, ((elevation - first) * 180 / PI).toFloat())
+        val p = Progress(slices.clone(), az, fast, ((elevation - first) * 180 / PI).toFloat(), tip != null)
         main.post { if (open) onProgress?.invoke(p) }
     }
 
     override fun wants(time: Long): Boolean {
         if (!open) return false
-        val r = attitude(time) ?: return false
+        val raw = attitude(time) ?: return false
+        if (begun == null) {
+            begun = raw
+            if (!decided) {
+                pending = raw
+                return true
+            }
+        }
+        if (!decide(raw)) return false
+        val r = seen(raw)
         // Straight up or down there is no direction to speak of.
         val elevation = Sweep.elevation(r)
         val az = Sweep.azimuth(r)
@@ -157,6 +195,7 @@ class WorldShot(
 
     override fun frame(px: ByteBuffer, w: Int, h: Int) {
         val r = pending ?: return
+        val first = !decided
         waiting.incrementAndGet()
         worker.execute {
             try {
@@ -167,7 +206,7 @@ class WorldShot(
                     val p = pix.px[i]
                     pix.px[i] = (255 shl 24) or (p and 255 shl 16) or (p and 0xFF00) or (p ushr 16 and 255)
                 }
-                sweep.add(pix, r)
+                if (first) firstFrame = pix else sweep.add(pix, r)
             } catch (e: Throwable) {
                 Log.e("LumaCam", "world frame", e)
             } finally {
