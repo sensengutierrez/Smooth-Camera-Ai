@@ -97,12 +97,32 @@ class WorldShot(
 
     private var pending: FloatArray? = null
 
+    /** How the turn is going: slices seen, direction now, whether it is too fast, and degrees above (+) the first view. */
+    class Progress(val slices: BooleanArray, val az: Float, val fast: Boolean, val above: Float)
+
+    var onProgress: ((Progress) -> Unit)? = null
+    private var told = 0L
+    private var firstElevation: Float? = null
+
+    private fun tell(az: Float, elevation: Float, fast: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - told < 70) return
+        told = now
+        val first = firstElevation ?: elevation.also { firstElevation = it }
+        val p = Progress(slices.clone(), az, fast, ((elevation - first) * 180 / PI).toFloat())
+        main.post { if (open) onProgress?.invoke(p) }
+    }
+
     override fun wants(time: Long): Boolean {
         if (!open) return false
         val r = attitude(time) ?: return false
         // Straight up or down there is no direction to speak of.
-        if (abs(Sweep.elevation(r)) > 1.2f) return false
+        val elevation = Sweep.elevation(r)
         val az = Sweep.azimuth(r)
+        if (abs(elevation) > 1.2f) {
+            tell(az, elevation, false)
+            return false
+        }
         val now = SystemClock.elapsedRealtime()
         if (lastTick == 0L) {
             front = az
@@ -120,6 +140,7 @@ class WorldShot(
         val take = !slices[slice] && waiting.get() <= 4
         if (take) slices[slice] = true
         val have = slices.count { it }
+        tell(az, elevation, fast)
         if (have != shown || fast != wasFast) {
             shown = have
             wasFast = fast

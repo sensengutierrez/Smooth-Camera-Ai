@@ -312,4 +312,24 @@ class ImagingTest {
         assertTrue(clip.readBytes().contentEquals(back.readBytes()))
         listOf(photo, clip, back).forEach { it.delete() }
     }
+
+    @Test fun handIsCutOutOfTheScreenBehindIt() {
+        val w = 600
+        val h = 800
+        val rnd = java.util.Random(2)
+        fun arm(x: Int, y: Int) = y > 300 && x in 220..380
+        fun screen(x: Int, y: Int) = x in 60..540 && y in 120..560
+        val img = ArrayPix(w, h, IntArray(w * h) {
+            val x = it % w
+            val y = it / w
+            val k = rnd.nextGaussian().toFloat() * 4
+            if (arm(x, y)) rgb(200 + k, 140 + k, 100 + k) else if (screen(x, y)) rgb(30 + k, 34 + k, 60 + k) else rgb(205 + k, 190 + k, 170 + k)
+        })
+        val both = Plane(w, h, FloatArray(w * h) { if (arm(it % w, it / w) || screen(it % w, it / w)) 1f else 0f })
+        val cut = Hands.only(img, both, null, true)!!
+        assertTrue(cut.at(300, 700, w, h) > 0.9f && cut.at(300, 340, w, h) > 0.9f)
+        assertTrue(cut.at(100, 200, w, h) < 0.1f && cut.at(450, 400, w, h) < 0.1f && cut.at(100, 700, w, h) < 0.1f)
+        // Nothing but the colour speaks for a hand: it could be a table leg.
+        assertEquals(null, Hands.only(img, both, null, false))
+    }
 }

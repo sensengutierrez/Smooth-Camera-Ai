@@ -21,6 +21,10 @@ class Tilt(context: Context, private val onChange: (Tilt) -> Unit) : SensorEvent
     var up: Float? = null
         private set
 
+    /** Degrees that the back camera looks below the horizon. */
+    var down = 0f
+        private set
+
     /** The lean against the nearest way of holding the phone. */
     val lean: Float? get() = up?.let { it - 90 * Math.round(it / 90) }
 
@@ -42,6 +46,7 @@ class Tilt(context: Context, private val onChange: (Tilt) -> Unit) : SensorEvent
         for (i in 0..2) g[i] += (e.values[i] - g[i]) * k
         val all = sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2])
         up = if (all < 1f || abs(g[2]) > 0.6f * all) null else Math.toDegrees(atan2(g[0], g[1]).toDouble()).toFloat()
+        if (all >= 1f) down = Math.toDegrees(kotlin.math.asin((g[2] / all).coerceIn(-1f, 1f)).toDouble()).toFloat()
         onChange(this)
     }
 }

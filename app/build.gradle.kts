@@ -64,6 +64,8 @@ dependencies {
     // On-device AI (bundled models): person mask and scene labels.
     implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
     implementation("com.google.mlkit:image-labeling:17.0.9")
+    // Tells pictures of people from pictures of a hand alone.
+    implementation("com.google.mlkit:face-detection:16.1.7")
     // Cuts out any subject, not only people. The model itself is delivered by Google Play services.
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     testImplementation("junit:junit:4.13.2")

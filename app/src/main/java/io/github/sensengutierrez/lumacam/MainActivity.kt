@@ -181,6 +181,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var liveBtn: ImageView
     private lateinit var smartBtn: TextView
     private lateinit var notes: LinearLayout
+    private lateinit var guide: TurnGuide
     private val tilt by lazy { Tilt(this) { showLevel() } }
     private lateinit var optionRow: LinearLayout
     private lateinit var modeScroll: HorizontalScrollView
@@ -869,21 +870,18 @@ class MainActivity : ComponentActivity() {
         val shot = WorldShot(
             this, tanY * 0.75f, tanY, io, BuildConfig.DEBUG && intent.getBooleanExtra("turn", false),
             flat = mode == Mode.PANO,
-            onTurn = { deg, fast ->
-                val text = if (fast) "Slower…  $deg°" else if (worldFlat) "Keep turning  $deg°  ·  press to finish"
-                else "Turn slowly on the spot  $deg° / 360°"
-                if (message.text.toString() != text) message.text = text
-            },
+            onTurn = { _, _ -> },
             onFull = { endWorld(keep = true) },
         )
         if (!shot.available) {
             toast("This phone has no gyroscope, which this mode needs")
             return
         }
+        shot.onProgress = { guide.turning(it, worldFlat) }
         world = shot
         worldFlat = mode == Mode.PANO
         showPanel(Panel.NONE)
-        say("Turn slowly on the spot")
+        say(null)
         lockLight(true)
         shot.start()
         processor.setTap(shot)
@@ -988,7 +986,15 @@ class MainActivity : ComponentActivity() {
         syncUi()
     }
 
+    private fun showGuide() {
+        val before = mode.turns && world == null && developing == 0 && panel == Panel.NONE
+        guide.visibility = if (before || (mode.turns && world != null)) View.VISIBLE else View.GONE
+        guide.raised = if (mode == Mode.PANO && world == null) dp(70) else dp(8)
+        if (before) guide.prepare(mode == Mode.PANO, tilt)
+    }
+
     private fun showLevel() {
+        showGuide()
         overlay.up = if (prefs.level && !rolling && fx == Fx.NONE && !mode.turns && world == null) tilt.up else null
     }
 
@@ -1944,6 +1950,8 @@ class MainActivity : ComponentActivity() {
         frame.addView(previewView, FrameLayout.LayoutParams(MATCH, MATCH))
         frame.addView(slowView, FrameLayout.LayoutParams(MATCH, MATCH))
         frame.addView(overlay, FrameLayout.LayoutParams(MATCH, MATCH))
+        guide = TurnGuide(this).apply { visibility = View.GONE }
+        frame.addView(guide, FrameLayout.LayoutParams(MATCH, MATCH))
         frame.addView(big, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(frame, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(controls, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -2153,11 +2161,6 @@ class MainActivity : ComponentActivity() {
         if (mode.turns) {
             turnOutputs()
             setZoom(if (mode == Mode.PANO) 1f else plan.min)
-            hint(
-                if (mode == Mode.PANO) "Hold the phone upright, press the button and turn slowly. Press again to finish."
-                else "Hold the phone upright, tilt it a little down, press the button and turn all the way around",
-                7000,
-            )
         }
         if (mode == Mode.MACRO) macroHint()
         centreMode()
@@ -2274,6 +2277,7 @@ class MainActivity : ComponentActivity() {
     private fun syncUi() {
         val busy = rolling || world != null
         zoomControl.visibility = if (panel == Panel.MENU) View.GONE else if (mode == Mode.WORLD || world != null) View.INVISIBLE else View.VISIBLE
+        showGuide()
         val photo = mode == Mode.PHOTO
         val flash = prefs.flash
         val flashOn = if (videoMode) flash == 2 else flash != 0

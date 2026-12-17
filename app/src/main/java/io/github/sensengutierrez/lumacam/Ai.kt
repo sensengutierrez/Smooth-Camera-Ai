@@ -47,6 +47,39 @@ object Ai {
      * picture the finders look again at the subject alone, which shows them its outline in more detail.
      */
     fun subject(img: Bitmap): Plane? {
+        val found = find(img)
+        val small = scaled(img, 0, 0, img.width, img.height, 768)
+        val hand = try {
+            if (faces(small)) null else {
+                val words = Tasks.await(handLabeler.process(InputImage.fromBitmap(small, 0)), 15, TimeUnit.SECONDS).map { it.text }
+                Log.i("LumaCam", "in the picture: $words")
+                val sure = words.any { it in HAND }
+                val where = found ?: if (sure) Plane(1, 1, floatArrayOf(1f)) else null
+                where?.let { Hands.only(BitmapPix(img), it, person(small), sure) }
+            }
+        } catch (e: Exception) {
+            Log.w("LumaCam", "hand", e)
+            null
+        }
+        if (hand != null) Log.i("LumaCam", "cut out as a hand")
+        return hand ?: found
+    }
+
+    private val handLabeler by lazy {
+        ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.35f).build())
+    }
+    private val faceFinder by lazy {
+        com.google.mlkit.vision.face.FaceDetection.getClient(
+            com.google.mlkit.vision.face.FaceDetectorOptions.Builder().setMinFaceSize(0.08f).build(),
+        )
+    }
+
+    private fun faces(small: Bitmap) =
+        Tasks.await(faceFinder.process(InputImage.fromBitmap(small, 0)), 15, TimeUnit.SECONDS).isNotEmpty()
+
+    private val HAND = setOf("Hand", "Skin", "Flesh", "Nail", "Finger", "Arm", "Muscle", "Tattoo")
+
+    private fun find(img: Bitmap): Plane? {
         val all = scaled(img, 0, 0, img.width, img.height, 768)
         val first = look(all) ?: return null
         val fw = first.w
