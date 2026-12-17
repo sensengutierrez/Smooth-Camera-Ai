@@ -53,7 +53,12 @@ object Studio {
             }
         }
         each(img) { p, _, _ ->
-            (255 shl 24) or (table[0][p ushr 16 and 255] shl 16) or (table[1][p ushr 8 and 255] shl 8) or table[2][p and 255]
+            val r = p ushr 16 and 255
+            val g = p ushr 8 and 255
+            val b = p and 255
+            // What is burnt out is white already and must not turn blue.
+            val k = smooth(0.86f, 1f, minOf(r, g, b) / 255f)
+            rgb(table[0][r] * (1 - k) + r * k, table[1][g] * (1 - k) + g * k, table[2][b] * (1 - k) + b * k)
         }
     }
 

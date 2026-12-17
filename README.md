@@ -2,7 +2,7 @@
 
 An Android camera with live colour looks for photos and video. Android 10 or newer.
 
-Photo, portrait (AI or a focus spot without AI), night, video, cinematic, time-lapse, slow motion, panorama, macro and WORLD (one full turn becomes a tiny planet, a tunnel and a panorama). Luma Natural finish with adjustable clarity, Smart AI (colour, light, straight lines), live photos, watermark, three-shot HDR, fisheye and planet lens effects, and manual controls. Motion-sensor video stabiliser, and focus and depth that can be changed after the shot.
+Photo, portrait (AI or a focus spot without AI), night, video, cinematic, time-lapse, slow motion, panorama, macro and WORLD (one full turn becomes a tiny planet, a tunnel and a panorama). Luma Natural finish with adjustable clarity, PRODUCT mode (plain backdrops, true white), Smart AI (colour, light, straight lines), live photos, watermark, three-shot HDR, fisheye and planet lens effects, and manual controls. Motion-sensor video stabiliser, and focus and depth that can be changed after the shot.
 The AI (Google ML Kit) runs on the phone; photos are not uploaded.
 
 - **Download:** newest APK under [Releases](../../releases/latest). The app offers later updates by itself.

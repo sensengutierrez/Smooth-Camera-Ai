@@ -863,7 +863,8 @@ void main() {
     vec4 soft = texture(uBlurred, vUv);
     c = mix(soft.rgb / max(soft.a, 0.004), c, sharp());
   }
-  c = min(c * uWhite, vec3(1.0));
+  // What is burnt out is white already; same as Studio.balance.
+  c = min(c * mix(uWhite, vec3(1.0), smoothstep(0.86, 1.0, min(c.r, min(c.g, c.b)))), vec3(1.0));
   vec3 p = clamp((c - uMin) / (uMax - uMin), 0.0, 1.0) * (uSize - 1.0);
   float z = min(floor(p.b), uSize - 2.0);
   vec3 graded = mix(slice(p.rg, z), slice(p.rg, z + 1.0), p.b - z);

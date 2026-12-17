@@ -114,7 +114,7 @@ class ViewerActivity : ComponentActivity() {
         }
         val tools = row().apply { gravity = Gravity.CENTER }
         tools.addView(compareNormal, lp(WRAP, dp(44), margin = dp(3)))
-        focusBtn = pill("◎ Focus") { openFocus() }.apply { highlight(true) }
+        focusBtn = pill("◎ Edit") { openFocus() }.apply { highlight(true) }
         tools.addView(focusBtn, lp(WRAP, dp(44), margin = dp(3)))
         liveBtn = pill("◉ Play live") { playLive() }.apply { visibility = View.GONE }
         tools.addView(liveBtn, lp(WRAP, dp(44), margin = dp(3)))

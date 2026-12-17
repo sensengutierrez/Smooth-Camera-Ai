@@ -118,7 +118,7 @@ tap("Small circle", 3); tap("Lens effects", 2); shot("16c_fish_circle")
 tap("Lens effects", 2); tap("Action", 4); shot("16d_action"); tap("Lens effects", 2); tap("Take photo", 15)
 mode("VIDEO"); rec("16e_action_rec"); tap("Lens effects", 2); tap("Normal", 2); tap("Lens effects", 2); mode("PHOTO")
 tap("Open gallery", 5); shot("17_gallery")
-adb("shell", "input", "tap", "180", "400"); time.sleep(6); shot("18_viewer"); tap("Older ›", 4); tap("◎ Focus", 15); shot("18b_focus"); adb("shell", "input", "tap", "250", "900"); time.sleep(5); shot("18c_focus_moved"); tap("Save copy", 12); shot("18d_focus_saved")
+adb("shell", "input", "tap", "180", "400"); time.sleep(6); shot("18_viewer"); tap("Older ›", 4); tap("◎ Edit", 15); shot("18b_focus"); adb("shell", "input", "tap", "250", "900"); time.sleep(5); shot("18c_focus_moved"); tap("Save copy", 12); shot("18d_focus_saved")
 note("final:\n" + media())
 # The front camera plays a lens that the phone leaves out of its list.
 adb("shell", "am", "force-stop", PKG)
