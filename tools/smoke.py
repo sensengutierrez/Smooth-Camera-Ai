@@ -81,7 +81,7 @@ mode.now = "PHOTO"; mode.shape = "4:3"
 clear_dialog(); shot("01_start")
 tap("All controls"); shot("02_menu"); tap("All controls", 1)
 tap("Live photo", 3); tap("Smart AI", 0.5); shot("02b_smart_live"); time.sleep(3); tap("Take photo", 1); shot("02c_live_taken"); time.sleep(22); note("live:\n" + media())
-tap("Open gallery", 5); shot("02d_gallery_live"); adb("shell", "input", "tap", "180", "400"); time.sleep(6); tap("◉ Play live", 2); shot("02e_live_playing"); time.sleep(5); shot("02f_live_over"); tap("Back", 3); tap("Back", 3)
+tap("Open gallery", 5); shot("02d_gallery_live"); adb("shell", "input", "tap", "180", "400"); time.sleep(3); shot("02e_live_playing"); time.sleep(6); shot("02f_live_over"); tap("Share", 2); shot("02f2_share"); tap("Moving video (works everywhere)", 6); shot("02f3_sheet"); adb("shell", "input", "keyevent", "4"); time.sleep(2); tap("Back", 3); tap("Back", 3)
 tap("All controls"); tap("Touch shot", 1); shot("02g_touch_on"); tap("All controls", 1); adb("shell", "input", "tap", "400", "900"); time.sleep(16); note("touch:\n" + media())
 adb("root"); time.sleep(4)
 newest = [l.split()[-1] for l in media().splitlines() if l.endswith(".jpg") and "normal" not in l][-1]

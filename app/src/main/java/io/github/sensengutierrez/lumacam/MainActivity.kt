@@ -960,7 +960,7 @@ class MainActivity : ComponentActivity() {
         prefs.live = !prefs.live
         if (prefs.live) prefs.hdr = false // its changing light would flicker in the clip
         applyLive()
-        hint(if (prefs.live) "Live on: each photo keeps the moments around it" else "Live off")
+        hint(if (prefs.live) "Live on: open the photo in LumaCam to see it move" else "Live off")
         syncUi()
     }
 

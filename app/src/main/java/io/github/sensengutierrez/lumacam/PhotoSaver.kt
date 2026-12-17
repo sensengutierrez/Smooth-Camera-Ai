@@ -333,6 +333,23 @@ object PhotoSaver {
         return uri
     }
 
+    fun publishVideo(context: Context, clip: File, name: String): Uri {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.mp4")
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, FOLDER)
+        }
+        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: throw IOException("Storage is not available")
+        try {
+            (resolver.openOutputStream(uri) ?: throw IOException("Cannot write video")).use { out -> clip.inputStream().use { it.copyTo(out) } }
+        } catch (e: IOException) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+        return uri
+    }
+
     /** Writes the app and the author into the photo's details. */
     private fun sign(context: Context, jpeg: File) = try {
         val author = Prefs(context).author

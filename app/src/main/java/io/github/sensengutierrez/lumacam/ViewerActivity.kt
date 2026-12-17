@@ -85,6 +85,7 @@ class ViewerActivity : ComponentActivity() {
         image = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setOnClickListener { zoom() }
+            setOnLongClickListener { playLive(); items.getOrNull(at)?.live == true }
         }
         video = VideoView(this).apply {
             setMediaController(MediaController(this@ViewerActivity))
@@ -187,20 +188,43 @@ class ViewerActivity : ComponentActivity() {
         }
     }
 
+    private fun extract(item: MediaRepo.Item, clip: File): Boolean {
+        val photo = File(cacheDir, "live_view.jpg")
+        return try {
+            contentResolver.openInputStream(item.uri)?.use { input -> photo.outputStream().use { input.copyTo(it) } }
+            Motion.extract(photo, clip)
+        } catch (e: IOException) {
+            false
+        } finally {
+            photo.delete()
+        }
+    }
+
+    /** Most chats and many galleries drop the moving part of a live photo; as an ordinary video it moves everywhere. */
+    private fun shareClip(item: MediaRepo.Item) = io.execute {
+        val clip = File(cacheDir, "live_share.mp4")
+        val uri = try {
+            if (extract(item, clip)) PhotoSaver.publishVideo(applicationContext, clip, item.name.removeSuffix(".MP.jpg").replace("IMG_", "LIVE_")) else null
+        } catch (e: IOException) {
+            null
+        }
+        clip.delete()
+        runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            if (uri == null) toast("The moving part could not be saved") else {
+                toast("Also saved in the gallery as a video")
+                send(uri, "video/mp4")
+            }
+        }
+    }
+
     /** Plays the moments around a live photo once, then shows the photo again. */
     private fun playLive() {
         val item = items.getOrNull(at) ?: return
         if (busy || !item.live || video.visibility == View.VISIBLE) return
         io.execute {
-            val photo = File(cacheDir, "live_view.jpg")
             val clip = File(cacheDir, "live_view.mp4")
-            val ok = try {
-                contentResolver.openInputStream(item.uri)?.use { input -> photo.outputStream().use { input.copyTo(it) } }
-                Motion.extract(photo, clip)
-            } catch (e: IOException) {
-                false
-            }
-            photo.delete()
+            val ok = extract(item, clip)
             runOnUiThread {
                 if (isDestroyed || items.getOrNull(at) != item || busy) return@runOnUiThread
                 if (!ok) {
@@ -228,6 +252,8 @@ class ViewerActivity : ComponentActivity() {
             if (isDestroyed || items.getOrNull(at)?.uri != uri) return@runOnUiThread
             if (bmp == null) toast("This photo cannot be opened") else image.setImageBitmap(bmp)
             before = bmp
+            // A live photo moves by itself once when it is opened.
+            if (bmp != null && items.getOrNull(at)?.live == true) playLive()
         }
         // A photo taken with "also keep normal" has an untouched twin to compare with.
         val name = items.firstOrNull { it.uri == uri }?.name ?: return
@@ -340,9 +366,16 @@ class ViewerActivity : ComponentActivity() {
 
     private fun share() {
         val item = items.getOrNull(at) ?: return
-        val send = Intent(Intent.ACTION_SEND)
-            .setType(if (item.video) "video/mp4" else "image/jpeg")
-            .putExtra(Intent.EXTRA_STREAM, item.uri)
+        if (item.live) AlertDialog.Builder(this).setTitle("Share live photo as")
+            .setItems(arrayOf("Moving video (works everywhere)", "Photo")) { _, i ->
+                if (i == 0) shareClip(item) else send(item.uri, "image/jpeg")
+            }.show()
+        else send(item.uri, if (item.video) "video/mp4" else "image/jpeg")
+    }
+
+    private fun send(uri: Uri, type: String) {
+        val send = Intent(Intent.ACTION_SEND).setType(type)
+            .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(send, "Share"))
     }
