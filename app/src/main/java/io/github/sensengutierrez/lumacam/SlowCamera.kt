@@ -84,6 +84,8 @@ class SlowCamera(
     private var ownExposure = 1_000_000L
     private var checks = 0
     private var ignored = 0
+    private var changes = 0
+    private var looks = 0
 
     fun open() {
         if (view.isAvailable) handler.post(::connect)
@@ -133,6 +135,10 @@ class SlowCamera(
     private fun retry(why: String) {
         if (closed) return
         Log.w(TAG, "$speed: $why, try $tries")
+        // Start over with a fresh connection; a camera that stumbled once seldom recovers in the same one.
+        session = null
+        device?.close()
+        device = null
         if (tries++ < 20) handler.postDelayed(::connect, 400)
         else main.post { if (!closed) onFail(why) }
     }
@@ -142,7 +148,8 @@ class SlowCamera(
         if (!fast) return
         Log.w(TAG, "$speed refused: $why")
         fast = false
-        finish(keep = false)
+        // What was filmed before the camera gave up is worth keeping.
+        finish(keep = frames > 60)
         started = null
         main.post { if (!closed) onRefused(why) }
     }
@@ -184,9 +191,7 @@ class SlowCamera(
         r.setOutputFile(fd.fileDescriptor)
         r.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
         r.setVideoSize(speed.size.width, speed.size.height)
-        // Many frames a second share the rate, so it has to rise with the speed.
-        val rate = if (speed.size.height >= 1080) 20_000_000L else 12_000_000L
-        r.setVideoEncodingBitRate((rate * speed.fps / 60).coerceIn(rate, 80_000_000L).toInt())
+        r.setVideoEncodingBitRate(rate(speed))
         r.setVideoFrameRate(speed.play)
         r.setCaptureRate(speed.fps.toDouble())
         r.setOrientationHint(turn)
@@ -225,6 +230,8 @@ class SlowCamera(
             override fun onCaptureCompleted(c: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) {
                 if (c !== session) return
                 frames++
+                // Reading every one of 240 results a second would only keep the phone busy.
+                if (fast && frames % 8 != 1) return
                 iso = r.get(CaptureResult.SENSOR_SENSITIVITY) ?: return
                 exposure = r.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: return
                 if (!fast) calmTotal = iso.toDouble() * exposure
@@ -247,8 +254,12 @@ class SlowCamera(
 
     fun setZoom(value: Float) {
         zoom = value.coerceAtLeast(1f)
-        handler.post(::again)
+        // New settings interrupt a fast recording for a moment, so a pinch sends only a few of them.
+        handler.removeCallbacks(zoomed)
+        handler.postDelayed(zoomed, if (fast) 150 else 0)
     }
+
+    private val zoomed = Runnable { again() }
 
     fun setTorch(on: Boolean) {
         torch = on
@@ -294,6 +305,8 @@ class SlowCamera(
         light = known(speed)
         checks = 0
         ignored = 0
+        changes = 0
+        looks = 0
         seed()
         val callback = object : CameraCaptureSession.StateCallback() {
             override fun onConfigured(c: CameraCaptureSession) {
@@ -316,6 +329,10 @@ class SlowCamera(
             }
 
             override fun onConfigureFailed(c: CameraCaptureSession) = back("not accepted by the camera")
+
+            override fun onReady(c: CameraCaptureSession) {
+                ending?.invoke()
+            }
         }
         try {
             session = null
@@ -335,28 +352,55 @@ class SlowCamera(
     }
 
     fun stopRecording(done: (saved: Boolean) -> Unit) = handler.post {
+        if (!fast) {
+            main.post { done(false) }
+            return@post
+        }
+        // The recorder may only be closed once the camera has stopped filling it; otherwise some phones hang.
+        ending = {
+            ending = null
+            val lost = !fast
+            val seen = frames
+            val ok = finish(keep = true)
+            Log.i(TAG, "$speed: $seen frames, saved $ok")
+            if (ok && !lost) forgive(context, speed)
+            fast = false
+            if (device != null) calm()
+            main.post { done(ok) }
+        }
         try {
             session?.stopRepeating()
         } catch (e: Exception) {
             Log.w(TAG, "stop", e)
         }
-        val ok = finish(keep = true)
-        fast = false
-        calm()
-        main.post { done(ok) }
+        handler.postDelayed({ ending?.invoke() }, 800)
+    }
+
+    private var ending: (() -> Unit)? = null
+
+    /** Stopping a recorder that got no pictures can block for good on some phones, so it gets a thread and a time limit. */
+    private fun halt(r: MediaRecorder): Boolean {
+        val latch = CountDownLatch(1)
+        var fine = false
+        Thread {
+            try {
+                r.stop()
+                fine = true
+            } catch (e: RuntimeException) {
+                // Nothing was recorded, usually because it was stopped right away.
+                Log.i(TAG, "recorder: ${e.message}")
+            }
+            r.release()
+            latch.countDown()
+        }.start()
+        if (!latch.await(4, TimeUnit.SECONDS)) Log.w(TAG, "the recorder does not stop")
+        return latch.count == 0L && fine
     }
 
     private fun finish(keep: Boolean): Boolean {
         val r = recorder
         recorder = null
-        var ok = keep && r != null
-        try {
-            if (r != null) r.stop()
-        } catch (e: RuntimeException) {
-            // Nothing was recorded, usually because it was stopped right away.
-            ok = false
-        }
-        r?.release()
+        var ok = r != null && halt(r) && keep
         try {
             file?.close()
         } catch (e: java.io.IOException) {
@@ -410,7 +454,8 @@ class SlowCamera(
                 val bright = px.sumOf { luma(it).toDouble() }.toFloat() / px.size
                 handler.post { judge(bright) }
             }
-            main.postDelayed(this, 300)
+            // Reading the screen back costs time that the recording needs: often at first, then hardly ever.
+            main.postDelayed(this, if (++looks < 8) 400 else 2500)
         }
     }
 
@@ -444,7 +489,9 @@ class SlowCamera(
                 remember(speed, light)
                 // Our own exposure meter, with the eye's response in mind.
                 val wish = (0.42f / bright.coerceAtLeast(0.02f)).let { it * it }.coerceIn(0.5f, 2.5f)
-                if (wish in 0.75f..1.35f) return
+                // Every change makes the recording stumble, so the light is set in the first moments and then left alone.
+                if (wish in 0.75f..1.35f || changes >= 3) return
+                changes++
                 val before = ownIso to ownExposure
                 split((ownIso.toDouble() * ownExposure * wish).coerceIn(100.0 * 50_000, isoTop.toDouble() * longest))
                 if (before != ownIso to ownExposure) again()
@@ -491,13 +538,30 @@ class SlowCamera(
 
         private fun key(s: Speed) = "${s.camera}/${s.fps}/${s.size.height}"
 
-        /** Speeds that failed here are not offered again, because one can take the phone's whole camera down for a while. */
+        /**
+         * The recorder writes the slowed-down film, and the rate counts for a second of that film. Recording at 240 frames
+         * fills eight such seconds in one, so the rate has to fall with the speed, or the phone cannot keep up.
+         */
+        fun rate(s: Speed): Int {
+            val film = if (s.size.height >= 1080) 24_000_000L else 12_000_000L
+            return minOf(film, MOST * s.play / s.fps).toInt()
+        }
+
+        /** What phones can encode and store in a real second. */
+        private const val MOST = 110_000_000L
+
+        /** Speeds that failed here twice are not offered again, because one can take the phone's whole camera down for a while. */
         fun refused(context: Context, s: Speed): Boolean =
             (Build.MODEL.startsWith("NX659J") && s.fps >= 480) ||
-                context.getSharedPreferences("slow", Context.MODE_PRIVATE).getBoolean("refused ${key(s)}", false)
+                context.getSharedPreferences("slow", Context.MODE_PRIVATE).getInt("failed ${key(s)}", 0) >= 2
 
         fun refuse(context: Context, s: Speed) =
-            context.getSharedPreferences("slow", Context.MODE_PRIVATE).edit().putBoolean("refused ${key(s)}", true).apply()
+            context.getSharedPreferences("slow", Context.MODE_PRIVATE).let {
+                it.edit().putInt("failed ${key(s)}", it.getInt("failed ${key(s)}", 0) + 1).apply()
+            }
+
+        fun forgive(context: Context, s: Speed) =
+            context.getSharedPreferences("slow", Context.MODE_PRIVATE).edit().remove("failed ${key(s)}").apply()
 
         /** The speeds worth trying for [camera], slowest first, each with its best picture size. */
         fun speeds(context: Context, camera: String, testing: Boolean = false): List<Speed> {

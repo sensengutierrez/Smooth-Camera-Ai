@@ -632,7 +632,7 @@ class MainActivity : ComponentActivity() {
                 slowReady = false
                 val next = slowSpeeds().minByOrNull { abs(it.fps - speed.fps) }
                 if (next != null) prefs.slowFps = next.fps
-                toast(if (next == null) "This camera refuses slow motion" else "${speed.fps} fps is refused by this phone. Switched to ${next.fps} fps, press again.")
+                toast(if (next?.fps == speed.fps) "The camera stumbled at ${speed.fps} fps. Please press again." else if (next == null) "This camera refuses slow motion" else "${speed.fps} fps is refused by this phone. Switched to ${next.fps} fps, press again.")
                 bind()
             },
             onLight = { i, s ->
@@ -989,7 +989,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showLevel() {
-        overlay.up = if (prefs.level && fx == Fx.NONE && !mode.turns && world == null) tilt.up else null
+        overlay.up = if (prefs.level && !rolling && fx == Fx.NONE && !mode.turns && world == null) tilt.up else null
     }
 
     /** A message that leaves by itself. */
