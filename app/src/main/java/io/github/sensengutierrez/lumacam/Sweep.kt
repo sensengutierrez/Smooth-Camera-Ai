@@ -249,6 +249,31 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
         fun elevation(r: FloatArray) = asin((-r[8]).coerceIn(-1f, 1f))
 
         /**
+         * Bends a finished panorama of any width all the way round, for a planet without a full turn. The ends are
+         * blended into each other, and what lies above and below is filled with calm colour.
+         */
+        fun wrap(pano: ArrayPix, w: Int = 2880): ArrayPix {
+            val s = Sweep(1f, 1f, w)
+            // The same scale up and down as around, as long as it stays clear of the poles.
+            val lap = 0.07f
+            val around = pano.w * (1 - lap)
+            val tall = minOf((pano.h / around * w).toInt(), s.h * 3 / 5)
+            val top = s.h * 53 / 100 - tall / 2
+            for (j in 0 until tall) for (x in 0 until w) {
+                val u = (x + 0.5f) / w * (1 - lap)
+                val v = (j + 0.5f) / tall
+                var p = sample(pano, u, v)
+                // The last stretch of the picture fades into its beginning.
+                if (u < lap) p = mix(sample(pano, u + 1 - lap, v), p, smooth(0f, lap, u))
+                val i = (top + j) * w + x
+                s.px[i] = p
+                s.weight[i] = 1f
+            }
+            s.done.fill(true)
+            return s.finish()
+        }
+
+        /**
          * The axes for a panorama that goes up and down instead of around: turns the world so that tilting the phone,
          * which looked along [r] at the start, becomes turning on the spot. Multiply attitudes with it from the left.
          */

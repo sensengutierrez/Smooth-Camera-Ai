@@ -872,7 +872,8 @@ void main() {
   if (uBack.a > 0.5) {
     vec2 b = (vUv - 0.5) * 2.0 * uBuffer;
     float down = 0.5 - dot(b, uUp) / (2.0 * uHalf.y);
-    c = mix(uBack.rgb * (1.0 - 0.035 * smoothstep(0.35, 1.0, down)), c, sharp());
+    float grain = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+    c = mix(uBack.rgb * (1.0 - 0.035 * smoothstep(0.35, 1.0, down)) + grain, c, sharp());
   }
   fragColor = vec4(c, 1.0);
 }"""

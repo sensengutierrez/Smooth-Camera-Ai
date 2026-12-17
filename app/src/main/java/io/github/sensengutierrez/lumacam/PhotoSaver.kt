@@ -165,6 +165,25 @@ object PhotoSaver {
         file.delete()
     }
 
+    /** A planet from a panorama that did not go all the way round. */
+    fun planetFrom(context: Context, pano: Uri): Uri {
+        val src = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(context.contentResolver, pano)) { d, i, _ ->
+            d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+            val k = minOf(1f, 3200f / i.size.width)
+            d.setTargetSize((i.size.width * k).toInt(), (i.size.height * k).toInt())
+        }
+        val flat = ArrayPix(src.width, src.height)
+        BitmapPix(src).read(0, src.height, flat.px)
+        src.recycle()
+        val out = Bitmap.createBitmap(2160, 2700, Bitmap.Config.ARGB_8888)
+        Sweep.roll(Sweep.wrap(flat), BitmapPix(out), 0f, tunnel = false)
+        finish(out, Stamp.of(Prefs(context)))
+        val file = File(context.cacheDir, "planet.jpg")
+        write(out, file)
+        out.recycle()
+        return publish(context, file, "IMG_${stamp()}_planet").also { file.delete() }
+    }
+
     /** Finishes a full turn: saves it rolled into a planet, as a tunnel, and as the flat panorama. */
     fun saveWorld(context: Context, sphere: ArrayPix, front: Float, recipe: Recipe) {
         val stamp = stamp()
@@ -213,9 +232,10 @@ object PhotoSaver {
         }
         var out = img
         var remark: String? = null
-        val cutOut = if (recipe.backdrop != null || (recipe.blur != null && recipe.blurByAi)) {
+        val cutOut = (if (recipe.backdrop != null || (recipe.blur != null && recipe.blurByAi)) {
             Ai.subject(img, recipe.focusX.takeIf { recipe.pointed }, recipe.focusY.takeIf { recipe.pointed })
-        } else null
+        } else null)
+            ?.let { if (recipe.white || recipe.backdrop != null) Studio.trim(BitmapPix(img), it) else it }
         if (recipe.white) BitmapPix(img).let { Studio.balance(it, Studio.white(it)) }
         val needAi = recipe.enhance || (recipe.blur != null && recipe.blurByAi)
         var person: Plane? = null

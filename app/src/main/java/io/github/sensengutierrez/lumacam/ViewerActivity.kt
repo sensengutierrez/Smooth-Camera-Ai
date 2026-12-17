@@ -41,6 +41,8 @@ class ViewerActivity : ComponentActivity() {
     private lateinit var compareNormal: TextView
     private lateinit var focusBtn: TextView
     private lateinit var liveBtn: TextView
+    private lateinit var turnBtn: TextView
+    private lateinit var worldBtn: TextView
     private var normal: Bitmap? = null
     private lateinit var review: android.widget.LinearLayout
     private var before: Bitmap? = null
@@ -117,9 +119,13 @@ class ViewerActivity : ComponentActivity() {
         focusBtn = pill("◎ Edit") { openFocus() }.apply { highlight(true) }
         tools.addView(focusBtn, lp(WRAP, dp(44), margin = dp(3)))
         liveBtn = pill("◉ Play live") { playLive() }.apply { visibility = View.GONE }
-        tools.addView(liveBtn, lp(WRAP, dp(44), margin = dp(3)))
         tools.addView(enhance, lp(WRAP, dp(44), margin = dp(3)))
-        root.addView(tools, lp(MATCH, WRAP).apply { topMargin = dp(6) })
+        val more = row().apply { gravity = Gravity.CENTER }
+        turnBtn = pill("↻ Rotate") { turn() }
+        worldBtn = pill("◍ Make world") { makeWorld() }.apply { highlight(true); visibility = View.GONE }
+        for (v in listOf(turnBtn, liveBtn, worldBtn)) more.addView(v, lp(WRAP, dp(44), margin = dp(3)))
+        root.addView(more, lp(MATCH, WRAP).apply { topMargin = dp(6) })
+        root.addView(tools, lp(MATCH, WRAP))
         for (v in listOf(newer, pill("Share") { share() }, pill("Delete") { confirmDelete() }, older)) {
             bottom.addView(v, lp(0, dp(48), 1f, dp(3)))
         }
@@ -166,6 +172,8 @@ class ViewerActivity : ComponentActivity() {
         focusBtn.visibility = enhance.visibility
         liveBtn.visibility = if (items[index].live) View.VISIBLE else View.GONE
         video.setOnCompletionListener(null)
+        turnBtn.visibility = enhance.visibility
+        worldBtn.visibility = if (items[index].name.endsWith("_panorama.jpg")) View.VISIBLE else View.GONE
         at = index
         val item = items[index]
         normal = null
@@ -185,6 +193,67 @@ class ViewerActivity : ComponentActivity() {
             video.setOnPreparedListener { video.start() }
         } else {
             io.execute { loadPhoto(item.uri) }
+        }
+    }
+
+    /** Turns the photo a quarter to the right and keeps it that way. The untouched twin turns with it. */
+    private fun turn() {
+        val item = items.getOrNull(at) ?: return
+        if (busy || item.video || video.visibility == View.VISIBLE) return
+        busy = true
+        val twin = items.firstOrNull { it.name == item.name.removeSuffix(".jpg") + PhotoSaver.NORMAL + ".jpg" }
+        io.execute {
+            fun quarter(uri: Uri) = (contentResolver.openFileDescriptor(uri, "rw") ?: throw IOException("cannot open")).use {
+                ExifInterface(it.fileDescriptor).apply {
+                    // Files without this note count as upright.
+                    if (getAttributeInt(ExifInterface.TAG_ORIENTATION, 0) == 0) setAttribute(ExifInterface.TAG_ORIENTATION, "1")
+                    rotate(90)
+                    saveAttributes()
+                }
+            }
+            val problem = try {
+                quarter(item.uri)
+                twin?.let { quarter(it.uri) }
+                null
+            } catch (e: SecurityException) {
+                "Android only lets LumaCam turn photos taken since it was installed"
+            } catch (e: Exception) {
+                "Could not turn this photo: ${e.message}"
+            }
+            runOnUiThread {
+                busy = false
+                if (isDestroyed) return@runOnUiThread
+                if (problem != null) toast(problem) else {
+                    toast("Rotated and saved")
+                    show(at)
+                }
+            }
+        }
+    }
+
+    private fun makeWorld() {
+        val item = items.getOrNull(at) ?: return
+        if (busy) return
+        busy = true
+        worldBtn.text = "Rolling up…"
+        io.execute {
+            var problem: String? = null
+            val uri = try {
+                PhotoSaver.planetFrom(applicationContext, item.uri)
+            } catch (e: Throwable) {
+                problem = e.message ?: "not enough memory"
+                null
+            }
+            val list = MediaRepo.list(this)
+            runOnUiThread {
+                busy = false
+                if (isDestroyed) return@runOnUiThread
+                worldBtn.text = "◍ Make world"
+                if (uri == null) toast("No world from this one: $problem") else {
+                    items = list
+                    show(list.indexOfFirst { it.uri == uri }.coerceAtLeast(0))
+                }
+            }
         }
     }
 
@@ -318,6 +387,8 @@ class ViewerActivity : ComponentActivity() {
                 enhance.visibility = View.GONE
                 focusBtn.visibility = View.GONE
                 liveBtn.visibility = View.GONE
+                turnBtn.visibility = View.GONE
+                worldBtn.visibility = View.GONE
                 compareNormal.visibility = View.GONE
                 browse.visibility = View.GONE
                 review.visibility = View.VISIBLE
@@ -354,6 +425,8 @@ class ViewerActivity : ComponentActivity() {
         enhance.visibility = View.VISIBLE
         focusBtn.visibility = View.VISIBLE
         if (items.getOrNull(at)?.live == true) liveBtn.visibility = View.VISIBLE
+        turnBtn.visibility = View.VISIBLE
+        if (items.getOrNull(at)?.name?.endsWith("_panorama.jpg") == true) worldBtn.visibility = View.VISIBLE
         if (normal != null) compareNormal.visibility = View.VISIBLE
         browse.visibility = View.VISIBLE
         review.visibility = View.GONE

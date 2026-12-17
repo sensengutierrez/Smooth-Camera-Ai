@@ -71,6 +71,94 @@ object Studio {
         }
     }
 
+    /**
+     * Cuts off pieces of the background that came along with the subject: places near the outline whose colour is common
+     * in the surroundings but not in the subject itself.
+     */
+    fun trim(img: Pix, mask: Plane): Plane {
+        val g = Bands.shrink(img, 480)
+        val w = g.w
+        val h = g.h
+        val n = w * h
+        val m = Plane(w, h, FloatArray(n) { mask.at(it % w, it / w, w, h) })
+        val deep = Plane(w, h, m.v.clone()).blur(w / 28)
+        fun bin(p: Int): Int {
+            // Shade matters little, tint a lot.
+            val l = luma(p)
+            val a = (((p ushr 16 and 255) - (p ushr 8 and 255)) / 8 + 16).coerceIn(0, 31)
+            val b = (((p ushr 8 and 255) - (p and 255)) / 8 + 16).coerceIn(0, 31)
+            return ((l * 7.99f).toInt() * 32 + a) * 32 + b
+        }
+        val inner = FloatArray(8 * 1024)
+        val outer = FloatArray(8 * 1024)
+        var ni = 1f
+        var no = 1f
+        val bins = IntArray(n) { bin(g.px[it]) }
+        for (i in 0 until n) {
+            if (deep.v[i] > 0.93f) {
+                inner[bins[i]]++
+                ni++
+            } else if (m.v[i] < 0.05f && deep.v[i] > 0.002f) {
+                outer[bins[i]]++
+                no++
+            }
+        }
+        fun near(t: FloatArray, b: Int): Float {
+            var sum = 0f
+            for (l in -1..1) for (x in -1..1) for (y in -1..1) {
+                val k = b + l * 1024 + x * 32 + y
+                if (k in t.indices) sum += t[k] * (if (l == 0) 1f else 0.5f)
+            }
+            return sum
+        }
+        // A true outline shows as a step in colour. Where the cut runs through one and the same thing there is none.
+        val soft = Array(3) { c -> Plane(w, h, FloatArray(n) { (g.px[it] ushr (16 - 8 * c) and 255) / 255f }).blur(1) }
+        val odd = FloatArray(n)
+        for (i in 0 until n) if (m.v[i] > 0.3f && deep.v[i] < 0.9f) {
+            val o = near(outer, bins[i]) / no
+            val s = near(inner, bins[i]) / ni
+            if (o > 0.0015f && o > s * 2.5f) odd[i] = 1f
+        }
+        val calm = Plane(w, h, odd).blur(2)
+        // Only whole pieces that are open to the outside, not specks or shadows inside the subject.
+        val seen = BooleanArray(n)
+        val out = m.v.clone()
+        val stack = IntArray(n)
+        for (start in 0 until n) {
+            if (seen[start] || calm.v[start] < 0.5f || m.v[start] < 0.3f) continue
+            var end = 0
+            var at = 0
+            var open = 0
+            var step = 0f
+            stack[end++] = start
+            seen[start] = true
+            while (at < end) {
+                val i = stack[at++]
+                val x = i % w
+                val y = i / w
+                fun go(j: Int) {
+                    if (m.v[j] < 0.3f) {
+                        open++
+                        // Colour a little inside against a little outside.
+                        val dx = j % w - x
+                        val dy = j / w - y
+                        fun at(k: Int) = (y + dy * k).coerceIn(0, h - 1) * w + (x + dx * k).coerceIn(0, w - 1)
+                        for (c in soft) step += abs(c.v[at(-3)] - c.v[at(5)])
+                    } else if (!seen[j] && calm.v[j] >= 0.5f) {
+                        seen[j] = true
+                        stack[end++] = j
+                    }
+                }
+                if (x > 0) go(i - 1)
+                if (x < w - 1) go(i + 1)
+                if (y > 0) go(i - w)
+                if (y < h - 1) go(i + w)
+            }
+            if (end > n / 2500 && open > kotlin.math.sqrt(end.toFloat()) * 0.7f && step < open * 0.16f) for (k in 0 until end) out[stack[k]] = 0f
+        }
+        return Plane(w, h, out).blur(1)
+    }
+
     /** Puts the subject in front of [colour], with a soft shadow so that it does not float. */
     fun place(img: Pix, cut: Portrait.Cut, colour: Int) {
         val low = Bands.shrink(img, 900)
@@ -97,9 +185,13 @@ object Studio {
             val shade = 1 - 0.20f * near.at(x, maxOf(0, y - drop / 2), w, h) - 0.20f * wide.at(x, maxOf(0, y - drop), w, h) -
                 0.035f * smooth(0.35f, 1f, y / h.toFloat())
             val rim = 1 - smooth(0.85f, 1f, a)
+            // A little noise, or the soft shading would show as lines between one step of brightness and the next.
+            var z = x * 374761393 + y * 668265263
+            z = (z xor (z ushr 13)) * 1274126177
+            val grain = ((z xor (z ushr 16)) and 1023) / 1023f - 0.5f
             fun mix(s: Int, c: Int): Float {
                 val v = (p ushr s and 255).toFloat()
-                return (v + (own[c].at(x, y, w, h) - v) * rim) * a + (colour ushr s and 255) * shade * (1 - a)
+                return (v + (own[c].at(x, y, w, h) - v) * rim) * a + (colour ushr s and 255) * shade * (1 - a) + grain * (1 - a)
             }
             rgb(mix(16, 0), mix(8, 1), mix(0, 2))
         }

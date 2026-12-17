@@ -100,7 +100,7 @@ class GalleryActivity : ComponentActivity() {
         override fun getView(at: Int, old: View?, parent: ViewGroup): View {
             val cell = old as? Square ?: Square()
             val item = items[at]
-            val key = item.uri.toString()
+            val key = "${item.uri} ${item.added}"
             cell.tag = key
             cell.contentDescription = item.name
             cell.badge.text = if (item.video) "▶ Video" else "◉ Live"

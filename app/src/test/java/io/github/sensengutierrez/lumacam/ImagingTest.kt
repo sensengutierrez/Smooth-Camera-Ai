@@ -411,4 +411,26 @@ class ImagingTest {
         assertEquals(130, img.px[150 * w + 150] and 255)
         assertTrue("shadow", (img.px[243 * w + 150] and 255) in 120..235)
     }
+
+    @Test fun leftoverBackgroundIsTrimmedButThePaleSubjectStays() {
+        val w = 480
+        // A teal thing with a pale part on top, in front of a brown table; the cut took a piece of the table along.
+        fun teal(x: Int, y: Int) = x in 150..330 && y in 180..400
+        fun pale(x: Int, y: Int) = x in 210..270 && y in 110..179
+        fun extra(x: Int, y: Int) = x in 331..365 && y in 260..330
+        val img = ArrayPix(w, w, IntArray(w * w) {
+            if (teal(it % w, it / w)) rgb(40f, 130f, 140f) else if (pale(it % w, it / w)) rgb(240f, 225f, 210f) else rgb(170f, 135f, 110f)
+        })
+        val cut = Studio.trim(img, Plane(w, w, FloatArray(w * w) { if (teal(it % w, it / w) || pale(it % w, it / w) || extra(it % w, it / w)) 1f else 0f }))
+        assertTrue(cut.at(350, 295, w, w) < 0.2f)
+        assertTrue(cut.at(240, 290, w, w) > 0.9f && cut.at(240, 140, w, w) > 0.9f && cut.at(160, 190, w, w) > 0.8f)
+    }
+
+    @Test fun anyPanoramaBendsIntoAWorld() {
+        val pano = ArrayPix(900, 300, IntArray(270000) { if (it / 900 < 150) rgb(90f, 150f, 230f) else rgb(90f, 70f, 40f) })
+        val out = ArrayPix(200, 200)
+        Sweep.roll(Sweep.wrap(pano, 720), out, 0f, tunnel = false)
+        assertTrue("ground in the middle", out.px[100 * 200 + 100] and 255 < 80)
+        for (i in listOf(5 * 200 + 100, 100 * 200 + 5, 195 * 200 + 100, 100 * 200 + 195)) assertTrue("sky around", out.px[i] and 255 > 180)
+    }
 }

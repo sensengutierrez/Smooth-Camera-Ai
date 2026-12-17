@@ -171,6 +171,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var shapeBox: LinearLayout
     private lateinit var shapeRow: LinearLayout
     private lateinit var lower: LinearLayout
+    private lateinit var bottomRow: LinearLayout
     private lateinit var previewView: PreviewView
     private lateinit var overlay: OverlayView
     private lateinit var message: TextView
@@ -243,6 +244,8 @@ class MainActivity : ComponentActivity() {
                     else -> Surface.ROTATION_0
                 }
                 if (rotation == held) return
+                // Looking down at a table, the sensors cannot tell which way is up, and a guess turns the photo on its side.
+                if (abs(tilt.down) > 50 && rotation != Surface.ROTATION_0) return
                 held = rotation
                 turnOutputs()
             }
@@ -1826,6 +1829,12 @@ class MainActivity : ComponentActivity() {
             fh = h
             fw = (h * r).roundToInt()
         }
+        // 16:9 pictures would end in the middle of the mode buttons; they stop just above them instead.
+        val room = bottomRow.top - dp(8) - stage.top
+        if (r > 0.53f && fh > stage.height && fh > room && room > 0) {
+            fh = room
+            fw = (fh * r).roundToInt()
+        }
         val top = if (fh <= stage.height) stage.top + (stage.height - fh) / 2 else minOf(stage.top, h - fh)
         // The zoom buttons sit fully below the picture where there is room, otherwise fully inside it, never across its edge.
         val gap = if (fh <= stage.height) stage.top + stage.height - top - fh else 0
@@ -2073,6 +2082,7 @@ class MainActivity : ComponentActivity() {
 
         // Bottom: last photo, modes, switch camera.
         val bottom = row().apply { setPadding(dp(16), 0, dp(16), dp(18)) }
+        bottomRow = bottom
         thumb = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF1C2128.toInt()) }
