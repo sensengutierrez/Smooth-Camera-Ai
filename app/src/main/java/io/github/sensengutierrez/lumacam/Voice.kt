@@ -44,7 +44,7 @@ class Voice(context: Context, private val prefs: Prefs) {
                 }
                 ready = true
                 choose()
-                waiting?.let { speak(it, true) }
+                waiting?.let { tell(it) }
                 waiting = null
             }
         }
@@ -86,7 +86,8 @@ class Voice(context: Context, private val prefs: Prefs) {
         val last = said[text]
         if (last != null && now - last < again) return
         // Let the last sentence end, unless this one has just become true and the other is old news.
-        if (speech?.isSpeaking == true && now - since < 1500) return
+        // What is merely good to know always waits.
+        if (speech?.isSpeaking == true && (now - since < 1500 || again >= 20_000)) return
         said[text] = now
         speak(text, true)
     }

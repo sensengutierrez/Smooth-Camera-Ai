@@ -142,7 +142,7 @@ class TurnGuide(context: Context) : View(context) {
             if (!flat && !half && have >= n / 2) {
                 half = true
                 voice?.tell("Halfway there. Keep going.")
-            } else voice?.status(say, if (good) 20_000 else 4500)
+            } else voice?.status(say, if (good) 20_000 else if (up != 0 || p.fast) 4500 else 9000)
         }
         invalidate()
     }
