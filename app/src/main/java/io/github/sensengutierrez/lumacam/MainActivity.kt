@@ -1035,7 +1035,7 @@ class MainActivity : ComponentActivity() {
         guide.visibility = if (on) View.VISIBLE else View.GONE
         voiceBtn.visibility = guide.visibility
         firstBtn.visibility = if (before && mode == Mode.WORLD) View.VISIBLE else View.GONE
-        val first = if (figure != null) "You are in ✓" else "Selfie first: " + onOff(prefs.selfieFirst)
+        val first = if (figure != null) "You are in ✓" else "Selfie first: " + if (prefs.selfieFirst) "On" else "Off"
         if (firstBtn.text.toString() != first) firstBtn.text = first
         if (on) {
             val text = if (prefs.voice > 0 && voice.silent) "Volume is off" else "Voice: ${Voice.NAMES[prefs.voice]}"
