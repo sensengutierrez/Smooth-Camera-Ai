@@ -4,6 +4,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -44,7 +45,7 @@ class LiveClip(private val folder: File, srcW: Int, srcH: Int) {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, 6_000_000)
             setInteger(MediaFormat.KEY_FRAME_RATE, 30)
-            setFloat(MediaFormat.KEY_I_FRAME_INTERVAL, 0.5f)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
         codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         surface = try {
@@ -64,7 +65,8 @@ class LiveClip(private val folder: File, srcW: Int, srcH: Int) {
                             buf.position(info.offset).limit(info.offset + info.size)
                             val data = ByteArray(info.size).also { buf.get(it) }
                             samples += Sample(data, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0)
-                            while (samples.size > 1 && samples.last().time - samples.first().time > ROOM) samples.removeFirst()
+                            trim()
+                            askForKey(c)
                         }
                         c.releaseOutputBuffer(i, false)
                     } catch (e: IllegalStateException) {
@@ -81,6 +83,24 @@ class LiveClip(private val folder: File, srcW: Int, srcH: Int) {
             thread.quit()
             throw e
         }
+    }
+
+    private var asked = 0L
+
+    /** A clip can only begin at a key frame, and some encoders make none after the first unless they are told to. */
+    private fun askForKey(c: MediaCodec) {
+        val now = samples.last().time
+        if (now - asked in 0 until 500_000) return
+        asked = now
+        c.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
+    }
+
+    /** Forgets old frames, but only up to a key frame, because the ones after it are useless without it. */
+    private fun trim() {
+        val old = samples.last().time - ROOM
+        val next = samples.indexOfLast { it.key && it.time <= old }
+        if (next > 0) repeat(next) { samples.removeFirst() }
+        if (samples.size > 900) samples.clear()
     }
 
     /** Cuts a clip around the frame time [at] (microseconds). [turn]: clockwise degrees to show it upright. */
@@ -152,6 +172,6 @@ class LiveClip(private val folder: File, srcW: Int, srcH: Int) {
     companion object {
         private const val BEFORE = 1_500_000L
         private const val AFTER = 1_200_000L
-        private const val ROOM = 4_500_000L
+        private const val ROOM = 4_000_000L
     }
 }
