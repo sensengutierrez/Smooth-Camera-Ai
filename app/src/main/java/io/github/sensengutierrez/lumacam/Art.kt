@@ -126,7 +126,7 @@ enum class Art(val title: String, val hint: String, val ai: Boolean = false) {
                     for (i in 0 until n) {
                         val k = keep(i)
                         // Light spreads like haze; the subject stays sharp in it.
-                        fun haze(c: Float, s: Float) = 1 - (1 - sqrt(s) * 1.05f) * (1 - c * 0.35f)
+                        fun haze(c: Float, s: Float) = 1 - (1 - c) * (1 - 0.5f * sqrt(s))
                         val gr = haze(r[i], br[i]) * 1.02f
                         val gg = haze(g[i], bg[i])
                         val gb = haze(b[i], bb[i]) * 1.04f
