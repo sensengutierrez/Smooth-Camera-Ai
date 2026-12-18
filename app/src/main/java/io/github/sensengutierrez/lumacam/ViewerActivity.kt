@@ -71,6 +71,15 @@ class ViewerActivity : ComponentActivity() {
         focusResult.launch(Intent(this, AddActivity::class.java).putExtra("uri", item.uri.toString()).putExtra("name", item.name))
     }
 
+    private lateinit var artBtn: TextView
+
+    private fun openArt() {
+        val item = items.getOrNull(at) ?: return
+        if (busy || item.video) return
+        val twin = items.firstOrNull { it.name == item.name.removeSuffix(".jpg") + PhotoSaver.NORMAL + ".jpg" }
+        focusResult.launch(Intent(this, ArtActivity::class.java).putExtra("uri", item.uri.toString()).putExtra("twin", twin?.uri?.toString()))
+    }
+
     private fun openFocus() {
         val item = items.getOrNull(at) ?: return
         if (busy || item.video) return
@@ -131,7 +140,8 @@ class ViewerActivity : ComponentActivity() {
         turnBtn = pill("↻ Rotate") { turn() }
         worldBtn = pill("◍ Make world") { makeWorld() }.apply { highlight(true); visibility = View.GONE }
         addBtn = pill("+ Add me") { addMe() }
-        for (v in listOf(turnBtn, liveBtn, worldBtn, addBtn)) more.addView(v, lp(WRAP, dp(44), margin = dp(3)))
+        artBtn = pill("✎ Art") { openArt() }
+        for (v in listOf(turnBtn, liveBtn, worldBtn, addBtn, artBtn)) more.addView(v, lp(WRAP, dp(44), margin = dp(3)))
         root.addView(more, lp(MATCH, WRAP).apply { topMargin = dp(6) })
         root.addView(tools, lp(MATCH, WRAP))
         for (v in listOf(newer, pill("Share") { share() }, pill("Delete") { confirmDelete() }, older)) {
@@ -182,6 +192,7 @@ class ViewerActivity : ComponentActivity() {
         video.setOnCompletionListener(null)
         turnBtn.visibility = enhance.visibility
         addBtn.visibility = enhance.visibility
+        artBtn.visibility = enhance.visibility
         worldBtn.visibility = if (items[index].name.endsWith("_panorama.jpg")) View.VISIBLE else View.GONE
         at = index
         val item = items[index]
@@ -398,6 +409,7 @@ class ViewerActivity : ComponentActivity() {
                 liveBtn.visibility = View.GONE
                 turnBtn.visibility = View.GONE
                 addBtn.visibility = View.GONE
+                artBtn.visibility = View.GONE
                 worldBtn.visibility = View.GONE
                 compareNormal.visibility = View.GONE
                 browse.visibility = View.GONE
@@ -437,6 +449,7 @@ class ViewerActivity : ComponentActivity() {
         if (items.getOrNull(at)?.live == true) liveBtn.visibility = View.VISIBLE
         turnBtn.visibility = View.VISIBLE
         addBtn.visibility = View.VISIBLE
+        artBtn.visibility = View.VISIBLE
         if (items.getOrNull(at)?.name?.endsWith("_panorama.jpg") == true) worldBtn.visibility = View.VISIBLE
         if (normal != null) compareNormal.visibility = View.VISIBLE
         browse.visibility = View.VISIBLE

@@ -750,4 +750,24 @@ class ImagingTest {
         assertEquals(250, s.px[20 * 360 + 179] and 255)
         assertTrue((s.px[178 * 360 + 179] and 255) < 230)
     }
+
+    @Test fun everyArtWorks() {
+        val img = SampleScene.draw(300)
+        val person = Plane(60, 80, FloatArray(4800) { if (it % 60 in 20..40 && it / 60 in 20..70) 1f else 0f })
+        for (a in Art.values()) {
+            val p = ArrayPix(img.w, img.h, img.px.clone())
+            Art.apply(p, a, if (a.ai) person else null)
+            if (a != Art.NONE) assertTrue("$a changed nothing", p.px.indices.count { p.px[it] != img.px[it] } > p.px.size / 4)
+        }
+        // A sketch of a plain wall is white paper.
+        val wall = ArrayPix(100, 100, IntArray(10000) { rgb(120f, 120f, 120f) })
+        Art.apply(wall, Art.PENCIL, null)
+        assertTrue((wall.px[5050] shr 8 and 255) > 225)
+        // Colour pop keeps the subject's colour only.
+        val red = ArrayPix(60, 80, IntArray(4800) { rgb(220f, 40f, 40f) })
+        Art.apply(red, Art.POP, person)
+        assertTrue((red.px[45 * 60 + 30] shr 16 and 255) > 180 && (red.px[45 * 60 + 30] and 255) < 90)
+        val grey = red.px[5 * 60 + 5]
+        assertTrue(kotlin.math.abs((grey shr 16 and 255) - (grey and 255)) < 4)
+    }
 }

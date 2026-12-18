@@ -132,6 +132,74 @@ def luma_macro(c):
     return split(c, (.018, -.004, -.012), (.02, .014, -.008))
 
 
+def gamma(c, g):
+    return [clamp(v) ** g for v in c]
+
+
+def tokyo_film(c):
+    """Airy film: lifted blacks, warm light, mint shadows, pale cyan skies."""
+    c = hue_shift(c, [(212, 80, -14, .72, 1.03), (110, 70, -18, .8, 1.0), (10, 45, 4, .95, 1.0)])
+    c = [curve(v, .15) for v in sat(c, .9)]
+    c = split(c, (-.01, .02, .02), (.045, .02, -.03))
+    return [fade(v, .075, .97) for v in c]
+
+
+def cafe_mood(c):
+    """Low and warm, like a café after dark: deep browns, quiet colours, soft highlights."""
+    c = gamma(sat(c, .72), 1.32)
+    c = hue_shift(c, [(25, 60, -4, 1.2, 1.0), (110, 70, -30, .6, .85), (212, 80, -20, .45, .85)])
+    c = [curve(v, .45) for v in c]
+    c = split(c, (.012, .004, -.008), (.03, .012, -.03))
+    return [fade(v, .02, .93) for v in c]
+
+
+def forest_matte(c):
+    """Dark, deep greens and a matte finish."""
+    c = hue_shift(c, [(105, 75, 18, .82, .8), (55, 35, 20, .75, .9), (212, 80, -8, .6, .95), (10, 45, 0, .85, 1.0)])
+    c = gamma(sat(c, .85), 1.15)
+    c = [curve(v, .35) for v in c]
+    c = split(c, (-.01, .012, .01), (.0, .01, .0))
+    return [fade(v, .045, .94) for v in c]
+
+
+def old_town(c):
+    """Muted, cool-shadowed city: grey stone, quiet reds."""
+    c = hue_shift(c, [(8, 40, 4, .9, .95), (212, 80, -10, .55, 1.0), (110, 70, -25, .6, .92)])
+    c = [curve(v, .4) for v in sat(c, .68)]
+    c = split(c, (-.012, .006, .022), (.02, .012, -.01))
+    return [fade(v, .035, .96) for v in c]
+
+
+def street_warm(c):
+    """Bright street daylight: warm, punchy, teal in the shade."""
+    c = hue_shift(c, [(25, 50, -2, 1.15, 1.02), (212, 75, -12, .9, 1.0), (110, 70, -20, .85, .97)])
+    c = [curve(v, .45) for v in sat(c, 1.04)]
+    c = split(c, (-.025, .008, .02), (.04, .018, -.035))
+    return [fade(v, .015, .985) for v in c]
+
+
+def rain_leaf(c):
+    """Rich, wet greens in deep shade."""
+    c = hue_shift(c, [(110, 75, -6, 1.2, .82), (60, 35, 25, .9, .85), (10, 45, -4, .7, .95), (212, 80, -10, .7, .9)])
+    c = gamma(c, 1.18)
+    c = [curve(v, .5) for v in c]
+    return split(c, (-.006, .01, .008), (.01, .015, -.004))
+
+
+def cream(c):
+    """Soft and creamy: bright, low contrast, gentle pastel colour."""
+    c = [curve(v, -.12) for v in sat(c, .82)]
+    c = split(c, (.02, .015, .0), (.03, .02, -.015))
+    return [fade(v, .09, .99) for v in c]
+
+
+def noir_warm(c):
+    """Almost black and white, with a little warmth left in the skin."""
+    c = [curve(v, .6) for v in sat(c, .22)]
+    c = split(c, (.0, .0, .01), (.03, .015, -.015))
+    return [fade(v, .02, .97) for v in c]
+
+
 def keep_skin(look):
     """Faces stay natural: mid-saturated orange keeps most of its own hue and strength."""
     def guarded(c):
@@ -145,13 +213,15 @@ def keep_skin(look):
     return guarded
 
 
-for name in ("luma_blue_hd", "luma_smooth", "luma_cinema", "luma_macro"):
+for name in ("luma_blue_hd", "luma_smooth", "luma_cinema", "luma_macro", "tokyo_film", "cafe_mood", "forest_matte", "old_town", "street_warm", "cream"):
     globals()[name] = keep_skin(globals()[name])
 
 LOOKS = {"Luma Blue HD": luma_blue_hd, "Luma Smooth": luma_smooth, "Luma Cinema": luma_cinema, "Luma Macro": luma_macro,
          "Island Blue": island_blue, "Lagoon": lagoon, "Old Cinema": old_cinema, "Ember": ember,
          "Golden Hour": golden, "Teal Amber": teal_amber, "Soft Film": soft_film,
-         "Cool Morning": cool_morning, "Deep Mono": deep_mono}
+         "Cool Morning": cool_morning, "Deep Mono": deep_mono,
+         "Tokyo Film": tokyo_film, "Cafe Mood": cafe_mood, "Forest Matte": forest_matte, "Old Town": old_town,
+         "Street Warm": street_warm, "Rain Leaf": rain_leaf, "Cream": cream, "Noir Warm": noir_warm}
 
 def owned(numbers, code):
     """Writes the numbers so that their last decimal, far too small to see, proves who made the file (see Mark.kt)."""

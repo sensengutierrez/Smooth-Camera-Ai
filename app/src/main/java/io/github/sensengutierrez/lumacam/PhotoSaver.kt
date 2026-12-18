@@ -57,8 +57,10 @@ class Recipe(
     /** Product photos: take out the colour of the lamps, and put a plain colour behind the subject. */
     val white: Boolean = false,
     val backdrop: Int? = null,
+    /** A drawing or an AI effect over the finished photo. */
+    val art: Art = Art.NONE,
 ) {
-    val plain get() = !align && !white && backdrop == null && (stamp == null || (!stamp.visible && stamp.codes.isEmpty())) && (lut == null || lutStrength <= 0f) && !enhance && blur == null && phoneStyle == null && !night && lens == null && fx == Fx.NONE && stretch <= 1.001f
+    val plain get() = !align && !white && backdrop == null && (stamp == null || (!stamp.visible && stamp.codes.isEmpty())) && (lut == null || lutStrength <= 0f) && !enhance && blur == null && phoneStyle == null && !night && lens == null && fx == Fx.NONE && stretch <= 1.001f && art == Art.NONE
 }
 
 /** One exposure: the JPEG and its brightness relative to the normal shot. */
@@ -296,6 +298,11 @@ object PhotoSaver {
         if (recipe.backdrop != null) {
             if (cutOut == null) remark = "No clear subject found, the background was kept"
             else BitmapPix(out).let { Studio.place(it, Portrait.Cut(it, cutOut), recipe.backdrop) }
+        }
+        if (recipe.art != Art.NONE) {
+            val drawn = Painter.paint(out, recipe.art, cutOut)
+            out.recycle()
+            out = drawn
         }
         if (recipe.fx != Fx.NONE || recipe.stretch > 1.001f) {
             val pix = BitmapPix(out)

@@ -78,7 +78,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalCamera2Interop::class)
 class MainActivity : ComponentActivity() {
-    private enum class Panel { NONE, MENU, LUT, PRO, FX, BLUR, STYLE }
+    private enum class Panel { NONE, MENU, LUT, PRO, FX, BLUR, STYLE, ART }
 
     /** Modes with the same [kind] run on the same camera setup, so switching between them is instant. */
     private enum class Mode(val title: String, val kind: Int) {
@@ -138,6 +138,11 @@ class MainActivity : ComponentActivity() {
     private var swapTried = false
     @Volatile private var framesSeen = 0
     private var fx = Fx.NONE
+
+    /** Drawn over each photo after it is taken. */
+    private var art = Art.NONE
+
+    private fun artFits() = !mode.video && !mode.turns
     private var developing = 0
     private var held = Surface.ROTATION_0
     private var front = false
@@ -993,6 +998,7 @@ class MainActivity : ComponentActivity() {
         enhance = prefs.aiEnhance,
         blur = if (fx == Fx.NONE && (if (mode == Mode.PRODUCT) prefs.backdrop == 0 else mode == Mode.PORTRAIT && prefs.blurMode != 2)) prefs.portraitBlur / 100f else null,
         blurByAi = prefs.blurMode == 0 || mode == Mode.PRODUCT,
+        art = if (artFits()) art else Art.NONE,
         pointed = picked,
         white = mode == Mode.PRODUCT && prefs.trueWhite,
         backdrop = if (mode == Mode.PRODUCT) Studio.BACKDROPS[prefs.backdrop].colour else null,
@@ -1605,6 +1611,24 @@ class MainActivity : ComponentActivity() {
         showPanel(Panel.FX)
     }
 
+    private fun buildArtPanel(): View {
+        val box = column()
+        box.addView(label("Drawn over every photo after it is taken. Open the gallery to try them on old photos.", 12f, MUTED).apply {
+            setPadding(dp(10), dp(4), dp(10), dp(6))
+        })
+        for ((title, list) in listOf("Drawings" to Art.values().filter { !it.ai }, "AI effects" to Art.values().filter { it.ai })) {
+            box.addView(label(title, 12f, AMBER).apply { setPadding(dp(10), dp(4), 0, dp(2)) })
+            val line = row()
+            for (a in list) line.addView(pill(a.title) {
+                art = a
+                if (a != Art.NONE) hint(if (artFits()) "${a.title}: added after each photo" else "${a.title} works in photo modes", 2500)
+                showPanel(Panel.ART)
+            }.apply { highlight(art == a) }, lp(WRAP, dp(44), margin = dp(3)))
+            box.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(line) }, lp(MATCH, WRAP))
+        }
+        return box
+    }
+
     private fun buildFxPanel(): View {
         val box = column()
         val line = row()
@@ -2017,6 +2041,7 @@ class MainActivity : ComponentActivity() {
             Triple("AI & style", R.drawable.ic_enhance) { showPanel(Panel.STYLE) },
             Triple("Looks", R.drawable.ic_lut) { showPanel(Panel.LUT) },
             Triple("Lens FX", R.drawable.ic_planet) { showPanel(Panel.FX) },
+            Triple("Art", R.drawable.ic_art) { showPanel(Panel.ART) },
             Triple("Pro", R.drawable.ic_pro) { showPanel(Panel.PRO) },
             Triple("Touch shot", R.drawable.ic_touch) { prefs.touchShoot = !prefs.touchShoot; syncUi() },
             Triple("Watermark", R.drawable.ic_watermark) { startActivity(Intent(this, WatermarkActivity::class.java)) },
@@ -2386,6 +2411,7 @@ class MainActivity : ComponentActivity() {
             Panel.FX -> buildFxPanel()
             Panel.BLUR -> buildBlurPanel()
             Panel.STYLE -> buildStylePanel()
+            Panel.ART -> buildArtPanel()
             Panel.NONE -> null
         }?.let(panelBox::addView)
         panelBox.visibility = if (p == Panel.NONE) View.GONE else View.VISIBLE
@@ -2525,6 +2551,7 @@ class MainActivity : ComponentActivity() {
         )
         tiles["Looks"]?.show(lut != null, lutItems.firstOrNull { it.id == prefs.lutId }?.name ?: "Original")
         tiles["Lens FX"]?.show(fx != Fx.NONE, fx.title, effects)
+        tiles["Art"]?.show(art != Art.NONE && artFits(), if (artFits()) art.title else "Photo only", artFits())
         val manual = iso != null || shutterNs != null || focus != null ||
             whiteBalance != CameraMetadata.CONTROL_AWB_MODE_AUTO
         tiles["Pro"]?.show(manual, if (manual) "Manual" else "Auto")

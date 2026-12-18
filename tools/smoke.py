@@ -153,6 +153,12 @@ tap("All controls", 2); tap("Watermark", 6); shot("26_watermark");
 for k, v in enumerate((("Glow", "Signature"), ("Neon", "Playful"), ("Edge glow", "Elegant"), ("Metal", "Classic"))):
     tap(v[0], 1); tap(v[1], 1); shot(f"26{k}_{v[0].replace(' ', '')}")
 tap("Done", 4); shot("27_main")
+adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity"); time.sleep(5); mode.now = mode.now
+tap("All controls"); tap("Art", 2); shot("30_art_panel"); tap("Pencil", 2); shot("30b_pencil"); tap("All controls", 1)
+tap("Take photo", 25); note("art:\n" + media())
+tap("Open gallery", 5); adb("shell", "input", "tap", "180", "400"); time.sleep(4); tap("✎ Art", 6); shot("31_art_screen")
+tap("Comic", 10); shot("31b_comic"); tap("Neon", 10); shot("31c_neon"); tap("Colour pop", 20); shot("31d_pop"); tap("Dream glow", 15); shot("31e_dream")
+tap("Save copy", 20); shot("32_saved")
 adb("pull", "/sdcard/DCIM/LumaCam", str(OUT / "media"))
 log = adb("logcat", "-d", "-v", "threadtime")
 (OUT / "log.txt").write_text("\n".join(l for l in log.splitlines() if re.search(r"LumaCam|LutProc|AndroidRuntime|FATAL|lumacam\.", l))[-600000:])
