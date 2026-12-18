@@ -847,8 +847,8 @@ class MainActivity : ComponentActivity() {
         }
         if (world != null) {
             // A press meant to start it, a moment after it started by itself, would end it with nothing to show.
-            if (android.os.SystemClock.elapsedRealtime() - worldSince < 8000) {
-                hint("Already recording · keep turning", 2500)
+            if ((!worldFlat && android.os.SystemClock.elapsedRealtime() - worldSince < 8000) || world?.enough == false) {
+                hint("Still recording · keep turning, it ends by itself", 2500)
                 voice.tell("Keep turning")
                 return
             }

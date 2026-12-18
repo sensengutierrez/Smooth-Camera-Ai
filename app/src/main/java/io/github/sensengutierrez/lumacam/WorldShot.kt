@@ -55,6 +55,9 @@ class WorldShot(
     }
 
     /** Stops taking frames. [done] gets the sphere, or null when too little was seen. */
+    /** Whether stopping now would give a picture. */
+    val enough get() = if (flat) sweep.covered() > 0.03f else sweep.covered() >= 0.3f
+
     fun stop(done: (ArrayPix?) -> Unit) {
         open = false
         sensors.unregisterListener(this)
