@@ -1594,7 +1594,7 @@ class MainActivity : ComponentActivity() {
                 prefs.filmTexture = i
                 hint(if (i == 0) "Film texture comes on by itself for the Film looks" else "Film texture: $name · shows in the saved photo", 2500)
                 showPanel(Panel.LUT)
-            }.apply { highlight(prefs.filmTexture == i) }, lp(0, dp(40), 1f, dp(2)))
+            }.apply { highlight(prefs.filmTexture == i); setPadding(dp(4), 0, dp(4), 0); minWidth = 0; maxLines = 1 }, lp(0, dp(40), 1f, dp(2)))
         }
         box.addView(texture, lp(MATCH, WRAP))
         box.addView(pill("+ Add look") { pickLut.launch(arrayOf("*/*")) },
