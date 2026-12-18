@@ -446,11 +446,11 @@ class MeActivity : ComponentActivity() {
             val q = attitude.at(SystemClock.elapsedRealtimeNanos() - 40_000_000L) ?: return null
             Quat.matrix(q).let { if (selfie) BodyStrip.front(it) else it }
         }
-        return Seen(r, view * 0.75f, view)
+        return Seen(r, reach * 0.75f, reach)
     }
 
     /** Tangent of half the long side of the view. */
-    private val view: Float by lazy {
+    private val reach: Float by lazy {
         val cam = try {
             provider?.getCameraInfo(if (selfie) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA)
                 ?.let { androidx.camera.camera2.interop.Camera2CameraInfo.from(it) }
