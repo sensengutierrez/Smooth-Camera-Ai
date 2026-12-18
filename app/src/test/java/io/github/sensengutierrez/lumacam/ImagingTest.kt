@@ -770,4 +770,25 @@ class ImagingTest {
         val grey = red.px[5 * 60 + 5]
         assertTrue(kotlin.math.abs((grey shr 16 and 255) - (grey and 255)) < 4)
     }
+
+    @Test fun filmTextureIsGentleAndEven() {
+        // A plain grey card: grain shows, but the average stays; corners get darker.
+        val grey = ArrayPix(400, 300, IntArray(120000) { rgb(128f, 128f, 128f) })
+        Film.apply(grey, Film.LIGHT)
+        val mid = (140..160).flatMap { y -> (190..210).map { grey.px[y * 400 + it] shr 8 and 255 } }
+        val mean = mid.average()
+        val spread = kotlin.math.sqrt(mid.map { (it - mean) * (it - mean) }.average())
+        assertEquals(128.0, mean, 2.5)
+        assertTrue("grain $spread", spread in 1.5..9.0)
+        assertTrue((grey.px[2 * 400 + 2] shr 8 and 255) < 112)
+        // A small lamp in the dark gets a red glow; a big white wall does not get pink edges.
+        val lamp = ArrayPix(400, 300, IntArray(120000) { val x = it % 400; val y = it / 400; if ((x - 200) * (x - 200) + (y - 150) * (y - 150) < 36) -1 else rgb(30f, 30f, 30f) })
+        Film.apply(lamp, Film.LIGHT.let { Film.Level(0f, it.halo, 0f, 0f) })
+        val q = lamp.px[150 * 400 + 207]
+        assertTrue("glow ${(q shr 16 and 255)} ${(q and 255)}", (q shr 16 and 255) > 45 && (q shr 16 and 255) > (q and 255) + 10)
+        val wall = ArrayPix(400, 300, IntArray(120000) { if (it % 400 < 200) -1 else rgb(60f, 60f, 60f) })
+        Film.apply(wall, Film.Level(0f, 1f, 0f, 0f))
+        val e = wall.px[150 * 400 + 206]
+        assertTrue((e shr 16 and 255) - (e and 255) < 6)
+    }
 }

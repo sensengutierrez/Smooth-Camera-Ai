@@ -963,7 +963,7 @@ class MainActivity : ComponentActivity() {
         processor.setTap(null)
         lockLight(false)
         val recipe = Recipe(
-            lut = lut, lutStrength = prefs.lutStrength / 100f, enhance = prefs.aiEnhance,
+            lut = lut, lutStrength = prefs.lutStrength / 100f, enhance = prefs.aiEnhance, film = film(),
             phoneStyle = if (prefs.phoneStyle) prefs.clarity / 100f else null, stamp = Stamp.of(prefs),
         )
         if (keep) {
@@ -1004,6 +1004,14 @@ class MainActivity : ComponentActivity() {
         syncUi()
     }
 
+    /** The film texture for the next photo: Auto turns it on, light, for the looks named Film. */
+    private fun film(): Film.Level? = when (prefs.filmTexture) {
+        0 -> if (lut != null && lutItems.firstOrNull { it.id == prefs.lutId }?.name?.startsWith("Film") == true) Film.LIGHT else null
+        2 -> Film.LIGHT
+        3 -> Film.STRONG
+        else -> null
+    }
+
     private fun recipe() = Recipe(
         lut = lut,
         lutStrength = prefs.lutStrength / 100f,
@@ -1011,6 +1019,7 @@ class MainActivity : ComponentActivity() {
         blur = if (fx == Fx.NONE && (if (mode == Mode.PRODUCT) prefs.backdrop == 0 else mode == Mode.PORTRAIT && prefs.blurMode != 2)) prefs.portraitBlur / 100f else null,
         blurByAi = prefs.blurMode == 0 || mode == Mode.PRODUCT,
         art = if (artFits()) art else Art.NONE,
+        film = film(),
         pointed = picked,
         white = mode == Mode.PRODUCT && prefs.trueWhite,
         backdrop = if (mode == Mode.PRODUCT) Studio.BACKDROPS[prefs.backdrop].colour else null,
@@ -1573,11 +1582,21 @@ class MainActivity : ComponentActivity() {
             if (chosen != null) scroller.scrollTo(chosen.left + chosen.width / 2 - scroller.width / 2, 0)
         }
         if (prefs.lutId != null) {
-            box.addView(sliderRow("Strength", 100, prefs.lutStrength, { "$it%" }) {
+            box.addView(sliderRow("Strength", 150, prefs.lutStrength, { "$it%" }) {
                 prefs.lutStrength = it
                 processor.setStrength(it / 100f)
             })
         }
+        val texture = row()
+        texture.addView(label("Film texture", 12f), lp(WRAP, WRAP, 0f, dp(6)))
+        Film.NAMES.forEachIndexed { i, name ->
+            texture.addView(pill(name) {
+                prefs.filmTexture = i
+                hint(if (i == 0) "Film texture comes on by itself for the Film looks" else "Film texture: $name · shows in the saved photo", 2500)
+                showPanel(Panel.LUT)
+            }.apply { highlight(prefs.filmTexture == i) }, lp(0, dp(40), 1f, dp(2)))
+        }
+        box.addView(texture, lp(MATCH, WRAP))
         box.addView(pill("+ Add look") { pickLut.launch(arrayOf("*/*")) },
             lp(WRAP, dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(6) })
         return box

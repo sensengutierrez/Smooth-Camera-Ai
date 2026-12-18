@@ -6,7 +6,7 @@ Photo, portrait (AI or a focus spot without AI), night, video, cinematic, time-l
 The AI (Google ML Kit) runs on the phone; photos are not uploaded.
 
 - **Download:** newest APK under [Releases](../../releases/latest). The app offers later updates by itself.
-- **Luma Looks:** 3D `.cube` files. In the app: Looks, then + Add look. The folder is set in Settings.
+- **Luma Looks:** 3D `.cube` files. In the app: Looks, then + Add look. The folder is set in Settings. Eight Film looks (slide, negative, portrait, cine, mono, night) come with a film texture: grain, a glow around lights, darker corners and crisper detail (Looks → Film texture: Auto, Off, Light, Strong).
 - **Looks on the site:** add a `.cube` file to `docs/luts` and it is listed automatically.
 
 Every push to `main` outside `docs/` builds, tests and publishes a new version. Releases need the

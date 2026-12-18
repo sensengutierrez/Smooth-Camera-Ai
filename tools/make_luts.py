@@ -200,8 +200,91 @@ def noir_warm(c):
     return [fade(v, .02, .97) for v in c]
 
 
-def keep_skin(look):
-    """Faces stay natural: mid-saturated orange keeps most of its own hue and strength."""
+def filmic(x, contrast, toe=0.0, shoulder=1.0, pivot=0.42):
+    """A film-like tone curve: an S around [pivot], a lifted [toe] and a soft [shoulder] instead of hard clipping."""
+    x = clamp(x)
+    if x < pivot:
+        t = x / pivot
+        y = pivot * t ** (1 + contrast)
+    else:
+        t = (x - pivot) / (1 - pivot)
+        y = pivot + (1 - pivot) * (1 - (1 - t) ** (1 + contrast))
+    return toe + y * (shoulder - toe)
+
+
+def by_light(c, shadow, mid, light):
+    """Adds a colour to shadows, mid-tones and highlights separately, keeping brightness."""
+    y = clamp(luma(c))
+    ws = (1 - y) ** 2
+    wl = y ** 2
+    wm = max(0.0, 1 - ws - wl)
+    return [v + shadow[i] * ws + mid[i] * wm + light[i] * wl for i, v in enumerate(c)]
+
+
+def chrome_slide(c):
+    """Slide film: deep blue skies, rich reds, dense shadows, punchy."""
+    c = hue_shift(c, [(0, 35, 0, 1.35, .88), (30, 30, -6, 1.2, 1.0), (212, 60, 4, 1.45, .78), (110, 60, -10, 1.2, .88)])
+    c = sat(c, 1.22)
+    c = [filmic(v, 1.0, .0, .985) for v in c]
+    return by_light(c, (-.015, -.008, .03), (.02, .006, -.014), (.035, .018, -.025))
+
+
+def street_neg(c):
+    """Classic negative: hard contrast, muted colour, teal shade, warm light, olive greens, brick reds."""
+    c = hue_shift(c, [(110, 70, -36, .58, .88), (212, 70, -20, .5, 1.02), (5, 35, 8, .8, .92), (45, 30, -6, .8, 1.0)])
+    c = sat(c, .72)
+    c = [filmic(v, .95, .05, .93) for v in c]
+    return by_light(c, (-.075, .02, .06), (.006, .0, -.012), (.06, .02, -.05))
+
+
+def portrait_400(c):
+    """Portrait negative: gentle contrast, creamy highlights, warm skin, soft greens and blues."""
+    c = hue_shift(c, [(110, 70, -20, .66, 1.0), (212, 70, -10, .58, 1.05), (20, 35, 3, 1.08, 1.03)])
+    c = sat(c, .9)
+    c = [filmic(v, .32, .065, .95, .38) for v in c]
+    return by_light(c, (-.015, .018, .025), (.035, .012, -.025), (.045, .03, -.012))
+
+
+def vivid_slide(c):
+    """Vivid slide for landscapes: strong greens and blues, clean whites."""
+    c = hue_shift(c, [(110, 70, -4, 1.45, .92), (212, 65, 0, 1.5, .85), (40, 35, -2, 1.2, 1.0), (0, 30, 0, 1.25, .95)])
+    c = sat(c, 1.12)
+    c = [filmic(v, .62, .0, 1.0) for v in c]
+    return by_light(c, (-.012, -.004, .018), (.0, .0, .0), (.012, .008, .0))
+
+
+def cine_print(c):
+    """Cinema print: teal shadows and orange light, dense blacks, glowing skin."""
+    c = hue_shift(c, [(212, 80, -28, 1.15, .88), (110, 70, 45, .62, .82), (30, 40, -4, 1.2, 1.03)])
+    c = [filmic(v, .8, .012, .96) for v in c]
+    return by_light(c, (-.1, .03, .09), (.015, .0, -.02), (.09, .03, -.08))
+
+
+def cine_flat(c):
+    """Flat cinema negative: low contrast, quiet colour, cool shadows, for a calm and expensive look."""
+    c = hue_shift(c, [(110, 70, -24, .58, .92), (212, 70, -14, .5, 1.0), (10, 40, 5, .8, .97)])
+    c = sat(c, .62)
+    c = [filmic(v, .18, .085, .9, .4) for v in c]
+    return by_light(c, (-.035, .022, .04), (.0, .006, -.004), (.025, .018, -.008))
+
+
+def mono_grain(c):
+    """Black and white through a red filter: dark skies, bright skin, deep blacks."""
+    y = clamp(.5 * c[0] + .42 * c[1] + .08 * c[2])
+    y = filmic(y, .8, .015, .985)
+    return [y + .012 * y * (1 - y), y, y - .01 * y * (1 - y)]
+
+
+def night_tungsten(c):
+    """Tungsten film at night: lamps turn clean white, shadows go blue-teal, reds glow."""
+    c = [c[0] * .82, c[1] * .95, min(1.0, c[2] * 1.2)]
+    c = hue_shift(c, [(0, 35, 0, 1.4, 1.0), (212, 70, -14, 1.25, .88), (110, 70, 25, .7, .82)])
+    c = [filmic(v, .7, .02, .97) for v in c]
+    return by_light(c, (-.05, .01, .06), (.0, .0, .0), (.025, .012, -.01))
+
+
+def keep_skin(look, k=0.8):
+    """Faces stay natural: mid-saturated orange keeps a part [k] of its own hue and strength."""
     def guarded(c):
         out = look(c)
         h, s, v = colorsys.rgb_to_hsv(*c)
@@ -209,19 +292,25 @@ def keep_skin(look):
         w = max(0.0, 1 - max(0.0, d - 12) / 16) * min(1, s * 6) * clamp((0.68 - s) / 0.16) * min(1, v * 4)
         y, want = luma(out), luma(c)
         own = [x * y / want if want > 0.01 else x for x in c]
-        return [o + (a - o) * 0.8 * w for o, a in zip(out, own)]
+        return [o + (a - o) * k * w for o, a in zip(out, own)]
     return guarded
 
 
 for name in ("luma_blue_hd", "luma_smooth", "luma_cinema", "luma_macro", "tokyo_film", "cafe_mood", "forest_matte", "old_town", "street_warm", "cream"):
     globals()[name] = keep_skin(globals()[name])
+# Film changes skin too, as film does; only the worst is kept away from faces.
+for name in ("chrome_slide", "street_neg", "portrait_400", "cine_print", "cine_flat", "night_tungsten", "vivid_slide"):
+    globals()[name] = keep_skin(globals()[name], 0.4)
 
 LOOKS = {"Luma Blue HD": luma_blue_hd, "Luma Smooth": luma_smooth, "Luma Cinema": luma_cinema, "Luma Macro": luma_macro,
          "Island Blue": island_blue, "Lagoon": lagoon, "Old Cinema": old_cinema, "Ember": ember,
          "Golden Hour": golden, "Teal Amber": teal_amber, "Soft Film": soft_film,
          "Cool Morning": cool_morning, "Deep Mono": deep_mono,
          "Tokyo Film": tokyo_film, "Cafe Mood": cafe_mood, "Forest Matte": forest_matte, "Old Town": old_town,
-         "Street Warm": street_warm, "Rain Leaf": rain_leaf, "Cream": cream, "Noir Warm": noir_warm}
+         "Street Warm": street_warm, "Rain Leaf": rain_leaf, "Cream": cream, "Noir Warm": noir_warm,
+         "Film Chrome Slide": chrome_slide, "Film Street Neg": street_neg, "Film Portrait 400": portrait_400,
+         "Film Vivid Slide": vivid_slide, "Film Cine Print": cine_print, "Film Cine Flat": cine_flat,
+         "Film Mono Grain": mono_grain, "Film Night Tungsten": night_tungsten}
 
 def owned(numbers, code):
     """Writes the numbers so that their last decimal, far too small to see, proves who made the file (see Mark.kt)."""

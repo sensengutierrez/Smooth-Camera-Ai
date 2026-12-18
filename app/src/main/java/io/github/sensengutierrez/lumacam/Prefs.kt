@@ -22,6 +22,10 @@ class Prefs(context: Context) {
     var lutStrength: Int
         get() = p.getInt("lut_strength", 100)
         set(v) = p.edit { putInt("lut_strength", v) }
+    /** 0 auto (on for the Film looks), 1 off, 2 light, 3 strong. */
+    var filmTexture: Int
+        get() = p.getInt("film_texture", 0)
+        set(v) = p.edit { putInt("film_texture", v) }
     var lutFolder: String?
         get() = p.getString("lut_folder", null)
         set(v) = p.edit { putString("lut_folder", v) }

@@ -59,8 +59,10 @@ class Recipe(
     val backdrop: Int? = null,
     /** A drawing or an AI effect over the finished photo. */
     val art: Art = Art.NONE,
+    /** Grain, glow around lights, darker corners and crisper detail, like a film camera. */
+    val film: Film.Level? = null,
 ) {
-    val plain get() = !align && !white && backdrop == null && (stamp == null || (!stamp.visible && stamp.codes.isEmpty())) && (lut == null || lutStrength <= 0f) && !enhance && blur == null && phoneStyle == null && !night && lens == null && fx == Fx.NONE && stretch <= 1.001f && art == Art.NONE
+    val plain get() = !align && !white && backdrop == null && (stamp == null || (!stamp.visible && stamp.codes.isEmpty())) && (lut == null || lutStrength <= 0f) && !enhance && blur == null && phoneStyle == null && !night && lens == null && fx == Fx.NONE && stretch <= 1.001f && art == Art.NONE && film == null
 }
 
 /** One exposure: the JPEG and its brightness relative to the normal shot. */
@@ -310,6 +312,7 @@ object PhotoSaver {
             pix.read(0, pix.h, copy.px)
             Warp.apply(copy, pix, recipe.fx, recipe.zoomOut, recipe.spin, recipe.stretch, recipe.curve)
         }
+        if (recipe.film != null && recipe.art == Art.NONE) Film.apply(BitmapPix(out), recipe.film)
         if (lean != 0f) {
             val text = String.format(Locale.US, "straightened %.1f°", kotlin.math.abs(lean))
             remark = if (remark == null) text.replaceFirstChar(Char::uppercase) else "$remark, $text"
