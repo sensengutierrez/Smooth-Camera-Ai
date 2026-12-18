@@ -33,6 +33,39 @@ class Globe(val w: Int, val h: Int, val tunnel: Boolean) {
     fun fromCentre(x: Float, y: Float) = hypot(x - w / 2f, y - h / 2f) / half
 }
 
+/**
+ * How the camera was held for a photo: [r] turns the camera's axes (right, up, towards the viewer) into the world's with the
+ * third one up, row-major; [tanX], [tanY] are tangents of half the view. A selfie from above can then go exactly where a
+ * 360 degree camera in that hand would have seen the person: around the middle of a planet.
+ */
+class Seen(val r: FloatArray, val tanX: Float, val tanY: Float) {
+    /** Right, ahead and up of the person, flat on the ground. */
+    val frame: FloatArray by lazy {
+        // Looking steeply down, the upper edge of the picture tells better which way is ahead.
+        val steep = hypot(r[2], r[5]) < 0.35f
+        var fx = if (steep) r[1] else -r[2]
+        var fy = if (steep) r[4] else -r[5]
+        val n = hypot(fx, fy).coerceAtLeast(1e-4f)
+        fx /= n
+        fy /= n
+        floatArrayOf(fy, -fx, fx, fy)
+    }
+
+    /** Direction of the photo's point [u], [v] (0..1 from the top left), seen [size] times larger, as right, ahead, up. */
+    fun ray(u: Float, v: Float, size: Float, out: FloatArray) {
+        val cx = (u - 0.5f) * 2 * tanX * size
+        val cy = (0.5f - v) * 2 * tanY * size
+        val x = r[0] * cx + r[1] * cy - r[2]
+        val y = r[3] * cx + r[4] * cy - r[5]
+        val z = r[6] * cx + r[7] * cy - r[8]
+        val n = kotlin.math.sqrt(x * x + y * y + z * z)
+        val f = frame
+        out[0] = (x * f[0] + y * f[1]) / n
+        out[1] = (x * f[2] + y * f[3]) / n
+        out[2] = z / n
+    }
+}
+
 /** How a photo of a person hangs in the world: direction, elevation of the top of the head, size, and lean. */
 class Pose(var az: Float, var top: Float, var size: Float, var lean: Float = 0f)
 
@@ -49,11 +82,21 @@ class Figure(
     val around: FloatArray,
     /** Set when the photo was joined by [BodyStrip]. */
     val arc: Arc? = null,
+    /** Set when it is known how the camera was held. */
+    val seen: Seen? = null,
 ) {
     private val body get() = if (tail) px.h * ROWS / (ROWS + TAIL) else px.h
 
     /** How it looks right without anybody moving it. */
     fun pose(tunnel: Boolean): Pose {
+        if (seen != null) {
+            if (!tunnel) return Pose(0f, 0f, 1.15f)
+            // In a tunnel the ground lies along its edge, so the person is raised until their lowest part shows.
+            val d = FloatArray(3)
+            seen.ray((left + px.w / 2f) / photoW, (top + body.toFloat()) / photoH, 1f, d)
+            val low = asin(d[2].coerceIn(-1f, 1f))
+            return Pose(0f, (-28 * RAD - low).coerceIn(0f, 1.3f), 1f)
+        }
         if (arc != null) {
             // Seen from the hand: on a planet the feet stand near its middle, in a tunnel they reach its edge.
             val span = body / arc.per
@@ -86,7 +129,21 @@ class Figure(
         val midX = ((left + px.w / 2f) / photoW - 0.5f) * 2 * tx * pose.size
         val midY = (0.5f - (top + body / 2f) / photoH) * 2 * ty * pose.size
         val dir = FloatArray(2)
+        val ray = FloatArray(3)
+        val cosP = cos(pose.top)
+        val sinP = sin(pose.top)
         fun look(x: Float, y: Float) {
+            if (seen != null) {
+                seen.ray(x / photoW, y / photoH, pose.size, ray)
+                // Raised about the person's own sideways line, then leaned about the way ahead.
+                val ahead = ray[1] * cosP - ray[2] * sinP
+                val up0 = ray[1] * sinP + ray[2] * cosP
+                val side = ray[0] * cosL + up0 * sinL
+                val up = -ray[0] * sinL + up0 * cosL
+                dir[0] = atan2(side, ahead)
+                dir[1] = asin(up.coerceIn(-1f, 1f))
+                return
+            }
             if (arc != null) {
                 val k = pose.size / arc.per
                 val side = (x - left - px.w / 2f) * k
@@ -126,7 +183,7 @@ class Figure(
         @Volatile var latest: Figure? = null
 
         /** [cut]: the person on a clear ground, found at [x0], [y0] of the photo. */
-        fun of(cut: ArrayPix, x0: Int, y0: Int, photoW: Int, photoH: Int, around: FloatArray, arc: Arc? = null): Figure {
+        fun of(cut: ArrayPix, x0: Int, y0: Int, photoW: Int, photoH: Int, around: FloatArray, arc: Arc? = null, seen: Seen? = null): Figure {
             val w = cut.w
             fun solid(i: Int) = cut.px[i] ushr 24 > 128
             val nearX = photoW / 60
@@ -135,7 +192,7 @@ class Figure(
             val cutRight = x0 + w >= photoW - nearX && (0 until cut.h).count { y -> (0..minOf(nearX * 2, w - 1)).any { solid(y * w + w - 1 - it) } } > least
             // The outermost rows of a mask are unsure, so the photo ends a little before its border.
             val end = minOf(cut.h, (photoH * 0.972f).toInt() - y0)
-            val tail = end > cut.h / 2 && y0 + cut.h >= photoH * 0.975f && (0 until w).count { solid((end - 1) * w + it) } > photoW / 50
+            val tail = seen == null && end > cut.h / 2 && y0 + cut.h >= photoH * 0.975f && (0 until w).count { solid((end - 1) * w + it) } > photoW / 50
             val h = if (tail) end else cut.h
             val more = if (tail) (h * TAIL + ROWS - 1) / ROWS else 0
             val out = ArrayPix(w, h + more)
@@ -176,7 +233,7 @@ class Figure(
                     }
                 }
             }
-            return Figure(out, x0, y0, photoW, photoH, tail, tail || (arc == null && (cutLeft || cutRight)), around, arc)
+            return Figure(out, x0, y0, photoW, photoH, tail, tail || (arc == null && (cutLeft || cutRight)), around, arc, seen)
         }
 
         private fun fade(p: ArrayPix, i: Int, k: Float) {

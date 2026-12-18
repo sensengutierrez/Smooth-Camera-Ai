@@ -187,6 +187,8 @@ object PhotoSaver {
     /** Finishes a full turn: saves it rolled into a planet, as a tunnel, and as the flat panorama. */
     fun saveWorld(context: Context, sphere: ArrayPix, front: Float, recipe: Recipe, me: Figure? = null): Uri? {
         val stamp = stamp()
+        Sweep.balance(sphere)
+        Sweep.soften(sphere)
         val raw = Bitmap.createBitmap(sphere.w, sphere.h, Bitmap.Config.ARGB_8888)
         raw.setPixels(sphere.px, 0, sphere.w, 0, 0, sphere.w, sphere.h)
         val (done, _) = develop(raw, recipe)

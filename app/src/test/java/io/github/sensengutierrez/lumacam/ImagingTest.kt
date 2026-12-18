@@ -717,4 +717,37 @@ class ImagingTest {
         assertEquals(1f, Studio.body(found(false), person).v[170 * w + 50], 0.1f)
         assertTrue(Studio.body(found(true), person).v[170 * w + 10] < 0.1f)
     }
+
+    @Test fun aSelfieFromAboveGoesToTheMiddle() {
+        // The front camera looking 60 degrees down: the bottom of the photo is nearly straight below.
+        val r = BodyStrip.front(phone(0.0, 60.0, 0.0))
+        val f = Figure.of(ArrayPix(400, 500, IntArray(200000) { -1 }), 100, 60, 600, 800, FloatArray(3), seen = Seen(r, 0.52f, 0.69f))
+        assertTrue(!f.tail)
+        val g = Globe(2160, 2700, false)
+        val net = f.net(g, f.pose(false))
+        val c = Figure.COLS / 2
+        val last = f.rows * (Figure.COLS + 1) + c
+        val head = g.fromCentre(net[2 * c], net[2 * c + 1])
+        val feet = g.fromCentre(net[2 * last], net[2 * last + 1])
+        assertTrue("feet $feet nearer the middle than the head $head", feet < head && feet < 0.25f && head < 0.7f)
+        // Straight up from the middle, as a person standing on it.
+        assertEquals(1080f, net[2 * c], 30f)
+        assertTrue(net[2 * c + 1] < 1350)
+        val t = Globe(2160, 2700, true)
+        val tn = f.net(t, f.pose(true))
+        assertTrue("in the tunnel the head shows", tn[2 * c + 1] in 1350f..2700f)
+    }
+
+    @Test fun anOrangeDarkWorldIsMadeNeutral() {
+        val p = ArrayPix(400, 200, IntArray(80000) { rgb(118f + it % 7, 82f, 42f) })
+        Sweep.balance(p)
+        val q = p.px[100 * 400 + 5]
+        val r = q shr 16 and 255
+        val b = q and 255
+        assertTrue("$r / $b", r - b < 45 && (r + b) / 2 > 70)
+        val s = ArrayPix(360, 180, IntArray(64800) { if (it % 360 < 180) rgb(250f, 250f, 250f) else rgb(0f, 0f, 0f) })
+        Sweep.soften(s)
+        assertEquals(250, s.px[20 * 360 + 179] and 255)
+        assertTrue((s.px[178 * 360 + 179] and 255) < 230)
+    }
 }

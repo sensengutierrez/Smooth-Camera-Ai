@@ -23,16 +23,17 @@ object Cutter {
         }
 
     /** Null when nobody is found. [me]: a person took a picture of themselves, perhaps on a [stick]. Takes seconds. */
-    fun figure(context: Context, uri: Uri, me: Boolean, stick: Boolean, longest: Int): Figure? {
+    fun figure(context: Context, uri: Uri, me: Boolean, stick: Boolean, longest: Int, seen: Seen? = null): Figure? {
         val photo = open(context, uri, longest)
-        val mask = if (me) Ai.whole(photo, stick) else Ai.subject(photo)
+        // From one's own hand the legs are far and small; that finder looks at them by themselves.
+        val mask = if (seen != null) Ai.body(photo) else if (me) Ai.whole(photo, stick) else Ai.subject(photo)
         val pix = ArrayPix(photo.width, photo.height)
         BitmapPix(photo).read(0, photo.height, pix.px)
         photo.recycle()
         if (mask == null) return null
         val at = IntArray(2)
         val cut = Studio.sticker(pix, mask, at) ?: return null
-        return Figure.of(cut, at[0], at[1], pix.w, pix.h, Figure.behind(pix, mask))
+        return Figure.of(cut, at[0], at[1], pix.w, pix.h, Figure.behind(pix, mask), seen = seen)
     }
 
     /** The person in a picture joined by [BodyStrip]. Takes seconds. */

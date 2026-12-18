@@ -1070,7 +1070,7 @@ class MainActivity : ComponentActivity() {
             guide.prepare(mode == Mode.PANO, tilt)
             // After the selfie nobody has to press again.
             if (guide.auto && mode == Mode.WORLD && guide.goodSince > 0 && camera != null &&
-                android.os.SystemClock.elapsedRealtime() - guide.goodSince > 2600 && framesSeen > 5 && countdown == 0
+                android.os.SystemClock.elapsedRealtime() - guide.goodSince > 2600 && framesSeen > 75 && countdown == 0
             ) startWorld()
         }
     }

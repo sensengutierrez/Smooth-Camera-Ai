@@ -199,7 +199,7 @@ class MeActivity : ComponentActivity() {
     private fun canTilt() = attitude.available || Ai.pretend
 
     private fun intro() = when (prefs.meWay) {
-        2 -> "Hold the phone high in front of your face and press the button."
+        2 -> "Hold the phone up high, look down at it, and press the button."
         1 -> "Hold the stick out and press the button."
         else -> "Put the phone down, press the button, then step back."
     }
@@ -276,7 +276,7 @@ class MeActivity : ComponentActivity() {
                     val a = smooth(0.35f, 0.75f, mask.at(x0 + i % cw, y0 + i / cw, w, h))
                     px[i] = px[i] and 0xFFFFFF or ((a * 255).toInt() shl 24)
                 }
-                Cutter.Sticker(Figure.of(ArrayPix(cw, ch, px), x0, y0, w, h, FloatArray(3)))
+                Cutter.Sticker(Figure.of(ArrayPix(cw, ch, px), x0, y0, w, h, FloatArray(3), seen = seenNow()))
             } catch (e: RuntimeException) {
                 null
             }
@@ -341,7 +341,7 @@ class MeActivity : ComponentActivity() {
         shutter.recording = count > 0
         if (count <= 0) {
             big.text = ""
-            if (prefs.meWay == 2) startTilt() else take()
+            take()
             return
         }
         status.text = "Look at the camera"
@@ -439,8 +439,36 @@ class MeActivity : ComponentActivity() {
         shutter.recording = false
     }
 
+    /** How the camera is held now, for a selfie from one hand; null when the phone cannot tell. */
+    private fun seenNow(): Seen? {
+        if (prefs.meWay != 2) return null
+        val r = if (Ai.pretend) pretended(5.5f) else {
+            val q = attitude.at(SystemClock.elapsedRealtimeNanos() - 40_000_000L) ?: return null
+            Quat.matrix(q).let { if (selfie) BodyStrip.front(it) else it }
+        }
+        return Seen(r, view * 0.75f, view)
+    }
+
+    /** Tangent of half the long side of the view. */
+    private val view: Float by lazy {
+        val cam = try {
+            provider?.getCameraInfo(if (selfie) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA)
+                ?.let { androidx.camera.camera2.interop.Camera2CameraInfo.from(it) }
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+        val focal = cam?.getCameraCharacteristic(android.hardware.camera2.CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+        val size = cam?.getCameraCharacteristic(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
+        (if (focal == null || size == null) 0.69f else maxOf(size.width, size.height) / 2 / focal).coerceIn(0.4f, 1.3f)
+    }
+
+    private var seen: Seen? = null
+
     private fun take() {
         val photo = capture ?: return
+        seen = seenNow()
+        // The way it was held only fits an upright photo.
+        if (seen != null) photo.targetRotation = Surface.ROTATION_0
         taking = true
         shutter.isEnabled = false
         val file = File(cacheDir, "me.jpg")
@@ -450,7 +478,7 @@ class MeActivity : ComponentActivity() {
                 override fun onImageSaved(r: ImageCapture.OutputFileResults) {
                     voice.tell("Got it!")
                     status.text = "Got it!"
-                    if (first) return cutOut(Uri.fromFile(file))
+                    if (first || seen != null) return cutOut(Uri.fromFile(file))
                     setResult(RESULT_OK, Intent().putExtra("photo", Uri.fromFile(file).toString()).putExtra("stick", prefs.meWay == 1))
                     // The voice would be cut off in the middle of it.
                     big.postDelayed({ finish() }, if (prefs.voice > 0) 700 else 0)
@@ -470,9 +498,10 @@ class MeActivity : ComponentActivity() {
     private fun cutOut(photo: Uri) {
         status.text = "Cutting you out…"
         val stick = prefs.meWay == 1
+        val held = seen
         io.execute {
             val figure = try {
-                Cutter.figure(applicationContext, photo, me = true, stick = stick, longest = 1500)
+                Cutter.figure(applicationContext, photo, me = true, stick = stick, longest = 1500, seen = held)
             } catch (e: Throwable) {
                 Log.e("LumaCam", "me", e)
                 null

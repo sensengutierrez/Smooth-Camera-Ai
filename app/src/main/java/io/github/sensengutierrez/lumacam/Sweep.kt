@@ -490,6 +490,65 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
          * Rolls the panorama up. The planet has the ground in the middle and [front] (radians) at the top; the
          * tunnel has the sky in the middle and [front] at the bottom.
          */
+        /**
+         * Light and colour are fixed for the whole turn, and a camera that had not settled yet fixes them dark and orange.
+         * Brings the world most of the way back to neutral and lifts it when it is dim.
+         */
+        fun balance(p: ArrayPix) {
+            val sum = DoubleArray(3)
+            var n = 0
+            // The middle band only: sky and floor are filled in and would count twice.
+            for (y in p.h / 4 until p.h * 3 / 4 step 3) for (x in 0 until p.w step 3) {
+                val q = p.px[y * p.w + x]
+                for (c in 0..2) sum[c] += (q ushr (16 - 8 * c) and 255).toDouble()
+                n++
+            }
+            if (n == 0) return
+            val mean = DoubleArray(3) { sum[it] / n }
+            val grey = mean.average()
+            if (grey < 4) return
+            val gain = DoubleArray(3) { Math.pow(grey / mean[it].coerceAtLeast(1.0), 0.8).coerceIn(0.65, 1.7) }
+            val lit = mean.indices.sumOf { mean[it] * gain[it] } / 3
+            // A gamma rather than a gain, so that lamps do not burn out.
+            val gamma = if (lit >= 105) 1.0 else (Math.log(105 / 255.0) / Math.log(lit / 255.0)).coerceIn(0.7, 1.0)
+            val table = Array(3) { c -> IntArray(256) { v -> (255 * Math.pow((v * gain[c] / 255).coerceAtMost(1.0), gamma) + 0.5).toInt() } }
+            for (i in p.px.indices) {
+                val q = p.px[i]
+                p.px[i] = (255 shl 24) or (table[0][q ushr 16 and 255] shl 16) or (table[1][q ushr 8 and 255] shl 8) or table[2][q and 255]
+            }
+        }
+
+        /** Softens what lies straight below, where the hand, the holder or the stick show, a little. */
+        fun soften(p: ArrayPix) {
+            val w = p.w
+            val from = (p.h * (90 + 58) / 180f).toInt()
+            val row = IntArray(w)
+            val sums = IntArray(3)
+            for (y in from until p.h) {
+                val t = smooth(0f, 1f, (y - from).toFloat() / (p.h - from))
+                val r = (t * w / 40).toInt() + 1
+                System.arraycopy(p.px, y * w, row, 0, w)
+                sums.fill(0)
+                for (k in -r..r) {
+                    val q = row[Math.floorMod(k, w)]
+                    for (c in 0..2) sums[c] += q ushr (16 - 8 * c) and 255
+                }
+                val n = 2 * r + 1f
+                val keep = 1 - 0.8f * t
+                for (x in 0 until w) {
+                    val q = row[x]
+                    p.px[y * w + x] = rgb(
+                        (q ushr 16 and 255) * keep + sums[0] / n * (1 - keep),
+                        (q ushr 8 and 255) * keep + sums[1] / n * (1 - keep),
+                        (q and 255) * keep + sums[2] / n * (1 - keep),
+                    )
+                    val out = row[Math.floorMod(x - r, w)]
+                    val inn = row[Math.floorMod(x + r + 1, w)]
+                    for (c in 0..2) sums[c] += (inn ushr (16 - 8 * c) and 255) - (out ushr (16 - 8 * c) and 255)
+                }
+            }
+        }
+
         fun roll(pano: ArrayPix, dst: Pix, front: Float, tunnel: Boolean) {
             val w = dst.w
             val h = dst.h

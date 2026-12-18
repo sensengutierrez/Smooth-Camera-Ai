@@ -174,7 +174,7 @@ class Voice(context: Context, private val prefs: Prefs) {
             "Come a little closer" to "Lumapit ka nang kaunti",
             "Move to the middle" to "Pumunta ka sa gitna",
             "Good! Stay there" to "Ayos! Diyan ka lang",
-            "Hold the phone high in front of your face and press the button." to "Itaas mo ang phone sa tapat ng mukha, tapos pindutin ang button.",
+            "Hold the phone up high, look down at it, and press the button." to "Itaas mo ang phone, tumingin ka rito, tapos pindutin ang button.",
             "Now tilt the phone down slowly, to your feet" to "Ngayon, dahan dahan mong itutok pababa, hanggang sa paa",
             "A little further down" to "Kaunti pang baba",
             "Too little was seen. Tilt further down next time." to "Kulang ang nakuha. Ulitin, at itutok pa sa baba.",
