@@ -187,6 +187,7 @@ class Voice(context: Context, private val prefs: Prefs) {
             "Now the world. Hold the phone upright." to "Ngayon naman ang mundo. Itayo mo ang phone.",
             "Good! Starting…" to "Ayos! Magsisimula na",
             "Done! This is you in your world." to "Tapos na! Ito ka sa mundo mo.",
+            "Keep turning" to "Tuloy lang sa pag ikot",
             "Got it!" to "Ayos, nakuha na!",
             "3" to "Tatlo", "2" to "Dalawa", "1" to "Isa",
         )

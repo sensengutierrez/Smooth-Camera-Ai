@@ -212,6 +212,15 @@ class MainActivity : ComponentActivity() {
     private val askPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (hasCamera()) startCamera() else showPermissionHelp()
     }
+    private var worldSince = 0L
+
+    /** Opens the selfie as soon as WORLD is chosen, so that the turn follows right after it. */
+    private fun selfieNow() {
+        if (mode != Mode.WORLD || !prefs.selfieFirst || figure != null || guide.auto || world != null || rolling) return
+        if (developing > 0) return toast("Still working on the last photo")
+        firstMe.launch(Intent(this, MeActivity::class.java).putExtra("first", true))
+    }
+
     /** The person who goes into the next world. */
     private var figure: Figure? = null
     private val firstMe = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -837,6 +846,12 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (world != null) {
+            // A press meant to start it, a moment after it started by itself, would end it with nothing to show.
+            if (android.os.SystemClock.elapsedRealtime() - worldSince < 8000) {
+                hint("Already recording · keep turning", 2500)
+                voice.tell("Keep turning")
+                return
+            }
             endWorld(keep = true)
             return
         }
@@ -907,13 +922,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startWorld() {
-        if (mode == Mode.WORLD && prefs.selfieFirst && figure == null && !guide.auto) {
-            if (developing > 0) toast("Still working on the last photo")
-            else firstMe.launch(Intent(this, MeActivity::class.java).putExtra("first", true))
-            return
-        }
-        guide.auto = false
+        if (mode == Mode.WORLD && prefs.selfieFirst && figure == null && !guide.auto) return selfieNow()
         val cam = camera ?: return
+        guide.auto = false
+        worldSince = android.os.SystemClock.elapsedRealtime()
         if (developing > 0) {
             toast("Still working on the last photo")
             return
@@ -2365,6 +2377,7 @@ class MainActivity : ComponentActivity() {
         mode = next
         guide.auto = false
         figure = null
+        if (next == Mode.WORLD) message.postDelayed({ selfieNow() }, 400)
         if (developing == 0) say(null)
         picked = false
         processor.setPick(null, null)
