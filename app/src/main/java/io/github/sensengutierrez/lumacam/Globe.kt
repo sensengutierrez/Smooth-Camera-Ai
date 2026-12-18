@@ -90,7 +90,7 @@ class Figure(
     /** How it looks right without anybody moving it. */
     fun pose(tunnel: Boolean): Pose {
         if (seen != null) {
-            if (!tunnel) return Pose(0f, 0f, 1.15f)
+            if (!tunnel) return Pose(0f, 0f, 1.7f)
             // In a tunnel the ground lies along its edge, so the person is raised until their lowest part shows.
             val d = FloatArray(3)
             seen.ray((left + px.w / 2f) / photoW, (top + body.toFloat()) / photoH, 1f, d)
