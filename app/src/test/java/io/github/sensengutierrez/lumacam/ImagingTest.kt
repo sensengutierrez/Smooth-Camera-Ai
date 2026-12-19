@@ -791,4 +791,17 @@ class ImagingTest {
         val e = wall.px[150 * 400 + 206]
         assertTrue((e shr 16 and 255) - (e and 255) < 6)
     }
+
+    @Test fun crispClearsHazeAndKeepsFlatAreasFlat() {
+        // A hazy picture: greys from 60 to 200 with a soft edge in the middle.
+        val img = ArrayPix(300, 200, IntArray(60000) { val x = it % 300; val v = 60f + 140f * ((x - 140) / 20f).coerceIn(0f, 1f); rgb(v, v, v) })
+        Crisp.apply(img)
+        val dark = img.px[100 * 300 + 40] and 255
+        val light = img.px[100 * 300 + 260] and 255
+        assertTrue("dark $dark light $light", dark < 50 && light > 215)
+        // Flat parts stay flat: no noise is made.
+        val a = img.px[100 * 300 + 30] and 255
+        val b = img.px[150 * 300 + 60] and 255
+        assertTrue(kotlin.math.abs(a - b) <= 2)
+    }
 }

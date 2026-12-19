@@ -1134,7 +1134,7 @@ class MainActivity : ComponentActivity() {
         if (wideHidden && flashWanted && camera?.cameraInfo?.hasFlashUnit() != true) {
             // The 0.5x lens has no flash of its own: the main camera's light is borrowed while it shoots.
             borrowedFlash(recipe)
-        } else if (wideHidden && mode == Mode.PHOTO && !flashWanted && plan == null && live == null && lastIso >= 500) {
+        } else if (wideHidden && mode == Mode.PHOTO && !flashWanted && plan == null && live == null && lastIso >= 250) {
             // The small 0.5x sensor smears detail in dim light; several shots added together keep it.
             say("Low light · hold still")
             burst(WIDE_SHOTS, ArrayList(), recipe)

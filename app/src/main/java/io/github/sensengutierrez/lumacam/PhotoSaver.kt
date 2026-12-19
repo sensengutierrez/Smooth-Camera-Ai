@@ -243,6 +243,8 @@ object PhotoSaver {
                 // Pictures cut from another one are not always writable.
                 img = if (inner.isMutable) inner else inner.copy(Bitmap.Config.ARGB_8888, true).also { inner.recycle() }
             }
+            // The 0.5x camera's pictures come out hazy and soft.
+            Crisp.apply(BitmapPix(img))
         }
         var lean = 0f
         if (recipe.align && recipe.fx == Fx.NONE) {
