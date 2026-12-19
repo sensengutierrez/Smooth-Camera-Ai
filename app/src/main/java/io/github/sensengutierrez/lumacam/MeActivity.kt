@@ -317,8 +317,11 @@ class MeActivity : ComponentActivity() {
         if (taking || capture == null) return
         if (strip != null) return endTilt()
         if (count > 0 || armedAt > 0) {
-            calm()
-            showWay()
+            // A press during the count shoots now: the person is ready.
+            big.removeCallbacks(next)
+            armedAt = 0L
+            count = 0
+            tick()
             return
         }
         if (prefs.meWay > 0) {

@@ -217,6 +217,7 @@ class MainActivity : ComponentActivity() {
     private var worldPressed = 0L
     /** The Looks panel shows film texture and Add look only when asked. */
     private var lutMore = false
+    private var lastLutTap = 0L
 
     /** Opens the selfie as soon as WORLD is chosen, so that the turn follows right after it. */
     private fun selfieNow() {
@@ -865,7 +866,9 @@ class MainActivity : ComponentActivity() {
 
     private fun onShutter() {
         if (countdown > 0) {
+            // A press during the timer shoots now instead of waiting.
             cancelCountdown()
+            fire()
             return
         }
         if (rolling) {
@@ -1640,7 +1643,14 @@ class MainActivity : ComponentActivity() {
                 contentDescription = text
                 isSelected = prefs.lutId == id
                 setOnClickListener {
-                    selectLut(id)
+                    val now = android.os.SystemClock.uptimeMillis()
+                    // A double tap on the chosen look puts its strength back to normal.
+                    if (prefs.lutId == id && now - lastLutTap < 400) {
+                        prefs.lutStrength = 100
+                        processor.setStrength(1f)
+                        hint("Strength back to 100%", 1500)
+                    } else selectLut(id)
+                    lastLutTap = now
                     showPanel(Panel.LUT)
                 }
                 if (long != null) setOnLongClickListener { long(); true }
