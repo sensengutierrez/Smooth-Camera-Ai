@@ -1126,9 +1126,19 @@ class MainActivity : ComponentActivity() {
         saving = true
         shutter.isEnabled = false
         val recipe = recipe()
-        val plan = hdrPlan()
+        // The flash comes first: with HDR on as well, the flash was silently left out.
+        val flashWanted = mode == Mode.PHOTO && (prefs.flash == 2 || (prefs.flash == 1 && lastIso >= 800))
+        val plan = if (flashWanted) null else hdrPlan()
+        val wideHidden = lensId != null && lensId in HiddenLens.ids
         val live = if (prefs.live && liveFits() && plan == null) processor.cutLive() else null
-        if (mode == Mode.NIGHT) {
+        if (wideHidden && flashWanted && camera?.cameraInfo?.hasFlashUnit() != true) {
+            // The 0.5x lens has no flash of its own: the main camera's light is borrowed while it shoots.
+            borrowedFlash(recipe)
+        } else if (wideHidden && mode == Mode.PHOTO && !flashWanted && plan == null && live == null && lastIso >= 500) {
+            // The small 0.5x sensor smears detail in dim light; several shots added together keep it.
+            say("Low light · hold still")
+            burst(WIDE_SHOTS, ArrayList(), recipe)
+        } else if (mode == Mode.NIGHT) {
             say("Night · hold still")
             imageCapture?.flashMode = ImageCapture.FLASH_MODE_OFF
             burst(NIGHT_SHOTS, ArrayList(), recipe)
@@ -1145,13 +1155,57 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The id of a back camera with a flash, for lighting a lens that has none. */
+    private fun flashOwner(): String? = try {
+        val cm = getSystemService(CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+        cm.cameraIdList.firstOrNull {
+            val c = cm.getCameraCharacteristics(it)
+            c.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true &&
+                c.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_BACK
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun borrowedFlash(recipe: Recipe) {
+        val cm = getSystemService(CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+        val owner = flashOwner()
+        val lit = owner != null && try {
+            cm.setTorchMode(owner, true)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "borrowed flash", e)
+            false
+        }
+        if (!lit) {
+            hint("This phone cannot light the 0.5× lens · use 1× for flash", 3000)
+            capture { file, error ->
+                flashFrame()
+                photoDone()
+                if (file != null) develop(listOf(Shot(file)), recipe) else toast("Photo failed: $error")
+            }
+            return
+        }
+        say("Flash")
+        // A moment for the exposure to settle on the light, then the shot.
+        message.postDelayed({
+            capture { file, error ->
+                try { cm.setTorchMode(owner!!, false) } catch (_: Exception) {}
+                say(null)
+                flashFrame()
+                photoDone()
+                if (file != null) develop(listOf(Shot(file)), recipe) else toast("Photo failed: $error")
+            }
+        }, 900)
+    }
+
     /** Several equal shots for night mode. */
     private fun burst(wanted: Int, shots: ArrayList<Shot>, recipe: Recipe) {
         capture { file, error ->
             if (file != null) {
                 // Tiny steps in ev only mark the first shot as the one the others are added to.
                 shots += Shot(file, if (shots.isEmpty()) 0f else 0.001f)
-                say("Night · hold still ${shots.size}/$wanted")
+                say((if (mode == Mode.NIGHT) "Night · " else "") + "Hold still ${shots.size}/$wanted")
             } else {
                 Log.w(TAG, "night shot: $error")
             }
@@ -2643,6 +2697,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private val SHAPES = listOf("Full", "4:3", "16:9", "1:1")
         private const val NIGHT_SHOTS = 5
+        private const val WIDE_SHOTS = 4
         private val LAPSE_SPEEDS = listOf(2, 5, 10, 15, 30, 60)
         private const val TAG = "LumaCam"
         private val ISO_STEPS = listOf(
