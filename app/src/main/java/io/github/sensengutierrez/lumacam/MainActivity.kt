@@ -215,6 +215,8 @@ class MainActivity : ComponentActivity() {
     }
     private var worldSince = 0L
     private var worldPressed = 0L
+    /** The Looks panel shows film texture and Add look only when asked. */
+    private var lutMore = false
 
     /** Opens the selfie as soon as WORLD is chosen, so that the turn follows right after it. */
     private fun selfieNow() {
@@ -1653,12 +1655,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
             lutPicture(id, picture)
-            cell.addView(picture, LinearLayout.LayoutParams(dp(60), dp(60)))
-            cell.addView(label(text, 11f, if (cell.isSelected) AMBER else PAPER).apply {
+            cell.addView(picture, LinearLayout.LayoutParams(dp(44), dp(44)))
+            cell.addView(label(text, 10f, if (cell.isSelected) AMBER else PAPER).apply {
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(dp(72), WRAP).apply { topMargin = dp(4) })
+            }, LinearLayout.LayoutParams(dp(60), WRAP).apply { topMargin = dp(2) })
             strip.addView(cell, lp(WRAP, WRAP, margin = dp(3)))
         }
         add("Original", null)
@@ -1673,34 +1675,43 @@ class MainActivity : ComponentActivity() {
             val chosen = (0 until strip.childCount).map(strip::getChildAt).firstOrNull { it.isSelected }
             if (chosen != null) scroller.scrollTo(chosen.left + chosen.width / 2 - scroller.width / 2, 0)
         }
-        if (prefs.lutId != null) {
-            box.addView(sliderRow("Strength", 200, prefs.lutStrength, { "$it%" }) {
-                prefs.lutStrength = it
-                processor.setStrength(it / 100f)
-            })
-        }
-        // Before and after: held, the picture shows without the look.
-        val before = pill("Hold: before") {}
+        // One slim row under the looks: hold for before, strength, and the rest folded away, so the panel covers
+        // as little of the picture as it can.
+        val line = row()
+        val before = pill("Before") {}
         before.setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { processor.setStrength(0f); (v as TextView).text = "Before"; v.isPressed = true }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { processor.setStrength(prefs.lutStrength / 100f); (v as TextView).text = "Hold: before"; v.isPressed = false }
+                MotionEvent.ACTION_DOWN -> { processor.setStrength(0f); v.isPressed = true; (v as TextView).highlight(true) }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { processor.setStrength(prefs.lutStrength / 100f); v.isPressed = false; (v as TextView).highlight(false) }
             }
             true
         }
-        box.addView(before, lp(MATCH, dp(40)).apply { topMargin = dp(4) })
-        val texture = row()
-        texture.addView(label("Film texture", 12f), lp(WRAP, WRAP, 0f, dp(6)))
-        Film.NAMES.forEachIndexed { i, name ->
-            texture.addView(pill(name) {
-                prefs.filmTexture = i
-                hint(if (i == 0) "Film texture comes on by itself for the Film looks" else "Film texture: $name · shows in the saved photo", 2500)
-                showPanel(Panel.LUT)
-            }.apply { highlight(prefs.filmTexture == i); setPadding(dp(4), 0, dp(4), 0); minWidth = 0; maxLines = 1 }, lp(0, dp(40), 1f, dp(2)))
+        line.addView(before, lp(WRAP, dp(36), margin = dp(2)))
+        if (prefs.lutId != null) {
+            line.addView(sliderRow("", 200, prefs.lutStrength, { "$it%" }) {
+                prefs.lutStrength = it
+                processor.setStrength(it / 100f)
+            }.apply { getChildAt(0).visibility = View.GONE; minimumHeight = dp(36); getChildAt(2).layoutParams.width = dp(46) }, lp(0, WRAP, 1f))
+        } else line.addView(View(this), lp(0, 1, 1f))
+        line.addView(pill(if (lutMore) "▾" else "⋯") {
+            lutMore = !lutMore
+            showPanel(Panel.LUT)
+        }, lp(WRAP, dp(36), margin = dp(2)))
+        box.addView(line, lp(MATCH, WRAP))
+        if (lutMore) {
+            val texture = row()
+            texture.addView(label("Film texture", 12f), lp(WRAP, WRAP, 0f, dp(6)))
+            Film.NAMES.forEachIndexed { i, name ->
+                texture.addView(pill(name) {
+                    prefs.filmTexture = i
+                    hint(if (i == 0) "Film texture comes on by itself for the Film looks" else "Film texture: $name · shows in the saved photo", 2500)
+                    showPanel(Panel.LUT)
+                }.apply { highlight(prefs.filmTexture == i); setPadding(dp(4), 0, dp(4), 0); minWidth = 0; maxLines = 1 }, lp(0, dp(38), 1f, dp(2)))
+            }
+            box.addView(texture, lp(MATCH, WRAP))
+            box.addView(pill("+ Add look") { pickLut.launch(arrayOf("*/*")) },
+                lp(WRAP, dp(40)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(4) })
         }
-        box.addView(texture, lp(MATCH, WRAP))
-        box.addView(pill("+ Add look") { pickLut.launch(arrayOf("*/*")) },
-            lp(WRAP, dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(6) })
         return box
     }
 

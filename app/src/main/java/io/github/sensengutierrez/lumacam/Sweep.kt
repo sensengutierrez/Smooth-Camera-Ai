@@ -594,6 +594,46 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
         }
 
         /** Softens what lies straight below, where the hand, the holder or the stick show, a little. */
+        /**
+         * The ground straight below the photographer shows their own legs and feet. With a selfie standing there instead,
+         * it becomes plain floor: the colours of the floor around, smoothed, fading in from [from] degrees below the horizon.
+         */
+        fun clearNadir(p: ArrayPix, from: Float = 60f) {
+            val w = p.w
+            val h = p.h
+            val y0 = (h * (90 + from) / 180f).toInt().coerceIn(1, h - 1)
+            val ring = (h * (90 + from - 4) / 180f).toInt().coerceIn(0, h - 1)
+            // The floor colour round the ring, averaged over a wide arc so nothing in it shows.
+            val reach = maxOf(2, w / 12)
+            val sums = DoubleArray(3)
+            val floor = Array(3) { FloatArray(w) }
+            for (k in -reach..reach) for (c in 0..2) sums[c] += (p.px[ring * w + Math.floorMod(k, w)] ushr (16 - 8 * c) and 255).toDouble()
+            for (x in 0 until w) {
+                for (c in 0..2) floor[c][x] = (sums[c] / (2 * reach + 1)).toFloat()
+                val out = p.px[ring * w + Math.floorMod(x - reach, w)]
+                val inn = p.px[ring * w + Math.floorMod(x + reach + 1, w)]
+                for (c in 0..2) sums[c] += ((inn ushr (16 - 8 * c) and 255) - (out ushr (16 - 8 * c) and 255)).toDouble()
+            }
+            val pole = FloatArray(3) { c -> floor[c].average().toFloat() }
+            val span = h - y0
+            for (y in y0 until h) {
+                val t = (y - y0).toFloat() / span
+                // Fades in over the first sixth, then all floor, turning to one colour at the very bottom.
+                val k = smooth(0f, 0.17f, t)
+                val toPole = smooth(0.3f, 1f, t)
+                for (x in 0 until w) {
+                    val i = y * w + x
+                    val q = p.px[i]
+                    fun v(c: Int): Float {
+                        val f = floor[c][x] + (pole[c] - floor[c][x]) * toPole
+                        val own = (q ushr (16 - 8 * c) and 255).toFloat()
+                        return own + (f - own) * k
+                    }
+                    p.px[i] = rgb(v(0), v(1), v(2))
+                }
+            }
+        }
+
         fun soften(p: ArrayPix) {
             val w = p.w
             val from = (p.h * (90 + 58) / 180f).toInt()

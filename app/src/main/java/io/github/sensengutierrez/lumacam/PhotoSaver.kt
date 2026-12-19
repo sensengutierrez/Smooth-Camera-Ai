@@ -195,6 +195,7 @@ object PhotoSaver {
     fun saveWorld(context: Context, sphere: ArrayPix, front: Float, recipe: Recipe, me: Figure? = null): Uri? {
         val stamp = stamp()
         Sweep.balance(sphere)
+        if (me != null) Sweep.clearNadir(sphere)
         Sweep.soften(sphere)
         val raw = Bitmap.createBitmap(sphere.w, sphere.h, Bitmap.Config.ARGB_8888)
         raw.setPixels(sphere.px, 0, sphere.w, 0, 0, sphere.w, sphere.h)
@@ -214,7 +215,8 @@ object PhotoSaver {
         fun both(out: Bitmap, tunnel: Boolean) {
             Sweep.roll(sphere, BitmapPix(out), front, tunnel)
             val name = "IMG_${stamp}_" + if (tunnel) "tunnel" else "planet"
-            if (me == null || sticker == null) {
+            // The person stands on the planet only; the tunnel stays a clean view of the place.
+            if (me == null || sticker == null || tunnel) {
                 val uri = keep(out, name)
                 if (!tunnel) best = uri
                 return
