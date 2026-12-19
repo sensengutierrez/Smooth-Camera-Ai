@@ -214,6 +214,7 @@ class MainActivity : ComponentActivity() {
         if (hasCamera()) startCamera() else showPermissionHelp()
     }
     private var worldSince = 0L
+    private var worldPressed = 0L
 
     /** Opens the selfie as soon as WORLD is chosen, so that the turn follows right after it. */
     private fun selfieNow() {
@@ -299,6 +300,18 @@ class MainActivity : ComponentActivity() {
         if (camera != null) applySteady()
         info.post(readout)
         info.postDelayed(lensWatch, 1500)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        // During a turn, Back stops it instead of leaving the app.
+        if (world != null) {
+            endWorld(keep = false)
+            hint("World stopped", 2000)
+            return
+        }
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
     }
 
     override fun onResume() {
@@ -496,8 +509,15 @@ class MainActivity : ComponentActivity() {
 
     /** A lens inside another camera can fail without any error, just by sending no pictures. */
     private val lensCheck = Runnable {
-        if (lensId != null && framesSeen == 0 && !rolling && !isDestroyed) dropLens()
+        if (lensId != null && framesSeen == 0 && !rolling && !isDestroyed) {
+            // Just after another camera (the selfie) had the hardware, a lens can be slow to start: one more try.
+            if (!lensRetried) {
+                lensRetried = true
+                bind()
+            } else dropLens()
+        }
     }
+    private var lensRetried = false
 
     private fun bind() {
         val p = provider ?: return
@@ -507,7 +527,7 @@ class MainActivity : ComponentActivity() {
         camera = null
         framesSeen = 0
         info.removeCallbacks(lensCheck)
-        if (lensId != null) info.postDelayed(lensCheck, 4000)
+        if (lensId != null) info.postDelayed(lensCheck, if (lensRetried) 6000 else 5000)
         boundShape = shape()
         // Square and 4:3 video come from the taller picture, unless this camera cannot film it.
         val tallVideo = videoMode && (boundShape > 0.6f) != swapVideo
@@ -856,7 +876,16 @@ class MainActivity : ComponentActivity() {
         if (world != null) {
             // A press meant to start it, a moment after it started by itself, would end it with nothing to show.
             if ((!worldFlat && android.os.SystemClock.elapsedRealtime() - worldSince < 8000) || world?.enough == false) {
-                hint("Still recording · keep turning, it ends by itself", 2500)
+                val now = android.os.SystemClock.elapsedRealtime()
+                // A second press soon after means stop: there must always be a way out.
+                if (now - worldPressed < 3000) {
+                    worldPressed = 0L
+                    endWorld(keep = false)
+                    hint("World stopped", 2000)
+                    return
+                }
+                worldPressed = now
+                hint("Still recording · keep turning. Press again to stop.", 2800)
                 voice.tell("Keep turning")
                 return
             }
@@ -1650,6 +1679,16 @@ class MainActivity : ComponentActivity() {
                 processor.setStrength(it / 100f)
             })
         }
+        // Before and after: held, the picture shows without the look.
+        val before = pill("Hold: before") {}
+        before.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { processor.setStrength(0f); (v as TextView).text = "Before"; v.isPressed = true }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { processor.setStrength(prefs.lutStrength / 100f); (v as TextView).text = "Hold: before"; v.isPressed = false }
+            }
+            true
+        }
+        box.addView(before, lp(MATCH, dp(40)).apply { topMargin = dp(4) })
         val texture = row()
         texture.addView(label("Film texture", 12f), lp(WRAP, WRAP, 0f, dp(6)))
         Film.NAMES.forEachIndexed { i, name ->
@@ -2559,6 +2598,7 @@ class MainActivity : ComponentActivity() {
         val lens = if (mode == Mode.MACRO) macroChoice() else if (step.useWide) backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.id else null
         if (!front && lens != lensId) {
             lensId = lens
+            lensRetried = false
             bind() // comes back here through readZoomRange
             return
         }
