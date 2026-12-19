@@ -219,7 +219,6 @@ class MainActivity : ComponentActivity() {
     private var worldPressed = 0L
     /** The Looks panel shows film texture and Add look only when asked. */
     private var lutMore = false
-    private var lastLutTap = 0L
 
     /** Opens the selfie as soon as WORLD is chosen, so that the turn follows right after it. */
     private fun selfieNow() {
@@ -1172,6 +1171,9 @@ class MainActivity : ComponentActivity() {
         if (wideHidden && flashWanted && camera?.cameraInfo?.hasFlashUnit() != true) {
             // The 0.5x lens has no flash of its own: the main camera's light is borrowed while it shoots.
             borrowedFlash(recipe)
+        } else if (flashWanted && !front && camera?.cameraInfo?.hasFlashUnit() == true) {
+            // Some phones skip the flash in a photo taken this way; a steady light, on just for the shot, always works.
+            lampFlash(recipe, live)
         } else if (wideHidden && mode == Mode.PHOTO && !flashWanted && plan == null && live == null && lastIso >= 250) {
             // The small 0.5x sensor smears detail in dim light; several shots added together keep it.
             say("Low light · hold still")
@@ -1192,6 +1194,24 @@ class MainActivity : ComponentActivity() {
             imageCapture?.flashMode = ImageCapture.FLASH_MODE_OFF
             bracket(plan, 0, ArrayList(), recipe)
         }
+    }
+
+    private fun lampFlash(recipe: Recipe, live: java.util.concurrent.Future<LiveCut?>?) {
+        val cam = camera ?: return
+        imageCapture?.flashMode = ImageCapture.FLASH_MODE_OFF
+        say("Flash")
+        cam.cameraControl.enableTorch(true)
+        // The exposure settles on the light first, then the shot.
+        message.postDelayed({
+            capture { file, error ->
+                try { camera?.cameraControl?.enableTorch(false) } catch (_: Exception) {}
+                applyFlash()
+                say(null)
+                flashFrame()
+                photoDone()
+                if (file != null) develop(listOf(Shot(file)), recipe, live) else toast("Photo failed: $error")
+            }
+        }, 800)
     }
 
     /** The id of a back camera with a flash, for lighting a lens that has none. */
@@ -1647,14 +1667,11 @@ class MainActivity : ComponentActivity() {
                 contentDescription = text
                 isSelected = prefs.lutId == id
                 setOnClickListener {
-                    val now = android.os.SystemClock.uptimeMillis()
-                    // A double tap on the chosen look puts its strength back to normal.
-                    if (prefs.lutId == id && now - lastLutTap < 400) {
-                        prefs.lutStrength = 100
-                        processor.setStrength(1f)
-                        hint("Strength back to 100%", 1500)
+                    // A second tap on the chosen look takes it off again, back to the plain picture.
+                    if (id != null && prefs.lutId == id) {
+                        selectLut(null)
+                        hint("Look off", 1200)
                     } else selectLut(id)
-                    lastLutTap = now
                     showPanel(Panel.LUT)
                 }
                 if (long != null) setOnLongClickListener { long(); true }
@@ -2585,7 +2602,8 @@ class MainActivity : ComponentActivity() {
     /** Works out what the current camera can do; called whenever the camera or the lens effect changes. */
     private fun readZoomRange(cam: Camera) {
         val state = cam.cameraInfo.zoomState.value
-        val wide = if (front || mode == Mode.MACRO || mode.cuts) null else backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.ratio
+        // Fisheye and Action bend the main lens's picture: the soft 0.5x lens is left out of them.
+        val wide = if (front || mode == Mode.MACRO || mode.cuts || fx == Fx.FISHEYE || fx == Fx.ACTION) null else backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.ratio
         // While the ultrawide is in use, the main lens is assumed to reach the dial's end like it does itself.
         val least = if (lensId == null) state?.minZoomRatio ?: 1f else 1f
         // The wide view is too soft for a clean cut-out.
