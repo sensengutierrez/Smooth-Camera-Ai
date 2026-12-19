@@ -257,6 +257,7 @@ object PhotoSaver {
             Ai.subject(img, recipe.focusX.takeIf { recipe.pointed }, recipe.focusY.takeIf { recipe.pointed })
         } else null)
             ?.let { if (recipe.white || recipe.backdrop != null) Studio.trim(BitmapPix(img), it) else it }
+            ?.let { if (recipe.backdrop != null) Studio.fillHoles(it) else it }
         if (recipe.white) BitmapPix(img).let { Studio.balance(it, Studio.white(it)) }
         val needAi = recipe.enhance || (recipe.blur != null && recipe.blurByAi)
         var person: Plane? = null
@@ -314,7 +315,11 @@ object PhotoSaver {
             pix.read(0, pix.h, copy.px)
             Warp.apply(copy, pix, recipe.fx, recipe.zoomOut, recipe.spin, recipe.stretch, recipe.curve)
         }
-        if (recipe.film != null && recipe.art == Art.NONE) Film.apply(BitmapPix(out), recipe.film)
+        if (recipe.film != null && recipe.art == Art.NONE) {
+            // A studio backdrop stays clean: no dark corners on it.
+            val film = recipe.film.let { if (recipe.backdrop != null) Film.Level(it.grain * 0.5f, it.halo, 0f, it.detail) else it }
+            Film.apply(BitmapPix(out), film)
+        }
         if (lean != 0f) {
             val text = String.format(Locale.US, "straightened %.1f°", kotlin.math.abs(lean))
             remark = if (remark == null) text.replaceFirstChar(Char::uppercase) else "$remark, $text"

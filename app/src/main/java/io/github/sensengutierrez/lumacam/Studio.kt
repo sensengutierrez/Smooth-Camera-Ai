@@ -154,7 +154,7 @@ object Studio {
                 if (y > 0) go(i - w)
                 if (y < h - 1) go(i + w)
             }
-            if (end > n / 2500 && open > kotlin.math.sqrt(end.toFloat()) * 0.7f && step < open * 0.16f) for (k in 0 until end) out[stack[k]] = 0f
+            if (end > n / 2500 && end < n / 45 && open > kotlin.math.sqrt(end.toFloat()) * 0.7f && step < open * 0.16f) for (k in 0 until end) out[stack[k]] = 0f
         }
         return Plane(w, h, out).blur(1)
     }
@@ -274,7 +274,44 @@ object Studio {
         return out
     }
 
-    /** Puts the subject in front of [colour], with a soft shadow so that it does not float. */
+    /**
+     * Small gaps inside the subject that the AI left open (a clear lid, a tape roll, a gap in a ribbon) are taken as part
+     * of it: a hole in a product looks far worse than a little of the real background showing through it.
+     */
+    fun fillHoles(mask: Plane, most: Float = 0.015f): Plane {
+        val w = mask.w
+        val h = mask.h
+        val n = w * h
+        val out = mask.v.clone()
+        val seen = BooleanArray(n)
+        val stack = IntArray(n)
+        for (s in 0 until n) {
+            if (seen[s] || mask.v[s] >= 0.5f) continue
+            var end = 0
+            var at = 0
+            var open = false
+            stack[end++] = s
+            seen[s] = true
+            while (at < end) {
+                val i = stack[at++]
+                val x = i % w
+                val y = i / w
+                if (x == 0 || y == 0 || x == w - 1 || y == h - 1) open = true
+                for (j in intArrayOf(if (x > 0) i - 1 else -1, if (x < w - 1) i + 1 else -1, if (y > 0) i - w else -1, if (y < h - 1) i + w else -1)) {
+                    if (j < 0 || seen[j] || mask.v[j] >= 0.5f) continue
+                    seen[j] = true
+                    stack[end++] = j
+                }
+            }
+            if (!open && end < n * most) for (k in 0 until end) out[stack[k]] = 1f
+        }
+        return Plane(w, h, out)
+    }
+
+    /**
+     * Puts the subject in front of [colour] as in a studio: the backdrop is lit a little brighter behind the subject and
+     * falls off softly to the corners, and the subject casts a shadow on the ground under it only, not a halo all round.
+     */
     fun place(img: Pix, cut: Portrait.Cut, colour: Int) {
         val low = Bands.shrink(img, 900)
         val lw = low.w
@@ -289,24 +326,53 @@ object Studio {
             p.blur(r)
             for (i in p.v.indices) p.v[i] /= sure.v[i]
         }
-        val near = Plane(lw, lh, alpha.v.clone()).blur(maxOf(1, lw / 70))
-        val wide = Plane(lw, lh, alpha.v.clone()).blur(maxOf(1, lw / 22))
+        // Where the subject stands: its lowest rows, column by column.
+        var top = lh
+        var bottom = -1
+        var left = lw
+        var right = -1
+        for (i in alpha.v.indices) if (alpha.v[i] > 0.5f) {
+            top = minOf(top, i / lw)
+            bottom = maxOf(bottom, i / lw)
+            left = minOf(left, i % lw)
+            right = maxOf(right, i % lw)
+        }
+        val foot = FloatArray(lw * lh)
+        if (bottom >= 0) {
+            val tall = (bottom - top + 1).toFloat()
+            for (x in 0 until lw) {
+                var low0 = -1
+                for (y in bottom downTo maxOf(top, bottom - (tall * 0.25f).toInt())) if (alpha.v[y * lw + x] > 0.5f) { low0 = y; break }
+                if (low0 < 0) continue
+                // A dark line where it touches the ground and a soft fall-off in front of it.
+                for (y in low0 until minOf(lh, low0 + (tall * 0.12f).toInt() + 2)) {
+                    val d = (y - low0) / (tall * 0.12f + 1)
+                    foot[y * lw + x] = maxOf(foot[y * lw + x], (1 - d) * (1 - d))
+                }
+            }
+        }
+        val touch = Plane(lw, lh, foot.clone()).blur(maxOf(1, lw / 260))
+        val soft = Plane(lw, lh, foot).blur(maxOf(1, lw / 40))
+        val cx = if (right >= 0) (left + right) / 2f / lw else 0.5f
+        val cy = if (bottom >= 0) (top + bottom) / 2f / lh else 0.5f
         val w = img.w
         val h = img.h
-        val drop = h / 55
         each(img) { p, x, y ->
             val a = cut.at(x, y, w, h, p)
             if (a >= 0.998f) return@each p
-            val shade = 1 - 0.20f * near.at(x, maxOf(0, y - drop / 2), w, h) - 0.20f * wide.at(x, maxOf(0, y - drop), w, h) -
-                0.035f * smooth(0.35f, 1f, y / h.toFloat())
+            // Light: brightest a little above the subject's middle, softly darker towards the corners.
+            val dx = x / w.toFloat() - cx
+            val dy = y / h.toFloat() - (cy - 0.08f)
+            val light = 1.05f - 0.08f * kotlin.math.min(1f, (dx * dx * 1.4f + dy * dy) * 1.6f)
+            val shade = light * (1 - 0.30f * touch.at(x, y, w, h) - 0.18f * soft.at(x, y, w, h))
             val rim = 1 - smooth(0.85f, 1f, a)
             // A little noise, or the soft shading would show as lines between one step of brightness and the next.
             var z = x * 374761393 + y * 668265263
             z = (z xor (z ushr 13)) * 1274126177
-            val grain = ((z xor (z ushr 16)) and 1023) / 1023f - 0.5f
+            val grain = (((z xor (z ushr 16)) and 1023) / 1023f - 0.5f) * 1.6f
             fun mix(s: Int, c: Int): Float {
                 val v = (p ushr s and 255).toFloat()
-                return (v + (own[c].at(x, y, w, h) - v) * rim) * a + (colour ushr s and 255) * shade * (1 - a) + grain * (1 - a)
+                return (v + (own[c].at(x, y, w, h) - v) * rim) * a + ((colour ushr s and 255) * shade + grain) * (1 - a)
             }
             rgb(mix(16, 0), mix(8, 1), mix(0, 2))
         }
