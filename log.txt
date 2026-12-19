@@ -1,0 +1,179 @@
+12-19 16:34:54.979  1649  1649 I MediaProvider: Invalidating LocalCallingIdentity cache for package io.github.sensengutierrez.lumacam. Reason: package android.intent.action.PACKAGE_ADDED
+12-19 16:34:57.029   496   536 I ActivityManager: Start proc 3403:io.github.sensengutierrez.lumacam/u0a167 for top-activity {io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-19 16:35:00.140  3403  3403 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@2b1f1a9)
+12-19 16:35:00.613  3403  3445 I LutProcessor: output for 1: 480x640
+12-19 16:35:04.587   426  3411 I iorapd  : Perfetto TraceBuffer saved to file: /data/misc/iorapd/io.github.sensengutierrez.lumacam/1/io.github.sensengutierrez.lumacam.MainActivity/raw_traces/1797698104582922359.perfetto_trace.pb
+12-19 16:35:05.359   496   534 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.sensengutierrez.lumacam/1/io.github.sensengutierrez.lumacam.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-19 16:35:12.319   496   536 I ActivityManager: Start proc 4128:io.github.sensengutierrez.lumacam/u0a167 for pre-top-activity {io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-19 16:35:14.746   496   534 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.sensengutierrez.lumacam/1/io.github.sensengutierrez.lumacam.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-19 16:35:14.965  4128  4128 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@929decf)
+12-19 16:35:15.201  4128  4184 I LutProcessor: output for 1: 480x640
+12-19 16:35:30.669  4128  5055 W GooglePlayServicesUtil: Google Play services out of date for io.github.sensengutierrez.lumacam.  Requires 203400000 but found 201817023
+12-19 16:35:56.424  5469  5469 W dex2oat32: Verification of void io.github.sensengutierrez.lumacam.AddActivity.cutOut$lambda$18(io.github.sensengutierrez.lumacam.AddActivity, android.net.Uri, boolean, boolean) took 109.167ms (980.15 bytecodes/s) (2600B approximate peak alloc)
+12-19 16:35:56.580  5469  5469 W dex2oat32: Verification of androidx.camera.core.impl.CameraFactory io.github.sensengutierrez.lumacam.HiddenLens$$ExternalSyntheticLambda0.newInstance(android.content.Context, androidx.camera.core.impl.CameraThreadConfig, androidx.camera.core.CameraSelector, long, androidx.camera.core.CameraXConfig, androidx.camera.core.internal.StreamSpecsCalculator) took 107.350ms (176.99 bytecodes/s) (1336B approximate peak alloc)
+12-19 16:35:56.732  5469  5469 W dex2oat32: Verification of java.lang.Float io.github.sensengutierrez.lumacam.Level.lines(io.github.sensengutierrez.lumacam.ArrayPix) took 142.834ms (5915.94 bytecodes/s) (12184B approximate peak alloc)
+12-19 16:35:56.945  5469  5469 W dex2oat32: Verification of boolean io.github.sensengutierrez.lumacam.MainActivity$$ExternalSyntheticLambda11.onTouch(android.view.View, android.view.MotionEvent) took 163.276ms (55.12 bytecodes/s) (1032B approximate peak alloc)
+12-19 16:36:05.856  4128  4128 I LumaCam : voice: English
+12-19 16:36:05.857  4128  4128 I LumaCam : voice says: Good! Press the button
+12-19 16:36:16.930   362  1240 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:16a00000015,api:0,p:-1,c:362) disconnect: not connected (req=1)
+12-19 16:36:17.021  4128  4128 I LumaCam : voice: English
+12-19 16:36:17.023  4128  4128 I LumaCam : voice says: Hold the phone up high, look down at it, and press the button.
+12-19 16:36:35.397  4128  4128 I LumaCam : voice says: 3
+12-19 16:36:36.658  4128  4128 I LumaCam : voice says: 2
+12-19 16:36:37.663  4128  4128 I LumaCam : voice says: 1
+12-19 16:36:39.657  4128  4128 I LumaCam : voice says: Got it!
+12-19 16:36:48.281  4128  4128 I LumaCam : voice says: Now the world. Hold the phone upright.
+12-19 16:36:48.716  4128  4128 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@929decf)
+12-19 16:36:49.295  4128  4184 I LutProcessor: output for 1: 480x640
+12-19 16:36:49.396  4128  4128 I LumaCam : voice says: Walk slowly around the phone. Keep the phone in one place.
+12-19 16:36:55.130  4128  4128 I LumaCam : voice says: Turn slowly to the right
+12-19 16:37:06.205  4128  4128 I LumaCam : voice says: Halfway there. Keep going.
+12-19 16:37:06.467  4128  4128 W tierrez.lumaca: Verification of void io.github.sensengutierrez.lumacam.Stamp.draw(android.graphics.Bitmap) took 105.112ms (9190.20 bytecodes/s) (23080B approximate peak alloc)
+12-19 16:37:06.472  4128  4128 I LumaCam : voice says: Building your world.
+12-19 16:37:08.534  4128  4185 I LumaCam : world: 37 frames, covered 0.6255556
+12-19 16:37:12.791  6417  6417 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:37:14.518  6417  6417 D AndroidRuntime: Shutting down VM
+12-19 16:37:18.745  1649  4263 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798303038-IMG_20261219_163708_535_tunnel.jpg
+12-19 16:37:18.795  1649  4263 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798303038-IMG_20261219_163708_535_tunnel.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163708_535_tunnel.jpg
+12-19 16:37:19.385  6440  6440 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:37:19.399  6440  6440 I AndroidRuntime: Using default boot image
+12-19 16:37:19.399  6440  6440 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:37:19.765  6440  6440 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:37:21.637  6440  6440 D AndroidRuntime: Shutting down VM
+12-19 16:37:26.349  6461  6461 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:37:26.383  6461  6461 I AndroidRuntime: Using default boot image
+12-19 16:37:26.383  6461  6461 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:37:26.578  6461  6461 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:37:27.075  1649  3841 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798303047-IMG_20261219_163708_535_planet_me.jpg
+12-19 16:37:27.166  1649  3841 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798303047-IMG_20261219_163708_535_planet_me.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163708_535_planet_me.jpg
+12-19 16:37:27.362  4128  4128 I LumaCam : voice says: Done! This is you in your world.
+12-19 16:37:28.710  6461  6461 D AndroidRuntime: Shutting down VM
+12-19 16:37:29.825  4128  4128 I LumaCam : voice says: Good! Press the button
+12-19 16:37:29.900  1649  3841 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163708_535_planet_me.jpg
+12-19 16:37:30.013   362   362 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.ViewerActivity#0] No local sync point found
+12-19 16:37:30.307   362  1240 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:16a00000018,api:0,p:-1,c:362) dequeueBuffer: BufferQueue has no connected producer
+12-19 16:37:30.331   362  1240 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:16a00000018,api:0,p:-1,c:362) disconnect: not connected (req=1)
+12-19 16:37:33.395  6502  6502 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:37:33.396  6502  6502 I AndroidRuntime: Using default boot image
+12-19 16:37:33.396  6502  6502 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:37:33.439  6502  6502 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:37:34.452  6502  6502 D AndroidRuntime: Shutting down VM
+12-19 16:37:37.304  1649  3840 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163708_535_tunnel.jpg
+12-19 16:37:37.304  1649  4263 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163708_535_planet_me.jpg
+12-19 16:37:37.315  1649  3840 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163708_535_tunnel.jpg
+12-19 16:37:37.315  1649  4263 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163708_535_planet_me.jpg
+12-19 16:37:37.318  1649  3840 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163708_535_tunnel.jpg
+12-19 16:37:37.318  1649  4263 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163708_535_planet_me.jpg
+12-19 16:37:38.224  6534  6534 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:37:38.225  6534  6534 I AndroidRuntime: Using default boot image
+12-19 16:37:38.225  6534  6534 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:37:38.267  6534  6534 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:37:39.287  6534  6534 D AndroidRuntime: Shutting down VM
+12-19 16:37:39.762  6551  6551 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:37:39.763  6551  6551 I AndroidRuntime: Using default boot image
+12-19 16:37:39.763  6551  6551 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:37:39.807  6551  6551 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 16:37:39.811  6551  6551 D AndroidRuntime: Shutting down VM
+12-19 16:38:02.088  1649  3839 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_163708_535_world.mp4
+12-19 16:38:02.157  1649  3839 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_163708_535_world.mp4
+12-19 16:38:12.244  1649  1682 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_163708_535_world.mp4
+12-19 16:38:12.306  1649  1682 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_163708_535_world.mp4
+12-19 16:38:12.425  1649  1682 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_163708_535_world.mp4
+12-19 16:38:12.473  1649  1682 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_163708_535_world.mp4
+12-19 16:38:12.496  1649  1682 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_163708_535_world.mp4
+12-19 16:38:14.803  7673  7673 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:38:14.818  7673  7673 I AndroidRuntime: Using default boot image
+12-19 16:38:14.818  7673  7673 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:38:14.904  7673  7673 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 16:38:14.981  7673  7673 D AndroidRuntime: Shutting down VM
+12-19 16:38:15.233  4128  4128 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@929decf)
+12-19 16:38:15.567  4128  4128 I LumaCam : voice says: Good! Press the button
+12-19 16:38:15.959  4128  4184 I LutProcessor: output for 1: 480x640
+12-19 16:38:19.108   496   536 I ActivityManager: Start proc 7725:io.github.sensengutierrez.lumacam/u0a167 for pre-top-activity {io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-19 16:38:20.374   496   534 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.sensengutierrez.lumacam/1/io.github.sensengutierrez.lumacam.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-19 16:38:20.411  7725  7725 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@30eff65)
+12-19 16:38:21.690  7725  7754 I LutProcessor: output for 1: 480x640
+12-19 16:38:30.439  7783  7783 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:38:30.442  7783  7783 I AndroidRuntime: Using default boot image
+12-19 16:38:30.442  7783  7783 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:38:30.675  7783  7783 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:38:32.694  7783  7783 D AndroidRuntime: Shutting down VM
+12-19 16:38:33.482  7800  7800 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:38:33.499  7800  7800 I AndroidRuntime: Using default boot image
+12-19 16:38:33.499  7800  7800 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:38:33.719  7800  7800 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 16:38:33.730  7800  7800 D AndroidRuntime: Shutting down VM
+12-19 16:38:38.780  7822  7822 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:38:38.806  7822  7822 I AndroidRuntime: Using default boot image
+12-19 16:38:38.806  7822  7822 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:38:38.946  7822  7822 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:38:40.816  7822  7822 D AndroidRuntime: Shutting down VM
+12-19 16:38:42.607  7839  7839 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:38:42.633  7839  7839 I AndroidRuntime: Using default boot image
+12-19 16:38:42.633  7839  7839 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:38:42.941  7839  7839 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:38:44.806  7839  7839 D AndroidRuntime: Shutting down VM
+12-19 16:38:46.641  7858  7858 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:38:46.664  7858  7858 I AndroidRuntime: Using default boot image
+12-19 16:38:46.664  7858  7858 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:38:46.762  7858  7858 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:38:48.890  7858  7858 D AndroidRuntime: Shutting down VM
+12-19 16:38:50.528  7876  7876 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:38:50.556  7876  7876 I AndroidRuntime: Using default boot image
+12-19 16:38:50.557  7876  7876 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:38:50.711  7876  7876 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:38:52.964  7876  7876 D AndroidRuntime: Shutting down VM
+12-19 16:38:54.716  7893  7893 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:38:54.728  7893  7893 I AndroidRuntime: Using default boot image
+12-19 16:38:54.728  7893  7893 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:38:54.935  7893  7893 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:38:56.942  7893  7893 D AndroidRuntime: Shutting down VM
+12-19 16:38:58.606  7912  7912 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:38:58.651  7912  7912 I AndroidRuntime: Using default boot image
+12-19 16:38:58.651  7912  7912 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:38:58.829  7912  7912 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:00.934  7912  7912 D AndroidRuntime: Shutting down VM
+12-19 16:39:03.794  7935  7935 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:03.810  7935  7935 I AndroidRuntime: Using default boot image
+12-19 16:39:03.810  7935  7935 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:03.941  7935  7935 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:06.001  7935  7935 D AndroidRuntime: Shutting down VM
+12-19 16:39:06.579  7954  7954 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:06.592  7954  7954 I AndroidRuntime: Using default boot image
+12-19 16:39:06.592  7954  7954 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:06.676  7954  7954 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 16:39:06.682  7954  7954 D AndroidRuntime: Shutting down VM
+12-19 16:39:09.305  7969  7969 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:09.354  7969  7969 I AndroidRuntime: Using default boot image
+12-19 16:39:09.354  7969  7969 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:09.528  7969  7969 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:10.857  7969  7969 D AndroidRuntime: Shutting down VM
+12-19 16:39:11.490  7986  7986 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:11.517  7986  7986 I AndroidRuntime: Using default boot image
+12-19 16:39:11.517  7986  7986 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:11.643  7986  7986 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 16:39:11.662  7986  7986 D AndroidRuntime: Shutting down VM
+12-19 16:39:15.283  8006  8006 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:15.310  8006  8006 I AndroidRuntime: Using default boot image
+12-19 16:39:15.310  8006  8006 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:15.430  8006  8006 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:17.216  8006  8006 D AndroidRuntime: Shutting down VM
+12-19 16:39:17.911  8025  8025 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:17.946  8025  8025 I AndroidRuntime: Using default boot image
+12-19 16:39:17.946  8025  8025 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:18.054  8025  8025 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 16:39:18.061  8025  8025 D AndroidRuntime: Shutting down VM
+12-19 16:39:20.657  8038  8038 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:20.680  8038  8038 I AndroidRuntime: Using default boot image
+12-19 16:39:20.680  8038  8038 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:20.831  8038  8038 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:22.140  8038  8038 D AndroidRuntime: Shutting down VM
+12-19 16:39:22.729  8055  8055 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:22.754  8055  8055 I AndroidRuntime: Using default boot image
+12-19 16:39:22.754  8055  8055 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:22.863  8055  8055 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 16:39:22.867  8055  8055 D AndroidRuntime: Shutting down VM
+12-19 16:39:26.710  1649  7747 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798303166-IMG_20261219_163923_224.jpg
+12-19 16:39:26.718  1649  7747 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798303166-IMG_20261219_163923_224.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163923_224.jpg
+12-19 16:39:37.000  1649  3840 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163923_224.jpg
+12-19 16:39:37.017  1649  3840 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163923_224.jpg
