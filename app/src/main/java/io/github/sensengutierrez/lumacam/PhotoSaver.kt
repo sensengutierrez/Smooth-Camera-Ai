@@ -62,6 +62,9 @@ class Recipe(
     /** Grain, glow around lights, darker corners and crisper detail, like a film camera. */
     val film: Film.Level? = null,
 ) {
+    /** Several equal shots to add together (the 0.5x lens in dim light). */
+    var stack = false
+
     val plain get() = !align && !white && backdrop == null && (stamp == null || (!stamp.visible && stamp.codes.isEmpty())) && (lut == null || lutStrength <= 0f) && !enhance && blur == null && phoneStyle == null && !night && lens == null && fx == Fx.NONE && stretch <= 1.001f && art == Art.NONE && film == null
 }
 
@@ -102,7 +105,7 @@ object PhotoSaver {
             val exif = ExifInterface(main.file)
             val keep = KEEP_TAGS.mapNotNull { tag -> exif.getAttribute(tag)?.let { tag to it } }
             val img = decode(main.file)
-            if (recipe.night) {
+            if (recipe.night || recipe.stack) {
                 // One at a time: five full-size pictures would not fit in memory together.
                 var count = 1
                 for (shot in shots) {

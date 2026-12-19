@@ -17,9 +17,10 @@ object Crisp {
         val sw = small.w
         val sh = small.h
         val y = FloatArray(sw * sh) { luma(small.px[it]) }
+        val tint = neutral(small, amount)
         val sorted = y.sortedArray()
-        val black = sorted[(sorted.size * 0.004f).toInt()].coerceIn(0f, 0.09f) * amount
-        val white = (1 - (1 - sorted[(sorted.size * 0.997f).toInt().coerceAtMost(sorted.size - 1)]) * amount).coerceIn(0.84f, 1f)
+        val black = sorted[(sorted.size * 0.004f).toInt()].coerceIn(0f, 0.12f) * amount
+        val white = (1 - (1 - sorted[(sorted.size * 0.997f).toInt().coerceAtMost(sorted.size - 1)]) * amount).coerceIn(0.74f, 1f)
         val span = max(0.5f, white - black)
         val big = Plane(sw, sh, y).blur(max(2, min(sw, sh) / 50))
         val clarity = 0.32f * amount
@@ -50,9 +51,9 @@ object Crisp {
                     edge = if (abs(edge) < 0.01f) 0f else edge - 0.01f * Math.signum(edge)
                     val mid = 1 - abs(2 * l - 1)
                     val d = edge * sharp * (0.4f + 0.6f * mid) + (l - big.at(x, yy, w, h)) * clarity * mid
-                    var r = (p ushr 16 and 255) / 255f + d
-                    var g = (p ushr 8 and 255) / 255f + d
-                    var b = (p and 255) / 255f + d
+                    var r = (p ushr 16 and 255) / 255f * tint[0] + d
+                    var g = (p ushr 8 and 255) / 255f * tint[1] + d
+                    var b = (p and 255) / 255f * tint[2] + d
                     r = (r - black) / span
                     g = (g - black) / span
                     b = (b - black) / span
@@ -65,6 +66,36 @@ object Crisp {
             }
             img.write(y0, rows, out)
         }
+    }
+
+    /**
+     * The small camera's white balance often leaves a cast (green, or blue) over everything. Things that are nearly grey
+     * (walls, paper, floors) show it: they are brought back to grey, within limits, so real colours stay.
+     */
+    fun neutral(img: ArrayPix, amount: Float = 1f): FloatArray {
+        var r = 0.0
+        var g = 0.0
+        var b = 0.0
+        var n = 0
+        for (p in img.px) {
+            val pr = (p ushr 16 and 255) / 255f
+            val pg = (p ushr 8 and 255) / 255f
+            val pb = (p and 255) / 255f
+            val l = (pr + pg + pb) / 3
+            if (l < 0.2f || l > 0.97f) continue
+            if ((max(pr, max(pg, pb)) - min(pr, min(pg, pb))) / l > 0.28f) continue
+            r += pr
+            g += pg
+            b += pb
+            n++
+        }
+        if (n < img.px.size / 25) return floatArrayOf(1f, 1f, 1f)
+        val m = (r + g + b) / 3
+        fun gain(c: Double) = (1 + ((m / c).toFloat() - 1) * 0.8f * amount).coerceIn(0.84f, 1.2f)
+        val k = floatArrayOf(gain(r), gain(g), gain(b))
+        // Brightness stays: only the colour is put right.
+        val even = 0.299f * k[0] + 0.587f * k[1] + 0.114f * k[2]
+        return FloatArray(3) { k[it] / even }
     }
 
     private fun luma(p: Int) = (0.299f * (p ushr 16 and 255) + 0.587f * (p ushr 8 and 255) + 0.114f * (p and 255)) / 255f

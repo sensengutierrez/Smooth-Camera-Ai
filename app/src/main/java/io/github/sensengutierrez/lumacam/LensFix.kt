@@ -48,8 +48,8 @@ class LensFix(val red: Float = 1f, val green: Float = 1f, val blue: Float = 1f, 
             val r = main[0] / main[1] / (wide[0] / wide[1])
             val b = main[2] / main[1] / (wide[2] / wide[1])
             if (r !in 0.65f..1.55f || b !in 0.65f..1.55f) return null
-            val cr = r.coerceIn(0.78f, 1.28f)
-            val cb = b.coerceIn(0.78f, 1.28f)
+            val cr = r.coerceIn(0.88f, 1.14f)
+            val cb = b.coerceIn(0.88f, 1.14f)
             val even = 0.3f * cr + 0.59f + 0.11f * cb
             return floatArrayOf(cr / even, 1 / even, cb / even)
         }

@@ -1137,6 +1137,7 @@ class MainActivity : ComponentActivity() {
         } else if (wideHidden && mode == Mode.PHOTO && !flashWanted && plan == null && live == null && lastIso >= 250) {
             // The small 0.5x sensor smears detail in dim light; several shots added together keep it.
             say("Low light · hold still")
+            recipe.stack = true
             burst(WIDE_SHOTS, ArrayList(), recipe)
         } else if (mode == Mode.NIGHT) {
             say("Night · hold still")
