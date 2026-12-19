@@ -72,6 +72,7 @@ class ViewerActivity : ComponentActivity() {
     }
 
     private lateinit var artBtn: TextView
+    private lateinit var filmBtn: TextView
 
     private fun openArt() {
         val item = items.getOrNull(at) ?: return
@@ -141,7 +142,10 @@ class ViewerActivity : ComponentActivity() {
         worldBtn = pill("◍ Make world") { makeWorld() }.apply { highlight(true); visibility = View.GONE }
         addBtn = pill("+ Add me") { addMe() }
         artBtn = pill("✎ Art") { openArt() }
+        filmBtn = pill("▶ World video") { makeFilm() }.apply { highlight(true); visibility = View.GONE }
         for (v in listOf(turnBtn, liveBtn, worldBtn, addBtn, artBtn)) more.addView(v, lp(WRAP, dp(44), margin = dp(3)))
+        // The film gets the row with Edit and Enhance, where there is room.
+        tools.addView(filmBtn, lp(WRAP, dp(44), margin = dp(3)))
         root.addView(more, lp(MATCH, WRAP).apply { topMargin = dp(6) })
         root.addView(tools, lp(MATCH, WRAP))
         for (v in listOf(newer, pill("Share") { share() }, pill("Delete") { confirmDelete() }, older)) {
@@ -194,6 +198,7 @@ class ViewerActivity : ComponentActivity() {
         addBtn.visibility = enhance.visibility
         artBtn.visibility = enhance.visibility
         worldBtn.visibility = if (items[index].name.endsWith("_panorama.jpg")) View.VISIBLE else View.GONE
+        filmBtn.visibility = if (!items[index].video && WorldVideo.has(this, items[index].name)) View.VISIBLE else View.GONE
         at = index
         val item = items[index]
         normal = null
@@ -246,6 +251,40 @@ class ViewerActivity : ComponentActivity() {
                 if (problem != null) toast(problem) else {
                     toast("Rotated and saved")
                     show(at)
+                }
+            }
+        }
+    }
+
+    /** A film like a 360 camera's, from the world behind this planet or tunnel. */
+    private fun makeFilm() {
+        val item = items.getOrNull(at) ?: return
+        if (busy) return
+        busy = true
+        filmBtn.text = "Making video…"
+        io.execute {
+            val clip = File(cacheDir, "world_film.mp4")
+            var problem: String? = null
+            val uri = try {
+                if (WorldVideo.make(applicationContext, item.name, clip) { pc -> runOnUiThread { filmBtn.text = "Making video $pc%" } })
+                    PhotoSaver.publishVideo(applicationContext, clip, "VID_${WorldVideo.stampOf(item.name)}_world")
+                else null
+            } catch (e: Throwable) {
+                android.util.Log.e("LumaCam", "world film", e)
+                problem = e.message ?: e.javaClass.simpleName
+                null
+            } finally {
+                clip.delete()
+            }
+            val list = MediaRepo.list(this)
+            runOnUiThread {
+                busy = false
+                if (isDestroyed) return@runOnUiThread
+                filmBtn.text = "▶ World video"
+                if (uri == null) toast("Could not make the video" + (problem?.let { ": $it" } ?: "")) else {
+                    toast("World video saved")
+                    items = list
+                    show(list.indexOfFirst { it.uri == uri }.coerceAtLeast(0))
                 }
             }
         }
@@ -411,6 +450,7 @@ class ViewerActivity : ComponentActivity() {
                 addBtn.visibility = View.GONE
                 artBtn.visibility = View.GONE
                 worldBtn.visibility = View.GONE
+                filmBtn.visibility = View.GONE
                 compareNormal.visibility = View.GONE
                 browse.visibility = View.GONE
                 review.visibility = View.VISIBLE
@@ -451,6 +491,7 @@ class ViewerActivity : ComponentActivity() {
         addBtn.visibility = View.VISIBLE
         artBtn.visibility = View.VISIBLE
         if (items.getOrNull(at)?.name?.endsWith("_panorama.jpg") == true) worldBtn.visibility = View.VISIBLE
+        items.getOrNull(at)?.let { if (!it.video && WorldVideo.has(this, it.name)) filmBtn.visibility = View.VISIBLE }
         if (normal != null) compareNormal.visibility = View.VISIBLE
         browse.visibility = View.VISIBLE
         review.visibility = View.GONE

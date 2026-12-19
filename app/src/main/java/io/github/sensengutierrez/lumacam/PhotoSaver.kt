@@ -197,6 +197,8 @@ object PhotoSaver {
         raw.setPixels(sphere.px, 0, sphere.w, 0, 0, sphere.w, sphere.h)
         val (done, _) = develop(raw, recipe)
         done.getPixels(sphere.px, 0, sphere.w, 0, 0, sphere.w, sphere.h)
+        // The whole world is kept for a film made from it later.
+        try { WorldVideo.keep(context, stamp, sphere, front) } catch (e: Exception) { android.util.Log.w("LumaCam", "keep world", e) }
         val file = File(context.cacheDir, "world.jpg")
         fun keep(b: Bitmap, name: String): Uri {
             finish(b, recipe)

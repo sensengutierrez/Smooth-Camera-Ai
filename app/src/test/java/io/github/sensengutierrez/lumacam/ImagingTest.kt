@@ -804,4 +804,26 @@ class ImagingTest {
         val b = img.px[150 * 300 + 60] and 255
         assertTrue(kotlin.math.abs(a - b) <= 2)
     }
+
+    @Test fun worldFilmStartsAndEndsLikeThePhotos() {
+        // A world with a different colour in every direction.
+        val pano = ArrayPix(720, 360, IntArray(720 * 360) { val x = it % 720; val y = it / 720; rgb(x * 255f / 720, y * 255f / 360, ((x / 30 + y / 30) % 2) * 255f) })
+        for ((t, tunnel) in listOf(0f to false, WorldMovie.SECONDS to true)) {
+            val film = ArrayPix(160, 200)
+            WorldMovie.draw(pano, WorldMovie.shot(t, 1.2f), film)
+            val photo = ArrayPix(160, 200)
+            // The film's yaw at the end has gone round 400 degrees.
+            Sweep.roll(pano, photo, 1.2f + if (tunnel) Math.toRadians(400.0).toFloat() else 0f, tunnel)
+            var off = 0L
+            var n = 0
+            for (i in film.px.indices) {
+                val x = i % 160 - 80
+                val y = i / 160 - 100
+                if (x * x + y * y > 70 * 70) continue
+                off += kotlin.math.abs((film.px[i] ushr 16 and 255) - (photo.px[i] ushr 16 and 255)) + kotlin.math.abs((film.px[i] ushr 8 and 255) - (photo.px[i] ushr 8 and 255))
+                n++
+            }
+            assertTrue("t=$t off ${off / n}", off / n < 12)
+        }
+    }
 }
