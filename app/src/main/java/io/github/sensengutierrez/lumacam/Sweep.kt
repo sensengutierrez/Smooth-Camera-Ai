@@ -21,6 +21,8 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
     private val px = IntArray(w * h)
     private val weight = FloatArray(w * h)
     private val done = BooleanArray(w)
+    /** How much of a sky or ground picture shows where it fades out near its own edges; 0 where it does not reach. */
+    private var capAlpha: ByteArray? = null
     /** How far the pictures sit from where the sensors put them; grows in the course of a turn. */
     @Volatile var fixAz = 0f
         private set
@@ -196,8 +198,27 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
                 val far = smooth(0f, 0.75f, beyond.toFloat() / span)
                 fun light(c: Int) = (q ushr (16 - 8 * c) and 255) * (side[c] + (gain[c] - side[c]) * far)
                 val lit = rgb(light(0), light(1), light(2))
-                px[i] = if (beyond > 0) lit else mix(px[i], lit, k)
-                weight[i] = maxOf(weight[i], 1e-3f)
+                if (beyond <= 0) {
+                    px[i] = mix(px[i], lit, k)
+                    weight[i] = maxOf(weight[i], 1e-3f)
+                    continue
+                }
+                // The picture's own edges fade out over a wide band, so it does not sit in the world like a box.
+                val soft = smooth(0f, 0.3f, minOf(minOf(out[1], 1 - out[1]), minOf(out[0], 1 - out[0])) - 0.005f)
+                if (weight[i] > 0f) {
+                    px[i] = mix(px[i], lit, soft)
+                } else if (soft >= 0.996f) {
+                    px[i] = lit
+                    weight[i] = 1e-3f
+                } else if (soft > 0f) {
+                    val a = capAlpha ?: ByteArray(w * h).also { capAlpha = it }
+                    val had = a[i].toInt() and 255
+                    val mine = (soft * 255).toInt()
+                    if (mine > had) {
+                        px[i] = if (had == 0) lit else mix(px[i], lit, soft)
+                        a[i] = mine.toByte()
+                    }
+                }
             }
         }
     }
@@ -283,14 +304,23 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
     /** The whole sphere. What the camera never saw (straight up and down) is filled with calm colour. */
     fun finish(): ArrayPix {
         val seen = BooleanArray(w * h) { weight[it] > 0f }
+        // The faded edges of the sky and ground pictures go over what fills the gap, once that is there.
+        val a = capAlpha
+        val soft = if (a == null) IntArray(0) else (0 until w * h).filter { !seen[it] && a[it].toInt() != 0 }.toIntArray()
+        val colours = IntArray(soft.size) { px[soft[it]] }
         borrow(seen)
         bridge(seen)
         fill(seen, fromTop = true)
         fill(seen, fromTop = false)
+        if (a != null) for (k in soft.indices) px[soft[k]] = mix(px[soft[k]], colours[k], (a[soft[k]].toInt() and 255) / 255f)
         return ArrayPix(w, h, px)
     }
 
-    /** Closes the strip that can stay open between the circle and a picture of the sky or ground. */
+    /**
+     * Closes the strip that can stay open between the circle and a picture of the sky or ground. Nothing was seen there,
+     * so it gets a gentle blend of the colours on either side, smoothed across neighbouring columns: a blend of each
+     * column on its own makes streaks.
+     */
     private fun bridge(seen: BooleanArray) {
         fun near(x: Int, y: Int, step: Int): Int {
             var r = 0
@@ -308,20 +338,65 @@ class Sweep(private val tanX: Float, private val tanY: Float, val w: Int = 3600,
             }
             return if (n == 0) px[(y + step).coerceIn(0, h - 1) * w + x] else rgb(r / n.toFloat(), g / n.toFloat(), b / n.toFloat())
         }
-        val added = ArrayList<Int>()
+        // One gap per column above the horizon and one below: [0] top, [1] bottom. from..to are the rows not seen.
+        val from = Array(2) { IntArray(w) { -1 } }
+        val to = Array(2) { IntArray(w) }
+        val ends = Array(2) { Array(2) { Array(3) { FloatArray(w) } } }
         for (x in 0 until w) {
             var y = 0
             while (y < h && !seen[y * w + x]) y++
             while (y < h) {
                 while (y < h && seen[y * w + x]) y++
-                val from = y
+                val start = y
                 while (y < h && !seen[y * w + x]) y++
                 if (y >= h) break
-                val a = near(x, from, -1)
+                val side = if ((start + y) / 2 < h / 2) 0 else 1
+                if (from[side][x] >= 0 && to[side][x] - from[side][x] >= y - start) continue
+                from[side][x] = start
+                to[side][x] = y - 1
+                val a = near(x, start, -1)
                 val b = near(x, y - 1, 1)
-                for (k in from until y) {
-                    px[k * w + x] = mix(a, b, smooth(0f, 1f, (k - from + 1f) / (y - from + 1f)))
-                    added += k * w + x
+                for (c in 0..2) {
+                    ends[side][0][c][x] = (a ushr (16 - 8 * c) and 255).toFloat()
+                    ends[side][1][c][x] = (b ushr (16 - 8 * c) and 255).toFloat()
+                }
+            }
+        }
+        val reach = maxOf(4, w / 30)
+        // Each side's own colour shows only in the first few degrees of the gap.
+        val own = h / 180f * 2.5f
+        val added = ArrayList<Int>()
+        for (side in 0..1) {
+            val has = BooleanArray(w) { from[side][it] >= 0 }
+            if (has.none { it }) continue
+            // The ends, averaged over the columns around that have a gap too.
+            val calm = Array(2) { e -> Array(3) { c ->
+                val v = ends[side][e][c]
+                val sum = DoubleArray(3 * w + 1)
+                val many = IntArray(3 * w + 1)
+                for (i in 0 until 3 * w) {
+                    sum[i + 1] = sum[i] + if (has[i % w]) v[i % w] else 0f
+                    many[i + 1] = many[i] + if (has[i % w]) 1 else 0
+                }
+                FloatArray(w) { x ->
+                    val n = many[x + w + reach + 1] - many[x + w - reach]
+                    if (n == 0) v[x] else ((sum[x + w + reach + 1] - sum[x + w - reach]) / n).toFloat()
+                }
+            } }
+            for (x in 0 until w) if (has[x]) {
+                val y0 = from[side][x]
+                val y1 = to[side][x]
+                for (y in y0..y1) {
+                    val t = smooth(0f, 1f, (y - y0 + 1f) / (y1 - y0 + 2f))
+                    // Close to either side its own colour shows a little, so the blend starts without a step.
+                    val nearA = kotlin.math.exp(-(y - y0) / own)
+                    val nearB = kotlin.math.exp(-(y1 - y) / own)
+                    fun v(c: Int): Float {
+                        val base = calm[0][c][x] + (calm[1][c][x] - calm[0][c][x]) * t
+                        return base + (ends[side][0][c][x] - calm[0][c][x]) * nearA + (ends[side][1][c][x] - calm[1][c][x]) * nearB
+                    }
+                    px[y * w + x] = rgb(v(0), v(1), v(2))
+                    added += y * w + x
                 }
             }
         }

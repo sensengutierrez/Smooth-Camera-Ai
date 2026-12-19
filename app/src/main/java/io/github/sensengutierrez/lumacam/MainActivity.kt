@@ -32,6 +32,7 @@ import android.view.Surface
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ScrollView
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -323,7 +324,7 @@ class MainActivity : ComponentActivity() {
         info.removeCallbacks(readout)
         info.removeCallbacks(lensWatch)
         lensMoves.stop()
-        lastLook = null
+        lastLooks.fill(null)
         cancelCountdown()
         recording?.stop()
         if (lapsing) processor.stopLapse()
@@ -768,20 +769,22 @@ class MainActivity : ComponentActivity() {
 
     private class Look(val wide: Boolean, val shape: Float, val rgb: FloatArray, val turned: FloatArray?, val at: Long)
 
-    private var lastLook: Look? = null
+    /** The latest look through each lens: [0] main, [1] ultrawide. */
+    private val lastLooks = arrayOfNulls<Look>(2)
     private val lensMoves by lazy { Attitude(this) }
 
     /**
-     * Learns how the ultrawide's colours differ from the main lens: when the person changes between the two and holds the
-     * phone still, both have just seen the same view.
+     * Learns how the ultrawide's colours differ from the main lens: right after the person changes between the two, both
+     * have seen nearly the same view. Every look in the first seconds after a change refines it, so the camera's own
+     * white balance has time to settle, and the newest light counts most.
      */
     private val lensWatch = object : Runnable {
         override fun run() {
-            info.postDelayed(this, 700)
+            info.postDelayed(this, 500)
             val wide = wideLens() ?: return
             val onWide = lensId == wide.id
             if (camera == null || rolling || saving || world != null || mode == Mode.SLOW || mode == Mode.MACRO) return
-            if (wide.id !in HiddenLens.ids || (!onWide && lensId != null) || zoomNow > 1.03f || framesSeen < 30) return
+            if (wide.id !in HiddenLens.ids || (!onWide && lensId != null) || zoomNow > 1.03f || framesSeen < 12) return
             lensMoves.start()
             val s = boundShape
             processor.measure(if (onWide) wide.ratio else 1f) { rgb ->
@@ -793,16 +796,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun compare(look: Look) {
-        val before = lastLook
-        lastLook = look
-        if (before == null || before.wide == look.wide || before.shape != look.shape || look.at - before.at > 6_000_000_000L) return
-        val a = before.turned
+        val other = lastLooks[if (look.wide) 0 else 1]
+        // The other lens's look is kept only from before the change, so it may be up to a few seconds old.
+        if (other == null || look.at - other.at > 5_000_000_000L || other.shape != look.shape) {
+            lastLooks[if (look.wide) 1 else 0] = look
+            return
+        }
+        // Keep only the earlier lens's look; this one is replaced each time until the change is long past.
+        lastLooks[if (look.wide) 1 else 0] = look
+        val a = other.turned
         val b = look.turned
-        if (a == null || b == null || Quat.angle(a, b) > 0.1f) return
-        val fresh = if (look.wide) LensFix.match(before.rgb, look.rgb) else LensFix.match(look.rgb, before.rgb)
+        if (a == null || b == null || Quat.angle(a, b) > 0.3f) return
+        val fresh = if (look.wide) LensFix.match(other.rgb, look.rgb) else LensFix.match(look.rgb, other.rgb)
         if (fresh == null) return
         val old = prefs.lensGain
-        prefs.lensGain = if (old == null) fresh else FloatArray(3) { old[it] * 0.5f + fresh[it] * 0.5f }
+        prefs.lensGain = if (old == null) fresh else FloatArray(3) { old[it] * 0.3f + fresh[it] * 0.7f }
         Log.i(TAG, "lens colours: ${prefs.lensGain?.joinToString()}")
         processor.setLens(lensFix())
     }
@@ -2085,16 +2093,20 @@ class MainActivity : ComponentActivity() {
                 if (!rolling) startActivity(Intent(this, SettingsActivity::class.java))
             },
         )
-        for (part in all.chunked(4)) {
+        // Five across, so every tile (Settings too) fits without being cut off; it scrolls if a screen is still too short.
+        for (part in all.chunked(5)) {
             val line = row()
-            for ((name, res, action) in part) {
-                val tile = Tile(this, res, name, action)
+            for (i in 0 until 5) {
+                val item = part.getOrNull(i)
+                if (item == null) { line.addView(View(this), lp(0, 1, 1f, dp(2))); continue }
+                val (name, res, action) = item
+                val tile = Tile(this, res, name, action, small = true)
                 tiles[name] = tile
-                line.addView(tile, lp(0, WRAP, 1f, dp(3)))
+                line.addView(tile, lp(0, WRAP, 1f, dp(2)))
             }
             box.addView(line)
         }
-        return box
+        return ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(box) }
     }
 
     private fun nextFlash() {

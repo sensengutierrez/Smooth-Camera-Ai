@@ -232,7 +232,7 @@ def chrome_slide(c):
 def street_neg(c):
     """Classic negative: hard contrast, muted colour, teal shade, warm light, olive greens, brick reds."""
     c = hue_shift(c, [(110, 70, -36, .58, .88), (212, 70, -20, .5, 1.02), (5, 35, 8, .8, .92), (45, 30, -6, .8, 1.0)])
-    c = sat(c, .72)
+    c = sat(c, .86)
     c = [filmic(v, .95, .05, .93) for v in c]
     return by_light(c, (-.075, .02, .06), (.006, .0, -.012), (.06, .02, -.05))
 
@@ -240,7 +240,7 @@ def street_neg(c):
 def portrait_400(c):
     """Portrait negative: gentle contrast, creamy highlights, warm skin, soft greens and blues."""
     c = hue_shift(c, [(110, 70, -20, .66, 1.0), (212, 70, -10, .58, 1.05), (20, 35, 3, 1.08, 1.03)])
-    c = sat(c, .9)
+    c = sat(c, 1.0)
     c = [filmic(v, .32, .065, .95, .38) for v in c]
     return by_light(c, (-.015, .018, .025), (.035, .012, -.025), (.045, .03, -.012))
 
@@ -263,7 +263,7 @@ def cine_print(c):
 def cine_flat(c):
     """Flat cinema negative: low contrast, quiet colour, cool shadows, for a calm and expensive look."""
     c = hue_shift(c, [(110, 70, -24, .58, .92), (212, 70, -14, .5, 1.0), (10, 40, 5, .8, .97)])
-    c = sat(c, .62)
+    c = sat(c, .76)
     c = [filmic(v, .18, .085, .9, .4) for v in c]
     return by_light(c, (-.035, .022, .04), (.0, .006, -.004), (.025, .018, -.008))
 
@@ -283,6 +283,21 @@ def night_tungsten(c):
     return by_light(c, (-.05, .01, .06), (.0, .0, .0), (.025, .012, -.01))
 
 
+def vibrance(c, amount):
+    """Richer colour the way a good camera does it: dull colours gain most, strong ones little, brightness stays."""
+    h, s_, v = colorsys.rgb_to_hsv(*[clamp(x) for x in c])
+    s2 = min(1.0, s_ * (1 + amount * (1 - s_) ** 1.5))
+    out = list(colorsys.hsv_to_rgb(h, s2, v))
+    y, want = luma(out), luma(c)
+    return [x * want / y if y > 0.01 else x for x in out]
+
+
+def richer(look, amount):
+    def rich(c):
+        return vibrance(look(c), amount)
+    return rich
+
+
 def keep_skin(look, k=0.8):
     """Faces stay natural: mid-saturated orange keeps a part [k] of its own hue and strength."""
     def guarded(c):
@@ -298,6 +313,10 @@ def keep_skin(look, k=0.8):
 
 for name in ("luma_blue_hd", "luma_smooth", "luma_cinema", "luma_macro", "tokyo_film", "cafe_mood", "forest_matte", "old_town", "street_warm", "cream"):
     globals()[name] = keep_skin(globals()[name])
+# The film looks get the dense, rich colour of a camera's own film modes.
+for name, amount in (("chrome_slide", .55), ("street_neg", .7), ("portrait_400", .6), ("cine_print", .5),
+                     ("cine_flat", .55), ("night_tungsten", .45), ("vivid_slide", .45)):
+    globals()[name] = richer(globals()[name], amount)
 # Film changes skin too, as film does; only the worst is kept away from faces.
 for name in ("chrome_slide", "street_neg", "portrait_400", "cine_print", "cine_flat", "night_tungsten", "vivid_slide"):
     globals()[name] = keep_skin(globals()[name], 0.4)

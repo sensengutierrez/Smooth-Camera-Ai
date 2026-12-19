@@ -87,21 +87,22 @@ fun ImageView.highlight(on: Boolean) {
 }
 
 /** A menu entry: a round glass button with its name and current value underneath. */
-class Tile(context: Context, res: Int, name: String, onClick: () -> Unit) : LinearLayout(context) {
+class Tile(context: Context, res: Int, name: String, onClick: () -> Unit, small: Boolean = false) : LinearLayout(context) {
     private val image = ImageView(context).apply {
         setImageResource(res)
-        val p = context.dp(15)
+        val p = context.dp(if (small) 12 else 15)
         setPadding(p, p, p, p)
     }
-    private val title = context.label(name, 12f)
-    private val value = context.label("", 11f, MUTED)
+    private val title = context.label(name, if (small) 11f else 12f)
+    private val value = context.label("", if (small) 10f else 11f, MUTED)
 
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER
-        setPadding(0, context.dp(5), 0, context.dp(5))
-        addView(image, LayoutParams(context.dp(56), context.dp(56)))
-        addView(title, LayoutParams(WRAP, WRAP).apply { topMargin = context.dp(5) })
+        setPadding(0, context.dp(if (small) 3 else 5), 0, context.dp(if (small) 3 else 5))
+        val size = context.dp(if (small) 46 else 56)
+        addView(image, LayoutParams(size, size))
+        addView(title, LayoutParams(WRAP, WRAP).apply { topMargin = context.dp(if (small) 3 else 5) })
         addView(value, LayoutParams(WRAP, WRAP))
         title.maxLines = 1
         value.maxLines = 1
