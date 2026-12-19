@@ -1,0 +1,34 @@
+Performing Streamed Install
+Success
+
+shot 40_selfie_opened_itself pid=4371
+shot 41_back_for_world pid=4371
+shot 42_started_itself pid=4371
+shot 43_early_press_ignored pid=4371
+shot 44_result pid=4371
+total 1704
+-rwxrwx--- 1 u0_a172 media_rw 862472 2026-12-19 16:37 IMG_20261219_163624_224_planet_me.jpg
+-rwxrwx--- 1 u0_a172 media_rw 871032 2026-12-19 16:36 IMG_20261219_163624_224_tunnel.jpg
+
+shot 45_film_making pid=4371
+film after 20s
+total 12880
+-rwxrwx--- 1 u0_a172 media_rw   862472 2026-12-19 16:37 IMG_20261219_163624_224_planet_me.jpg
+-rwxrwx--- 1 u0_a172 media_rw   871032 2026-12-19 16:36 IMG_20261219_163624_224_tunnel.jpg
+-rwxrwx--- 1 u0_a172 media_rw 11436709 2026-12-19 16:38 VID_20261219_163624_224_world.mp4
+
+shot 46_film_saved pid=4371
+stop test
+shot 50_looks_film pid=7999
+NOT FOUND: Light
+NOT FOUND: Strong
+shot 51_texture_strong pid=7999
+shot 52_menu pid=7999
+film:
+total 13504
+-rwxrwx--- 1 u0_a172 media_rw   862472 2026-12-19 16:37 IMG_20261219_163624_224_planet_me.jpg
+-rwxrwx--- 1 u0_a172 media_rw   871032 2026-12-19 16:36 IMG_20261219_163624_224_tunnel.jpg
+-rwxrwx--- 1 u0_a172 media_rw   632474 2026-12-19 16:39 IMG_20261219_163947_268.jpg
+-rwxrwx--- 1 u0_a172 media_rw 11436709 2026-12-19 16:38 VID_20261219_163624_224_world.mp4
+
+no crash

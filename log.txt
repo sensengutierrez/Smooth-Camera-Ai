@@ -1,0 +1,229 @@
+12-19 16:34:20.997   521   549 I ActivityManager: Start proc 3497:io.github.sensengutierrez.lumacam/u0a192 for next-top-activity {io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-19 16:34:22.502   521  2696 D CoreBackPreview: Window{e8f178d u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@119c697, mPriority=0, mIsAnimationCallback=false}
+12-19 16:34:23.638   521  2696 I WindowManager: finishDrawing of relaunch: Window{e8f178d u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} 1040ms
+12-19 16:34:23.960  1588  1588 I AiAiEcho: AppFetcherImpl onPackageChanged io.github.sensengutierrez.lumacam.
+12-19 16:34:24.664  3497  3497 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@e1c58f7)
+12-19 16:34:24.832  3497  3497 W CameraUseCaseAdapter: Unused effects: [io.github.sensengutierrez.lumacam.LutEffect@e8ff92]
+12-19 16:34:24.853   521  2139 D CoreBackPreview: Window{e8f178d u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}: Setting back callback null
+12-19 16:34:24.869   521  2636 W InputManager-JNI: Input channel object 'e8f178d io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity (client)' was disposed without first being removed with the input manager!
+12-19 16:34:25.236   521   534 D CoreBackPreview: Window{a08131f u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@b8a3621, mPriority=0, mIsAnimationCallback=false}
+12-19 16:34:26.015  3497  3497 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@dd63002)
+12-19 16:34:26.516  3497  3836 I LutProcessor: output for 1: 960x1280
+12-19 16:34:35.796   829   858 V WindowManagerShell: Transition requested: android.os.BinderProxy@ba9abb8 TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=io.github.sensengutierrez.lumacam/.MainActivity } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} numActivities=0 lastActiveTime=40379 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@1e05d91} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-19 16:34:35.885   521   594 I WindowManager: WIN DEATH: Window{a08131f u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-19 16:34:35.886   521   594 W InputManager-JNI: Input channel object 'a08131f io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity (client)' was disposed without first being removed with the input manager!
+12-19 16:34:36.072   521   549 I ActivityManager: Start proc 4371:io.github.sensengutierrez.lumacam/u0a192 for next-top-activity {io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-19 16:34:36.503   521   538 V WindowManager: Sent Transition #9 createdAt=12-19 16:34:35.792 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=io.github.sensengutierrez.lumacam/.MainActivity } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} numActivities=0 lastActiveTime=40379 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{77e0228 Task{c4e2a6a #9 type=standard A=10192:io.github.sensengutierrez.lumacam}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-19 16:34:36.512   521   904 W WindowManager: Failed to deliver inset control state change to w=Window{a08131f u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity EXITING}
+12-19 16:34:36.530   521  2728 W WindowManager: Exception thrown during dispatchAppVisibility Window{a08131f u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity EXITING}
+12-19 16:34:37.757  4371  4371 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@62b0ed)
+12-19 16:34:37.837   521  1632 D CoreBackPreview: Window{b8eb032 u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@f5aaa5f, mPriority=0, mIsAnimationCallback=false}
+12-19 16:34:38.204  3406  3505 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-19 16:34:40.090  4371  4475 I LutProcessor: output for 1: 960x1280
+12-19 16:34:49.670  4851  4851 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:34:49.704  4851  4851 I AndroidRuntime: Using default boot image
+12-19 16:34:49.704  4851  4851 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:34:50.100  4851  4851 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:34:51.832  4851  4851 D AndroidRuntime: Shutting down VM
+12-19 16:34:57.632  5040  5040 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:34:57.640  5040  5040 I AndroidRuntime: Using default boot image
+12-19 16:34:57.640  5040  5040 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:34:57.890  5040  5040 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:34:59.009  5040  5040 D AndroidRuntime: Shutting down VM
+12-19 16:35:04.248  5182  5182 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:35:04.354  5182  5182 I AndroidRuntime: Using default boot image
+12-19 16:35:04.354  5182  5182 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:35:04.650  5182  5182 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:35:06.198  5182  5182 D AndroidRuntime: Shutting down VM
+12-19 16:35:11.561  5314  5314 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:35:11.589  5314  5314 I AndroidRuntime: Using default boot image
+12-19 16:35:11.589  5314  5314 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:35:12.092  5314  5314 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:35:14.254  5314  5314 D AndroidRuntime: Shutting down VM
+12-19 16:35:19.570  5482  5482 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:35:19.575  5482  5482 I AndroidRuntime: Using default boot image
+12-19 16:35:19.575  5482  5482 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:35:19.827  5482  5482 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:35:21.446  5482  5482 D AndroidRuntime: Shutting down VM
+12-19 16:35:25.345  4371  4371 I LumaCam : voice: English
+12-19 16:35:25.346  4371  4371 I LumaCam : voice says: Good! Press the button
+12-19 16:35:26.678  5592  5592 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:35:26.704  5592  5592 I AndroidRuntime: Using default boot image
+12-19 16:35:26.704  5592  5592 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:35:27.017  5592  5592 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:35:31.185  5592  5592 D AndroidRuntime: Shutting down VM
+12-19 16:35:33.862   829   858 V WindowManagerShell: Transition requested: android.os.BinderProxy@262777f TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=10 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=io.github.sensengutierrez.lumacam/.MainActivity } baseActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} topActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MeActivity} origActivity=null realActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} numActivities=2 lastActiveTime=112664 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@f8fc34c} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{67f7f95 io.github.sensengutierrez.lumacam.MeActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-19 16:35:34.919   521   817 D CoreBackPreview: Window{29e0bee u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MeActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@662f8fa, mPriority=0, mIsAnimationCallback=false}
+12-19 16:35:35.019   521   538 V WindowManager: Sent Transition #10 createdAt=12-19 16:35:33.581 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=10 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=io.github.sensengutierrez.lumacam/.MainActivity } baseActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} topActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MeActivity} origActivity=null realActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} numActivities=2 lastActiveTime=112664 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{5bbdd81 Task{f21b84a #10 type=standard A=10192:io.github.sensengutierrez.lumacam}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{9440426 io.github.sensengutierrez.lumacam.MeActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-19 16:35:36.878  4371  4371 I LumaCam : voice: English
+12-19 16:35:36.881  4371  4371 I LumaCam : voice says: Hold the phone up high, look down at it, and press the button.
+12-19 16:35:44.404  5792  5792 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:35:44.420  5792  5792 I AndroidRuntime: Using default boot image
+12-19 16:35:44.421  5792  5792 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:35:44.960  5792  5792 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:35:46.529  5792  5792 D AndroidRuntime: Shutting down VM
+12-19 16:35:47.834  4371  4371 I LumaCam : voice says: 3
+12-19 16:35:48.848  4371  4371 I LumaCam : voice says: 2
+12-19 16:35:49.909  4371  4371 I LumaCam : voice says: 1
+12-19 16:35:51.424  4371  4371 I LumaCam : voice says: Got it!
+12-19 16:36:00.235  4371  4371 I LumaCam : voice says: Now the world. Hold the phone upright.
+12-19 16:36:00.844  4371  4371 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@62b0ed)
+12-19 16:36:00.895   521  2139 D CoreBackPreview: Window{29e0bee u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MeActivity}: Setting back callback null
+12-19 16:36:00.899   521  2139 W InputManager-JNI: Input channel object '29e0bee io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MeActivity (client)' was disposed without first being removed with the input manager!
+12-19 16:36:01.055  4371  4475 I LutProcessor: output for 1: 960x1280
+12-19 16:36:01.125  4371  4371 I LumaCam : voice says: Walk slowly around the phone. Keep the phone in one place.
+12-19 16:36:05.500  5953  5953 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:36:05.514  5953  5953 I AndroidRuntime: Using default boot image
+12-19 16:36:05.514  5953  5953 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:36:06.248  5953  5953 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:36:06.969  4371  4371 I LumaCam : voice says: Turn slowly to the right
+12-19 16:36:10.313  5953  5953 D AndroidRuntime: Shutting down VM
+12-19 16:36:15.305  6006  6006 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:36:15.331  6006  6006 I AndroidRuntime: Using default boot image
+12-19 16:36:15.331  6006  6006 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:36:15.805  6006  6006 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:36:17.685  6006  6006 D AndroidRuntime: Shutting down VM
+12-19 16:36:19.159  4371  4371 I LumaCam : voice says: Building your world.
+12-19 16:36:24.167  4371  4479 I LumaCam : world: 21 frames, covered 0.46388888
+12-19 16:36:28.581  6150  6150 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:36:28.670  6150  6150 I AndroidRuntime: Using default boot image
+12-19 16:36:28.670  6150  6150 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:36:29.216  6150  6150 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:36:30.465  6150  6150 D AndroidRuntime: Shutting down VM
+12-19 16:36:35.980  6215  6215 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:36:35.987  6215  6215 I AndroidRuntime: Using default boot image
+12-19 16:36:35.987  6215  6215 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:36:36.327  6215  6215 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:36:37.669  6215  6215 D AndroidRuntime: Shutting down VM
+12-19 16:36:43.316  6353  6353 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:36:43.347  6353  6353 I AndroidRuntime: Using default boot image
+12-19 16:36:43.353  6353  6353 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:36:43.790  6353  6353 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:36:45.636  6353  6353 D AndroidRuntime: Shutting down VM
+12-19 16:36:50.868  6394  6394 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:36:50.871  6394  6394 I AndroidRuntime: Using default boot image
+12-19 16:36:50.872  6394  6394 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:36:51.192  6394  6394 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:36:52.508  6394  6394 D AndroidRuntime: Shutting down VM
+12-19 16:36:56.424  1591  3003 I MediaProvider: Open with lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798303016-IMG_20261219_163624_224_tunnel.jpg. Uid: 10192
+12-19 16:36:56.498  1591  3003 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798303016-IMG_20261219_163624_224_tunnel.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163624_224_tunnel.jpg
+12-19 16:36:57.652  6427  6427 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:36:57.657  6427  6427 I AndroidRuntime: Using default boot image
+12-19 16:36:57.660  6427  6427 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:36:57.788  6427  6427 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:36:59.156  6427  6427 D AndroidRuntime: Shutting down VM
+12-19 16:37:04.435  6447  6447 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:37:04.441  6447  6447 I AndroidRuntime: Using default boot image
+12-19 16:37:04.442  6447  6447 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:37:04.856  6447  6447 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:37:06.130  6447  6447 D AndroidRuntime: Shutting down VM
+12-19 16:37:11.465  6501  6501 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:37:11.476  6501  6501 I AndroidRuntime: Using default boot image
+12-19 16:37:11.476  6501  6501 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:37:11.899  6501  6501 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:37:13.244  6501  6501 D AndroidRuntime: Shutting down VM
+12-19 16:37:18.810  6574  6574 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:37:18.813  6574  6574 I AndroidRuntime: Using default boot image
+12-19 16:37:18.813  6574  6574 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:37:18.966  6574  6574 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:37:20.403  6574  6574 D AndroidRuntime: Shutting down VM
+12-19 16:37:25.031  1591  3003 I MediaProvider: Open with lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798303045-IMG_20261219_163624_224_planet_me.jpg. Uid: 10192
+12-19 16:37:25.036  1591  3003 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798303045-IMG_20261219_163624_224_planet_me.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163624_224_planet_me.jpg
+12-19 16:37:25.521  4371  4371 I LumaCam : voice says: Done! This is you in your world.
+12-19 16:37:25.602  6628  6628 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:37:25.605  6628  6628 I AndroidRuntime: Using default boot image
+12-19 16:37:25.605  6628  6628 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:37:25.906  6628  6628 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:37:27.606   829   858 V WindowManagerShell: Transition requested: android.os.BinderProxy@a3f00b TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=10 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=io.github.sensengutierrez.lumacam/.MainActivity } baseActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} topActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.ViewerActivity} origActivity=null realActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} numActivities=2 lastActiveTime=226565 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@c72bee8} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{2762901 io.github.sensengutierrez.lumacam.ViewerActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-19 16:37:28.194  4371  4371 I LumaCam : voice says: Good! Press the button
+12-19 16:37:28.309   521   594 D CoreBackPreview: Window{3f4e72c u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.ViewerActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@4a94430, mPriority=0, mIsAnimationCallback=false}
+12-19 16:37:28.548   521   538 V WindowManager: Sent Transition #12 createdAt=12-19 16:37:27.586 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=10 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=io.github.sensengutierrez.lumacam/.MainActivity } baseActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} topActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.ViewerActivity} origActivity=null realActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} numActivities=2 lastActiveTime=226565 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{5bbdd81 Task{f21b84a #10 type=standard A=10192:io.github.sensengutierrez.lumacam}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{e98ed1d io.github.sensengutierrez.lumacam.ViewerActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-19 16:37:28.893  6628  6628 D AndroidRuntime: Shutting down VM
+12-19 16:37:29.097  1591  3003 I MediaProvider: Open with lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163624_224_planet_me.jpg. Uid: 10192
+12-19 16:37:30.048  4371  4475 E BufferQueueProducer: [SurfaceView[io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity]#4(BLAST Consumer)4](id:11130000000b,api:0,p:-1,c:4371) dequeueBuffer: BufferQueue has been abandoned
+12-19 16:37:33.954  6994  6994 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:37:33.956  6994  6994 I AndroidRuntime: Using default boot image
+12-19 16:37:33.956  6994  6994 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:37:34.066  6994  6994 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:37:35.095  6994  6994 D AndroidRuntime: Shutting down VM
+12-19 16:37:39.743  7113  7113 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:37:39.748  7113  7113 I AndroidRuntime: Using default boot image
+12-19 16:37:39.748  7113  7113 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:37:39.806  7113  7113 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:37:40.825  7113  7113 D AndroidRuntime: Shutting down VM
+12-19 16:38:18.996  1591  1627 I MediaProvider: Open with lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_163624_224_world.mp4. Uid: 10192
+12-19 16:38:19.050  1591  3003 I MediaProvider: Open with lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_163624_224_world.mp4. Uid: 10192
+12-19 16:38:27.471  4371  4371 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@62b0ed)
+12-19 16:38:27.714  4371  4371 I LumaCam : voice says: Good! Press the button
+12-19 16:38:27.999   521  2697 D CoreBackPreview: Window{3f4e72c u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.ViewerActivity}: Setting back callback null
+12-19 16:38:28.014   521  2697 W InputManager-JNI: Input channel object '3f4e72c io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.ViewerActivity (client)' was disposed without first being removed with the input manager!
+12-19 16:38:28.106  4371  4475 I LutProcessor: output for 1: 960x1280
+12-19 16:38:30.284   829   858 V WindowManagerShell: Transition requested: android.os.BinderProxy@b330cc7 TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=10 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=io.github.sensengutierrez.lumacam/.MainActivity } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} numActivities=0 lastActiveTime=286023 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@b8b42f4} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-19 16:38:30.448   521   542 W WindowManager: Failed to deliver inset control state change to w=Window{b8eb032 u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-19 16:38:30.482   521  2728 I WindowManager: WIN DEATH: Window{b8eb032 u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-19 16:38:30.482   521  2728 W InputManager-JNI: Input channel object 'b8eb032 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity (client)' was disposed without first being removed with the input manager!
+12-19 16:38:30.747   521   538 V WindowManager: Sent Transition #14 createdAt=12-19 16:38:30.283 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=10 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=io.github.sensengutierrez.lumacam/.MainActivity } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} numActivities=0 lastActiveTime=286023 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{5bbdd81 Task{f21b84a #10 type=standard A=10192:io.github.sensengutierrez.lumacam}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-19 16:38:30.766   829   858 V WindowManagerShell: Transition requested: android.os.BinderProxy@2a24cbd TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=11 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=io.github.sensengutierrez.lumacam/.MainActivity } baseActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} topActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} origActivity=null realActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} numActivities=1 lastActiveTime=289727 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@9aa72b2} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{4314203 io.github.sensengutierrez.lumacam.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-19 16:38:30.984   521   534 W WindowManager: Exception thrown during dispatchAppVisibility Window{b8eb032 u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity EXITING}
+12-19 16:38:30.991   521   549 I ActivityManager: Start proc 7999:io.github.sensengutierrez.lumacam/u0a192 for next-top-activity {io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-19 16:38:31.391   521   538 V WindowManager: Sent Transition #15 createdAt=12-19 16:38:30.757 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=11 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=io.github.sensengutierrez.lumacam/.MainActivity } baseActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} topActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} origActivity=null realActivity=ComponentInfo{io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity} numActivities=1 lastActiveTime=289727 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{b8cb346 Task{7d2552f #11 type=standard A=10192:io.github.sensengutierrez.lumacam}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{7abd907 io.github.sensengutierrez.lumacam.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+12-19 16:38:32.034   521   590 D CoreBackPreview: Window{d2e1bea u0 io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@65fbc51, mPriority=0, mIsAnimationCallback=false}
+12-19 16:38:32.837  7999  7999 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@9c16007)
+12-19 16:38:33.252  7999  8041 I LutProcessor: output for 1: 960x1280
+12-19 16:38:43.040  8072  8072 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:38:43.044  8072  8072 I AndroidRuntime: Using default boot image
+12-19 16:38:43.044  8072  8072 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:38:43.202  8072  8072 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:38:44.590  8072  8072 D AndroidRuntime: Shutting down VM
+12-19 16:38:51.844  8115  8115 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:38:51.848  8115  8115 I AndroidRuntime: Using default boot image
+12-19 16:38:51.848  8115  8115 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:38:52.147  8115  8115 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:38:53.889  8115  8115 D AndroidRuntime: Shutting down VM
+12-19 16:38:56.197  8133  8133 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:38:56.200  8133  8133 I AndroidRuntime: Using default boot image
+12-19 16:38:56.201  8133  8133 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:38:56.580  8133  8133 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:38:58.746  8133  8133 D AndroidRuntime: Shutting down VM
+12-19 16:39:01.214  8158  8158 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:01.226  8158  8158 I AndroidRuntime: Using default boot image
+12-19 16:39:01.226  8158  8158 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:01.687  8158  8158 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:03.543  8158  8158 D AndroidRuntime: Shutting down VM
+12-19 16:39:06.010  8199  8199 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:06.015  8199  8199 I AndroidRuntime: Using default boot image
+12-19 16:39:06.015  8199  8199 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:06.257  8199  8199 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:08.085  8199  8199 D AndroidRuntime: Shutting down VM
+12-19 16:39:10.445  8232  8232 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:10.450  8232  8232 I AndroidRuntime: Using default boot image
+12-19 16:39:10.450  8232  8232 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:10.866  8232  8232 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:12.731  8232  8232 D AndroidRuntime: Shutting down VM
+12-19 16:39:15.448  8250  8250 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:15.454  8250  8250 I AndroidRuntime: Using default boot image
+12-19 16:39:15.454  8250  8250 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:15.787  8250  8250 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:17.681  8250  8250 D AndroidRuntime: Shutting down VM
+12-19 16:39:24.579  8276  8276 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:24.583  8276  8276 I AndroidRuntime: Using default boot image
+12-19 16:39:24.583  8276  8276 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:24.982  8276  8276 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:26.241  8276  8276 D AndroidRuntime: Shutting down VM
+12-19 16:39:30.076  8302  8302 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:30.119  8302  8302 I AndroidRuntime: Using default boot image
+12-19 16:39:30.122  8302  8302 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:30.356  8302  8302 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:31.711  8302  8302 D AndroidRuntime: Shutting down VM
+12-19 16:39:37.679  8341  8341 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:37.689  8341  8341 I AndroidRuntime: Using default boot image
+12-19 16:39:37.692  8341  8341 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:37.871  8341  8341 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:39.407  8341  8341 D AndroidRuntime: Shutting down VM
+12-19 16:39:42.777  8377  8377 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 16:39:42.788  8377  8377 I AndroidRuntime: Using default boot image
+12-19 16:39:42.788  8377  8377 I AndroidRuntime: Leaving lock profiling enabled
+12-19 16:39:43.073  8377  8377 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 16:39:44.227  8377  8377 D AndroidRuntime: Shutting down VM
+12-19 16:39:51.737  1591  3003 I MediaProvider: Open with lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798303191-IMG_20261219_163947_268.jpg. Uid: 10192
+12-19 16:39:51.776  1591  3003 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798303191-IMG_20261219_163947_268.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_163947_268.jpg
