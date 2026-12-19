@@ -321,6 +321,84 @@ for name, amount in (("chrome_slide", .55), ("street_neg", .7), ("portrait_400",
 for name in ("chrome_slide", "street_neg", "portrait_400", "cine_print", "cine_flat", "night_tungsten", "vivid_slide"):
     globals()[name] = keep_skin(globals()[name], 0.4)
 
+
+# Bold looks: as strong as a look can be while staying clean. Each changes the picture at a glance.
+def bold_cine(c):
+    """Teal and orange movie grade: deep shadows, teal greens and blues, glowing warm light, warm skin."""
+    c = hue_shift(c, [(105, 75, -40, .72, .86), (200, 60, -10, 1.15, .9), (28, 30, 2, 1.3, 1.04)])
+    c = [filmic(v, 1.35, .0, .975) for v in c]
+    c = [clamp(v) ** 1.16 for v in c]
+    return by_light(c, (-.09, .03, .075), (-.01, .004, .01), (.075, .022, -.07))
+
+
+def bold_moody(c):
+    """Dark and quiet: low key, muted colour, green-teal shade, only warm things keep their colour."""
+    c = hue_shift(c, [(25, 35, 0, 1.25, 1.0), (110, 80, -30, .6, .82), (210, 70, -15, .65, .85)])
+    c = sat(c, .8)
+    c = [filmic(clamp(v) ** 1.32, 1.05, .015, .95) for v in c]
+    return by_light(c, (-.06, .035, .045), (-.012, .01, .008), (.035, .02, -.02))
+
+
+def bold_night_neon(c):
+    """City night: blue-violet shadows, pink and cyan lights, rich colour, deep black."""
+    c = hue_shift(c, [(300, 60, 0, 1.4, 1.05), (190, 50, 0, 1.35, 1.05), (40, 35, -8, 1.15, .95)])
+    c = sat(c, 1.25)
+    c = [filmic(clamp(v) ** 1.15, 1.25, .0, .98) for v in c]
+    return by_light(c, (-.02, -.035, .085), (.012, -.012, .02), (.05, -.01, .03))
+
+
+def bold_golden(c):
+    """Late sun everywhere: gold light, amber skin, warm greens, soft rich shadows."""
+    c = hue_shift(c, [(100, 60, -18, 1.1, .95), (210, 60, -8, .9, .95), (35, 35, -2, 1.25, 1.05)])
+    c = sat(c, 1.2)
+    c = [filmic(clamp(v) ** .96, .85, .02, .985) for v in c]
+    return by_light(c, (.03, -.005, -.04), (.05, .018, -.05), (.07, .035, -.07))
+
+
+def bold_clean(c):
+    """Bright and airy, like a product or café shot: lifted light, clean whites, fresh soft colour."""
+    c = hue_shift(c, [(100, 60, 6, 1.05, 1.06), (30, 30, 0, 1.05, 1.06)])
+    c = sat(c, 1.1)
+    c = [filmic(clamp(v) ** .74, .45, .03, 1.0) for v in c]
+    return by_light(c, (-.01, .0, .02), (.0, .004, .006), (-.012, .0, .016))
+
+
+def bold_matte(c):
+    """Faded print: grey-brown blacks, olive greens, low colour, strong mid-tone contrast."""
+    c = hue_shift(c, [(110, 70, -25, .65, .9), (210, 70, -25, .55, .95), (20, 30, 6, .95, 1.0)])
+    c = sat(c, .6)
+    c = [filmic(clamp(v) ** 1.25, 1.4, .15, .88) for v in c]
+    return by_light(c, (.055, .035, -.015), (.02, .008, -.02), (.03, .018, -.03))
+
+
+def bold_street(c):
+    """Hard street look: strong contrast, deep blacks, punchy but true colour."""
+    c = sat(c, 1.22)
+    c = [filmic(clamp(v) ** 1.08, 1.7, .0, .99, .46) for v in c]
+    return by_light(c, (-.02, .0, .025), (.0, .0, .0), (.02, .008, -.015))
+
+
+def bold_pastel(c):
+    """Soft dream: light, low contrast, pink and mint, milky shadows."""
+    c = hue_shift(c, [(340, 60, 8, .9, 1.05), (120, 60, 25, .75, 1.08), (35, 35, -10, .85, 1.05), (210, 60, -12, .8, 1.06)])
+    c = sat(c, .82)
+    c = [filmic(clamp(v) ** .8, .35, .1, .98) for v in c]
+    return by_light(c, (.04, .02, .05), (.02, .005, .012), (.012, .0, .01))
+
+
+def clean_whites(look, k=0.75):
+    """Near-white stays white: a warm or cool grade on a white wall or shirt looks like a stain, not a look."""
+    def clean(c):
+        out = look(c)
+        y = clamp(luma(out))
+        w = k * clamp((y - .82) / .16) ** 2
+        return [v + (y - v) * w for v in out]
+    return clean
+
+
+for name in ("bold_cine", "bold_moody", "bold_night_neon", "bold_golden", "bold_clean", "bold_matte", "bold_street", "bold_pastel"):
+    globals()[name] = clean_whites(keep_skin(globals()[name], 0.35), .4 if name == "bold_golden" else .75)
+
 LOOKS = {"Luma Blue HD": luma_blue_hd, "Luma Smooth": luma_smooth, "Luma Cinema": luma_cinema, "Luma Macro": luma_macro,
          "Island Blue": island_blue, "Lagoon": lagoon, "Old Cinema": old_cinema, "Ember": ember,
          "Golden Hour": golden, "Teal Amber": teal_amber, "Soft Film": soft_film,
@@ -329,7 +407,9 @@ LOOKS = {"Luma Blue HD": luma_blue_hd, "Luma Smooth": luma_smooth, "Luma Cinema"
          "Street Warm": street_warm, "Rain Leaf": rain_leaf, "Cream": cream, "Noir Warm": noir_warm,
          "Film Chrome Slide": chrome_slide, "Film Street Neg": street_neg, "Film Portrait 400": portrait_400,
          "Film Vivid Slide": vivid_slide, "Film Cine Print": cine_print, "Film Cine Flat": cine_flat,
-         "Film Mono Grain": mono_grain, "Film Night Tungsten": night_tungsten}
+         "Film Mono Grain": mono_grain, "Film Night Tungsten": night_tungsten,
+         "Bold Cine": bold_cine, "Bold Moody": bold_moody, "Bold Night Neon": bold_night_neon, "Bold Golden": bold_golden,
+         "Bold Clean": bold_clean, "Bold Matte": bold_matte, "Bold Street": bold_street, "Bold Pastel": bold_pastel}
 
 def owned(numbers, code):
     """Writes the numbers so that their last decimal, far too small to see, proves who made the file (see Mark.kt)."""

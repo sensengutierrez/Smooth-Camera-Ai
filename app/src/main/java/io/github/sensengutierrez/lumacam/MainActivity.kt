@@ -1645,7 +1645,7 @@ class MainActivity : ComponentActivity() {
             if (chosen != null) scroller.scrollTo(chosen.left + chosen.width / 2 - scroller.width / 2, 0)
         }
         if (prefs.lutId != null) {
-            box.addView(sliderRow("Strength", 150, prefs.lutStrength, { "$it%" }) {
+            box.addView(sliderRow("Strength", 200, prefs.lutStrength, { "$it%" }) {
                 prefs.lutStrength = it
                 processor.setStrength(it / 100f)
             })
