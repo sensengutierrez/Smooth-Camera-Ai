@@ -79,7 +79,9 @@ object PhotoSaver {
     /** Develops the shots and publishes the photo. Returns a remark for the person, or null when all went as asked. */
     @Throws(IOException::class)
     fun save(context: Context, shots: List<Shot>, recipe: Recipe, live: java.util.concurrent.Future<LiveCut?>? = null): String? {
-        val main = shots.minByOrNull { kotlin.math.abs(it.ev) } ?: throw IOException("No photo")
+        // Of shots added together, the sharpest leads: whatever moved is taken from it alone.
+        val main = (if (recipe.stack && shots.size > 1) shots.maxByOrNull { sharpness(it.file) } else null)
+            ?: shots.minByOrNull { kotlin.math.abs(it.ev) } ?: throw IOException("No photo")
         var remark: String? = null
         val taken = stamp()
         val clip = try {
@@ -345,6 +347,24 @@ object PhotoSaver {
         }
         b.recycle()
         return out
+    }
+
+    /** How much fine detail a shot holds, from a small copy: shake and movement lower it. */
+    fun sharpness(file: File): Double {
+        val b = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 }) ?: return 0.0
+        val w = b.width
+        val h = b.height
+        val px = IntArray(w * h)
+        b.getPixels(px, 0, w, 0, 0, w, h)
+        b.recycle()
+        fun l(i: Int) = (px[i] ushr 8 and 255).toDouble()
+        var sum = 0.0
+        for (y in 1 until h - 1 step 2) for (x in 1 until w - 1 step 2) {
+            val i = y * w + x
+            val d = 4 * l(i) - l(i - 1) - l(i + 1) - l(i - w) - l(i + w)
+            sum += d * d
+        }
+        return sum
     }
 
     fun decode(file: File): Bitmap = BitmapFactory.decodeFile(

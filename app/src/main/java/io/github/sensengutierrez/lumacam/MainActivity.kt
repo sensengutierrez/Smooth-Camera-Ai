@@ -169,6 +169,8 @@ class MainActivity : ComponentActivity() {
     private var focus: Float? = null
     private var whiteBalance = CameraMetadata.CONTROL_AWB_MODE_AUTO
     @Volatile private var lastIso = 100
+    @Volatile private var mainFocus = 0f
+    @Volatile private var mainFocusAt = 0L
     @Volatile private var lastShutterNs = 10_000_000L
 
     private lateinit var root: FrameLayout
@@ -555,6 +557,8 @@ class MainActivity : ComponentActivity() {
                 ) {
                     framesSeen++
                     result.get(CaptureResult.SENSOR_SENSITIVITY)?.let { lastIso = it }
+                    // How near the main lens is focused (in 1/metres), to warn when the 0.5x lens would blur it.
+                    if (lensId == null) result.get(CaptureResult.LENS_FOCUS_DISTANCE)?.let { mainFocus = it; mainFocusAt = android.os.SystemClock.elapsedRealtime() }
                     result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let { lastShutterNs = it }
                 }
             },
@@ -2618,6 +2622,9 @@ class MainActivity : ComponentActivity() {
         zoom = step.zoom
         val lens = if (mode == Mode.MACRO) macroChoice() else if (step.useWide) backLenses.firstOrNull { it.ratio in 0.3f..0.85f }?.id else null
         if (!front && lens != lensId) {
+            // The 0.5x lens has fixed focus: anything nearer than about 35 cm comes out soft.
+            if (lens != null && lensId == null && mode == Mode.PHOTO && mainFocus > 2.8f && android.os.SystemClock.elapsedRealtime() - mainFocusAt < 3000)
+                hint("Too close for 0.5× · it cannot focus this near, use 1×", 3500)
             lensId = lens
             lensRetried = false
             bind() // comes back here through readZoomRange

@@ -50,7 +50,10 @@ object Crisp {
                     // The faintest wiggles are noise: they are left alone.
                     edge = if (abs(edge) < 0.01f) 0f else edge - 0.01f * Math.signum(edge)
                     val mid = 1 - abs(2 * l - 1)
-                    val d = edge * sharp * (0.4f + 0.6f * mid) + (l - big.at(x, yy, w, h)) * clarity * mid
+                    // Both are kept small at strong edges, or they leave a light and dark line round things.
+                    val e = edge * sharp * (0.4f + 0.6f * mid)
+                    val c0 = (l - big.at(x, yy, w, h)) * clarity * mid
+                    val d = e / (1 + abs(e) / 0.035f) + c0 / (1 + abs(c0) / 0.04f)
                     var r = (p ushr 16 and 255) / 255f * tint[0] + d
                     var g = (p ushr 8 and 255) / 255f * tint[1] + d
                     var b = (p and 255) / 255f * tint[2] + d

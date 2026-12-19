@@ -15,7 +15,9 @@ object Night {
             val y = (it / a.w + shift[1] / scale).toInt().coerceIn(0, a.h - 1)
             abs(luma(a.px[it]) - luma(b.px[y * a.w + x]))
         }).blur(2)
-        val trust = Plane(a.w, a.h, FloatArray(a.px.size) { 1 - smooth(0.035f, 0.1f, moved.v[it]) })
+        // Even a little movement (a hand, a face) is kept out: a soft double edge looks worse than a little noise.
+        val spread = Plane(a.w, a.h, FloatArray(a.px.size) { smooth(0.035f, 0.09f, moved.v[it]) }).blur(3)
+        val trust = Plane(a.w, a.h, FloatArray(a.px.size) { 1 - minOf(1f, spread.v[it] * 2.5f) })
         val w = base.w
         val h = base.h
         class S { val a = IntArray(w * 32); val b = IntArray(w * 32) }
