@@ -87,7 +87,7 @@ fun ImageView.highlight(on: Boolean) {
 }
 
 /** A menu entry: a round glass button with its name and current value underneath. */
-class Tile(context: Context, res: Int, name: String, onClick: () -> Unit, small: Boolean = false) : LinearLayout(context) {
+class Tile(context: Context, res: Int, name: String, small: Boolean = false, onClick: () -> Unit) : LinearLayout(context) {
     private val image = ImageView(context).apply {
         setImageResource(res)
         val p = context.dp(if (small) 12 else 15)

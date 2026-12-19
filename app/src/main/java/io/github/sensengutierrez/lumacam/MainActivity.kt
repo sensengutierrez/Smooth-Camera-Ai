@@ -2100,7 +2100,7 @@ class MainActivity : ComponentActivity() {
                 val item = part.getOrNull(i)
                 if (item == null) { line.addView(View(this), lp(0, 1, 1f, dp(2))); continue }
                 val (name, res, action) = item
-                val tile = Tile(this, res, name, action, small = true)
+                val tile = Tile(this, res, name, small = true, onClick = action)
                 tiles[name] = tile
                 line.addView(tile, lp(0, WRAP, 1f, dp(2)))
             }
