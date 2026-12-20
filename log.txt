@@ -1,0 +1,745 @@
+12-19 23:45:19.653   495   537 I ActivityManager: Start proc 3375:io.github.sensengutierrez.lumacam/u0a167 for pre-top-activity {io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-19 23:46:02.108  5083  5083 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:46:02.165  5083  5083 I AndroidRuntime: Using default boot image
+12-19 23:46:02.165  5083  5083 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:46:02.766  5083  5083 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:46:02.850  5083  5083 D AndroidRuntime: Shutting down VM
+12-19 23:46:07.471  5323  5323 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:46:07.473  5323  5323 I AndroidRuntime: Using default boot image
+12-19 23:46:07.473  5323  5323 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:46:08.142  5323  5323 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 23:46:09.873  5323  5323 D AndroidRuntime: Shutting down VM
+12-19 23:46:11.356  5578  5578 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:46:11.358  5578  5578 I AndroidRuntime: Using default boot image
+12-19 23:46:11.358  5578  5578 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:46:12.172  5578  5578 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:46:12.195  5578  5578 D AndroidRuntime: Shutting down VM
+12-19 23:46:19.111  5789  5789 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:46:19.113  5789  5789 I AndroidRuntime: Using default boot image
+12-19 23:46:19.113  5789  5789 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:46:19.651  5789  5789 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 23:46:20.872  5789  5789 D AndroidRuntime: Shutting down VM
+12-19 23:46:21.935  5831  5831 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:46:21.981  5831  5831 I AndroidRuntime: Using default boot image
+12-19 23:46:21.981  5831  5831 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:46:22.255  5831  5831 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:46:22.266  5831  5831 D AndroidRuntime: Shutting down VM
+12-19 23:46:22.276  5831  5847 I AndroidRuntime: NOTE: attach of thread 'Binder:5831_1' failed
+12-19 23:46:23.728  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798328783-IMG_20261219_234622_894.MP_normal.jpg
+12-19 23:46:23.744  1677  3979 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798328783-IMG_20261219_234622_894.MP_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP_normal.jpg
+12-19 23:46:26.927  4852  5999 W dex2oat32: Verification of void io.github.sensengutierrez.lumacam.MainActivity.onCreate$lambda$7(io.github.sensengutierrez.lumacam.MainActivity, java.lang.Throwable) took 103.991ms (201.94 bytecodes/s) (1080B approximate peak alloc)
+12-19 23:46:26.988  4852  4852 W dex2oat32: Verification of io.github.sensengutierrez.lumacam.Scene io.github.sensengutierrez.lumacam.Scene.valueOf(java.lang.String) took 113.568ms (79.25 bytecodes/s) (832B approximate peak alloc)
+12-19 23:46:27.545  4852  4852 W dex2oat32: Verification of void io.github.sensengutierrez.lumacam.ViewerActivity.playLive() took 382.531ms (135.94 bytecodes/s) (1728B approximate peak alloc)
+12-19 23:46:27.745  4852  5999 W dex2oat32: Verification of void io.github.sensengutierrez.lumacam.Warp.<clinit>() took 200.248ms (44.94 bytecodes/s) (896B approximate peak alloc)
+12-19 23:46:27.875  4852  4852 W dex2oat32: Verification of void io.github.sensengutierrez.lumacam.WorldShot$$ExternalSyntheticLambda4.run() took 324.339ms (18.50 bytecodes/s) (856B approximate peak alloc)
+12-19 23:46:36.705  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798328796-IMG_20261219_234622_894.MP.jpg
+12-19 23:46:36.715  1677  3979 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798328796-IMG_20261219_234622_894.MP.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP.jpg
+12-19 23:46:48.920  6507  6507 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:46:48.938  6507  6507 I AndroidRuntime: Using default boot image
+12-19 23:46:48.938  6507  6507 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:46:49.369  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP_normal.jpg
+12-19 23:46:49.563  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP_normal.jpg
+12-19 23:46:49.967  6507  6507 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 23:46:50.340  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP_normal.jpg
+12-19 23:46:50.739  1677  3715 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP.jpg
+12-19 23:46:51.139  1677  3715 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP.jpg
+12-19 23:46:51.753  1677  3712 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP.jpg
+12-19 23:46:51.994  1677  3712 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP.jpg
+12-19 23:46:52.308  6507  6507 D AndroidRuntime: Shutting down VM
+12-19 23:46:53.195  6612  6612 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:46:53.227  6612  6612 I AndroidRuntime: Using default boot image
+12-19 23:46:53.227  6612  6612 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:46:53.404  6612  6612 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:46:53.432  6612  6612 D AndroidRuntime: Shutting down VM
+12-19 23:46:53.491  6612  6626 I AndroidRuntime: NOTE: attach of thread 'Binder:6612_2' failed
+12-19 23:46:54.064   342   383 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:1560000000e,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-19 23:46:59.391  6674  6674 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:46:59.393  6674  6674 I AndroidRuntime: Using default boot image
+12-19 23:46:59.393  6674  6674 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:46:59.452  6674  6674 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:46:59.457  6674  6674 D AndroidRuntime: Shutting down VM
+12-19 23:46:59.753  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP.jpg
+12-19 23:46:59.771   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.ViewerActivity#0] No local sync point found
+12-19 23:47:00.010  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP_normal.jpg
+12-19 23:47:00.255  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP.jpg
+12-19 23:47:03.745   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.ViewerActivity#0] No local sync point found
+12-19 23:47:09.776  6818  6818 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:09.777  6818  6818 I AndroidRuntime: Using default boot image
+12-19 23:47:09.777  6818  6818 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:09.828  6818  6818 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 23:47:10.850  6818  6818 D AndroidRuntime: Shutting down VM
+12-19 23:47:11.314  6836  6836 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:11.316  6836  6836 I AndroidRuntime: Using default boot image
+12-19 23:47:11.316  6836  6836 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:11.365  6836  6836 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:47:11.370  6836  6836 D AndroidRuntime: Shutting down VM
+12-19 23:47:14.136  6857  6857 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:14.137  6857  6857 I AndroidRuntime: Using default boot image
+12-19 23:47:14.137  6857  6857 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:14.187  6857  6857 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 23:47:15.202  6857  6857 D AndroidRuntime: Shutting down VM
+12-19 23:47:15.665  6874  6874 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:15.666  6874  6874 I AndroidRuntime: Using default boot image
+12-19 23:47:15.666  6874  6874 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:15.714  6874  6874 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:47:15.718  6874  6874 D AndroidRuntime: Shutting down VM
+12-19 23:47:15.789  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234622_894.MP.jpg
+12-19 23:47:15.816  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/LIVE_20261219_234622_894.mp4
+12-19 23:47:22.425  6963  6963 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:22.426  6963  6963 I AndroidRuntime: Using default boot image
+12-19 23:47:22.426  6963  6963 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:22.473  6963  6963 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:47:22.557  6963  6963 D AndroidRuntime: Shutting down VM
+12-19 23:47:25.070  6978  6978 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:25.071  6978  6978 I AndroidRuntime: Using default boot image
+12-19 23:47:25.071  6978  6978 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:25.119  6978  6978 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 23:47:25.946  1677  6994 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/LIVE_20261219_234622_894.mp4
+12-19 23:47:25.976  1677  6994 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/LIVE_20261219_234622_894.mp4
+12-19 23:47:26.003  1677  6994 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/LIVE_20261219_234622_894.mp4
+12-19 23:47:26.023  1677  6994 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/LIVE_20261219_234622_894.mp4
+12-19 23:47:26.033  1677  6994 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/LIVE_20261219_234622_894.mp4
+12-19 23:47:26.136  6978  6978 D AndroidRuntime: Shutting down VM
+12-19 23:47:26.600  7003  7003 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:26.601  7003  7003 I AndroidRuntime: Using default boot image
+12-19 23:47:26.601  7003  7003 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:26.657  7003  7003 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:47:26.661  7003  7003 D AndroidRuntime: Shutting down VM
+12-19 23:47:30.212  7029  7029 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:30.213  7029  7029 I AndroidRuntime: Using default boot image
+12-19 23:47:30.213  7029  7029 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:30.261  7029  7029 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 23:47:31.277  7029  7029 D AndroidRuntime: Shutting down VM
+12-19 23:47:31.742  7046  7046 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:31.743  7046  7046 I AndroidRuntime: Using default boot image
+12-19 23:47:31.743  7046  7046 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:31.793  7046  7046 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:47:31.808  7046  7046 D AndroidRuntime: Shutting down VM
+12-19 23:47:35.503  7089  7089 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:35.530  7089  7089 I AndroidRuntime: Using default boot image
+12-19 23:47:35.531  7089  7089 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:35.653  7089  7089 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 23:47:37.059  7089  7089 D AndroidRuntime: Shutting down VM
+12-19 23:47:38.010  7123  7123 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:38.043  7123  7123 I AndroidRuntime: Using default boot image
+12-19 23:47:38.045  7123  7123 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:38.347  7123  7123 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:47:38.352  7123  7123 D AndroidRuntime: Shutting down VM
+12-19 23:47:38.356  7123  7138 I AndroidRuntime: NOTE: attach of thread 'Binder:7123_1' failed
+12-19 23:47:41.341  7157  7157 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:41.360  7157  7157 I AndroidRuntime: Using default boot image
+12-19 23:47:41.360  7157  7157 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:41.511  7157  7157 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 23:47:43.171  7157  7157 D AndroidRuntime: Shutting down VM
+12-19 23:47:44.024  7196  7196 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:44.026  7196  7196 I AndroidRuntime: Using default boot image
+12-19 23:47:44.026  7196  7196 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:44.434  7196  7196 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:47:44.478  7196  7196 D AndroidRuntime: Shutting down VM
+12-19 23:47:47.495  7241  7241 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:47.527  7241  7241 I AndroidRuntime: Using default boot image
+12-19 23:47:47.527  7241  7241 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:47.773  7241  7241 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-19 23:47:49.237  7241  7241 D AndroidRuntime: Shutting down VM
+12-19 23:47:50.090  7278  7278 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:50.119  7278  7278 I AndroidRuntime: Using default boot image
+12-19 23:47:50.119  7278  7278 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:50.278  7278  7278 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:47:50.289  7278  7278 D AndroidRuntime: Shutting down VM
+12-19 23:47:51.932  7306  7306 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-19 23:47:51.953  7306  7306 I AndroidRuntime: Using default boot image
+12-19 23:47:51.953  7306  7306 I AndroidRuntime: Leaving lock profiling enabled
+12-19 23:47:52.077  7306  7306 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-19 23:47:52.158  7306  7306 D AndroidRuntime: Shutting down VM
+12-19 23:47:55.251  1677  7271 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798328875-IMG_20261219_234754_012.MP_normal.jpg
+12-19 23:47:55.261  1677  7271 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798328875-IMG_20261219_234754_012.MP_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234754_012.MP_normal.jpg
+12-19 23:48:00.993  1677  7271 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798328880-IMG_20261219_234754_012.MP.jpg
+12-19 23:48:00.997  1677  7271 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798328880-IMG_20261219_234754_012.MP.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234754_012.MP.jpg
+12-19 23:48:11.451  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234754_012.MP_normal.jpg
+12-19 23:48:11.457  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234754_012.MP_normal.jpg
+12-19 23:48:11.462  1677  7271 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234754_012.MP_normal.jpg
+12-19 23:48:11.968  1677  1700 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234754_012.MP.jpg
+12-19 23:48:12.022  1677  1700 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234754_012.MP.jpg
+12-19 23:48:12.149  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_234754_012.MP.jpg
+12-19 23:48:14.435   342  1328 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000019,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has been abandoned
+12-19 23:48:49.994   342   377 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:1560000001f,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-19 23:50:10.476  1677  1701 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329010-IMG_20261219_235010_463_normal.jpg
+12-19 23:50:10.489  1677  1701 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329010-IMG_20261219_235010_463_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235010_463_normal.jpg
+12-19 23:50:14.521  1677  7271 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329014-IMG_20261219_235010_463.jpg
+12-19 23:50:14.525  1677  7271 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329014-IMG_20261219_235010_463.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235010_463.jpg
+12-19 23:50:25.045  1677  1701 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235010_463_normal.jpg
+12-19 23:50:25.116  1677  7271 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235010_463.jpg
+12-19 23:50:25.128  1677  1701 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235010_463_normal.jpg
+12-19 23:50:25.145  1677  7271 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235010_463.jpg
+12-19 23:50:25.169  1677  7271 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235010_463.jpg
+12-19 23:50:25.201  1677  3720 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235010_463_normal.jpg
+12-19 23:50:45.454  1677  7271 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329045-IMG_20261219_235045_388_normal.jpg
+12-19 23:50:45.471  1677  7271 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329045-IMG_20261219_235045_388_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235045_388_normal.jpg
+12-19 23:50:53.881  1677  7271 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329053-IMG_20261219_235045_388.jpg
+12-19 23:50:53.887  1677  7271 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329053-IMG_20261219_235045_388.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235045_388.jpg
+12-19 23:51:04.298  1677  3712 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235045_388.jpg
+12-19 23:51:04.365  1677  6602 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235045_388.jpg
+12-19 23:51:04.389  1677  8693 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235045_388_normal.jpg
+12-19 23:51:04.426  1677  3712 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235045_388_normal.jpg
+12-19 23:51:04.494  1677  6602 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235045_388.jpg
+12-19 23:51:04.606  1677  6602 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235045_388_normal.jpg
+12-19 23:51:35.541  1677  8693 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329095-IMG_20261219_235135_325_normal.jpg
+12-19 23:51:35.553  1677  8693 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329095-IMG_20261219_235135_325_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235135_325_normal.jpg
+12-19 23:51:43.341  1677  3712 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329103-IMG_20261219_235135_325.jpg
+12-19 23:51:43.415  1677  3712 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329103-IMG_20261219_235135_325.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235135_325.jpg
+12-19 23:51:54.100  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235135_325_normal.jpg
+12-19 23:51:54.138  1677  3712 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235135_325_normal.jpg
+12-19 23:51:54.175  1677  8693 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235135_325.jpg
+12-19 23:51:54.201  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235135_325_normal.jpg
+12-19 23:51:54.202  1677  8693 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235135_325.jpg
+12-19 23:51:54.333  1677  8693 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235135_325.jpg
+12-19 23:52:16.240  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329136-IMG_20261219_235216_217_normal.jpg
+12-19 23:52:16.257  1677  3979 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329136-IMG_20261219_235216_217_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235216_217_normal.jpg
+12-19 23:52:19.277  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329139-IMG_20261219_235216_217.jpg
+12-19 23:52:19.300  1677  6994 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329139-IMG_20261219_235216_217.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235216_217.jpg
+12-19 23:52:30.034  1677  6994 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235216_217_normal.jpg
+12-19 23:52:30.044  1677  6994 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235216_217_normal.jpg
+12-19 23:52:30.116  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235216_217.jpg
+12-19 23:52:30.123  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235216_217.jpg
+12-19 23:52:30.232  1677  6994 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235216_217_normal.jpg
+12-19 23:52:30.245  1677  3720 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235216_217.jpg
+12-19 23:52:45.506  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329165-IMG_20261219_235245_439_normal.jpg
+12-19 23:52:45.544  1677  1700 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329165-IMG_20261219_235245_439_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235245_439_normal.jpg
+12-19 23:52:53.933  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329173-IMG_20261219_235245_439.jpg
+12-19 23:52:53.941  1677  3715 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329173-IMG_20261219_235245_439.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235245_439.jpg
+12-19 23:53:04.271  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235245_439_normal.jpg
+12-19 23:53:04.276  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235245_439.jpg
+12-19 23:53:04.283  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235245_439.jpg
+12-19 23:53:04.285  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235245_439_normal.jpg
+12-19 23:53:04.288  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235245_439.jpg
+12-19 23:53:04.339  1677  3712 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261219_235245_439_normal.jpg
+12-19 23:53:50.914   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0] No local sync point found
+12-19 23:54:16.473  1677  1701 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329256-VID_20261219_235414_621.mp4
+12-19 23:54:27.698  1677  1701 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329256-VID_20261219_235414_621.mp4 to /storage/emulated/0/DCIM/LumaCam/VID_20261219_235414_621.mp4
+12-19 23:54:38.234  1677  1701 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235414_621.mp4
+12-19 23:54:38.596  1677  1701 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235414_621.mp4
+12-19 23:54:38.742  1677  1701 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235414_621.mp4
+12-19 23:54:38.834  1677  1701 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235414_621.mp4
+12-19 23:54:38.864  1677  1701 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235414_621.mp4
+12-19 23:54:38.970  1677  3723 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235414_621.mp4
+12-19 23:54:39.104  1677  3723 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235414_621.mp4
+12-19 23:54:39.125  1677  3723 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235414_621.mp4
+12-19 23:55:04.826  1677  3723 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329304-VID_20261219_235502_630.mp4
+12-19 23:55:16.967  1677  3720 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329304-VID_20261219_235502_630.mp4 to /storage/emulated/0/DCIM/LumaCam/VID_20261219_235502_630.mp4
+12-19 23:55:27.510  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235502_630.mp4
+12-19 23:55:27.630  1677  3715 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235502_630.mp4
+12-19 23:55:27.680  1677  3715 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235502_630.mp4
+12-19 23:55:27.682  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235502_630.mp4
+12-19 23:55:27.809  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235502_630.mp4
+12-19 23:55:28.105  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235502_630.mp4
+12-19 23:55:28.463  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235502_630.mp4
+12-19 23:55:42.186  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329342-SLOW_20261219_235542_173.mp4
+12-19 23:55:53.449  1677  3720 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329353-SLOW_20261219_235553_421.mp4
+12-19 23:56:04.244  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329364-SLOW_20261219_235604_175.mp4
+12-19 23:56:18.259  1677  9968 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329364-SLOW_20261219_235604_175.mp4
+12-19 23:56:18.278  1677  9968 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329364-SLOW_20261219_235604_175.mp4 to /storage/emulated/0/DCIM/LumaCam/SLOW_20261219_235604_175.mp4
+12-19 23:56:28.687  1677 10341 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/SLOW_20261219_235604_175.mp4
+12-19 23:56:28.805  1677 10341 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/SLOW_20261219_235604_175.mp4
+12-19 23:56:28.891  1677 10341 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/SLOW_20261219_235604_175.mp4
+12-19 23:56:28.894  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/SLOW_20261219_235604_175.mp4
+12-19 23:56:28.906  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/SLOW_20261219_235604_175.mp4
+12-19 23:56:28.963  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/SLOW_20261219_235604_175.mp4
+12-19 23:56:29.074  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/SLOW_20261219_235604_175.mp4
+12-19 23:57:47.387  1677  3720 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235703_274_5x.mp4
+12-19 23:57:59.380  1677  3720 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235703_274_5x.mp4
+12-19 23:57:59.933  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235703_274_5x.mp4
+12-19 23:58:00.361  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235703_274_5x.mp4
+12-19 23:58:00.793  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235703_274_5x.mp4
+12-19 23:58:01.184  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235703_274_5x.mp4
+12-19 23:58:01.233  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235703_274_5x.mp4
+12-19 23:59:25.593  1677  3720 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235806_600_30x.mp4
+12-19 23:59:36.705  1677  9968 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235806_600_30x.mp4
+12-19 23:59:37.216  1677  9968 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235806_600_30x.mp4
+12-19 23:59:38.034  1677  9968 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235806_600_30x.mp4
+12-19 23:59:38.390  1677  9968 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235806_600_30x.mp4
+12-19 23:59:38.400  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235806_600_30x.mp4
+12-19 23:59:38.588  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235806_600_30x.mp4
+12-19 23:59:38.825  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235806_600_30x.mp4
+12-19 23:59:39.005  1677  3720 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235806_600_30x.mp4
+12-20 00:00:00.403  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235944_246_30x.mp4
+12-20 00:00:11.670  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235944_246_30x.mp4
+12-20 00:00:12.022  1677  3979 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235944_246_30x.mp4
+12-20 00:00:12.188  1677  3979 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235944_246_30x.mp4
+12-20 00:00:12.260  1677  3723 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235944_246_30x.mp4
+12-20 00:00:12.262  1677  3979 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235944_246_30x.mp4
+12-20 00:00:12.270  1677  3979 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235944_246_30x.mp4
+12-20 00:00:12.460  1677  3979 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235944_246_30x.mp4
+12-20 00:00:12.650  1677  3979 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261219_235944_246_30x.mp4
+12-20 00:00:36.323   342  1104 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#1](id:15600000024,api:0,p:-1,c:342) disconnect: not connected (req=1)
+12-20 00:00:49.029   342  1104 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000028,api:0,p:-1,c:342) requestBuffer: BufferQueue has no connected producer
+12-20 00:00:49.033   342  1104 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000028,api:0,p:-1,c:342) cancelBuffer: BufferQueue has no connected producer
+12-20 00:00:49.062   342  1104 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000028,api:0,p:-1,c:342) disconnect: not connected (req=1)
+12-20 00:01:25.139  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329684-IMG_20261220_000124_970_normal.jpg
+12-20 00:01:25.143  1677  3979 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329684-IMG_20261220_000124_970_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000124_970_normal.jpg
+12-20 00:01:34.838  1677  6994 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329694-IMG_20261220_000124_970.jpg
+12-20 00:01:35.075  1677  6994 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329694-IMG_20261220_000124_970.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000124_970.jpg
+12-20 00:01:45.515  1677  6994 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000124_970.jpg
+12-20 00:01:45.518  1677  6994 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000124_970.jpg
+12-20 00:01:45.523  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000124_970_normal.jpg
+12-20 00:01:45.527  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000124_970_normal.jpg
+12-20 00:01:45.583  1677  9650 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000124_970_normal.jpg
+12-20 00:01:45.611  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000124_970.jpg
+12-20 00:01:48.747   342  1104 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#1](id:15600000029,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-20 00:01:48.794   342  1104 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#1](id:15600000029,api:0,p:-1,c:342) disconnect: not connected (req=1)
+12-20 00:02:17.530   342   383 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:1560000002b,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-20 00:02:17.547   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0] No local sync point found
+12-20 00:02:17.549   342   377 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:1560000002b,api:0,p:-1,c:342) disconnect: not connected (req=1)
+12-20 00:02:28.943  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329748-IMG_20261220_000228_784_normal.jpg
+12-20 00:02:29.007  1677  1700 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329748-IMG_20261220_000228_784_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000228_784_normal.jpg
+12-20 00:02:31.349  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329751-IMG_20261220_000228_784.jpg
+12-20 00:02:31.357  1677  1700 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329751-IMG_20261220_000228_784.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000228_784.jpg
+12-20 00:02:41.733  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000228_784.jpg
+12-20 00:02:41.740  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000228_784.jpg
+12-20 00:02:41.745  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000228_784_normal.jpg
+12-20 00:02:41.763  1677  3714 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000228_784_normal.jpg
+12-20 00:02:41.773  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000228_784.jpg
+12-20 00:02:41.798  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000228_784_normal.jpg
+12-20 00:02:46.481   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#1] No local sync point found
+12-20 00:02:57.187  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329777-IMG_20261220_000257_083_normal.jpg
+12-20 00:02:57.192  1677  3714 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329777-IMG_20261220_000257_083_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000257_083_normal.jpg
+12-20 00:02:59.721  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329779-IMG_20261220_000257_083.jpg
+12-20 00:02:59.725  1677  1700 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329779-IMG_20261220_000257_083.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000257_083.jpg
+12-20 00:03:10.075  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000257_083_normal.jpg
+12-20 00:03:10.090  1677  3714 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000257_083.jpg
+12-20 00:03:10.097  1677  3714 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000257_083.jpg
+12-20 00:03:10.106  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000257_083_normal.jpg
+12-20 00:03:10.110  1677  1701 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000257_083.jpg
+12-20 00:03:10.131  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000257_083_normal.jpg
+12-20 00:03:26.523  1677 10341 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329806-IMG_20261220_000326_451_normal.jpg
+12-20 00:03:26.571  1677 10341 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329806-IMG_20261220_000326_451_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000326_451_normal.jpg
+12-20 00:03:29.423  1677 10341 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329809-IMG_20261220_000326_451.jpg
+12-20 00:03:29.487  1677 10341 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329809-IMG_20261220_000326_451.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000326_451.jpg
+12-20 00:03:39.753  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000326_451.jpg
+12-20 00:03:39.763  1677 10341 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000326_451.jpg
+12-20 00:03:39.770  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000326_451_normal.jpg
+12-20 00:03:39.776  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000326_451_normal.jpg
+12-20 00:03:39.782  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000326_451.jpg
+12-20 00:03:39.813  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000326_451_normal.jpg
+12-20 00:03:54.625  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329834-IMG_20261220_000354_500_normal.jpg
+12-20 00:03:54.683  1677  1700 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329834-IMG_20261220_000354_500_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000354_500_normal.jpg
+12-20 00:03:57.919  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329837-IMG_20261220_000354_500.jpg
+12-20 00:03:57.953  1677  1700 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329837-IMG_20261220_000354_500.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000354_500.jpg
+12-20 00:04:06.495   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0] No local sync point found
+12-20 00:04:08.383  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000354_500_normal.jpg
+12-20 00:04:08.392  1677 10341 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000354_500.jpg
+12-20 00:04:08.395  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000354_500_normal.jpg
+12-20 00:04:08.397  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000354_500.jpg
+12-20 00:04:08.747  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000354_500_normal.jpg
+12-20 00:04:08.803  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000354_500.jpg
+12-20 00:04:26.042   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#1] No local sync point found
+12-20 00:04:36.977  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329876-VID_20261220_000435_832.mp4
+12-20 00:04:47.540  1677  3720 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329876-VID_20261220_000435_832.mp4 to /storage/emulated/0/DCIM/LumaCam/VID_20261220_000435_832.mp4
+12-20 00:04:47.680  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000435_832.mp4
+12-20 00:04:47.844  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000435_832.mp4
+12-20 00:04:47.907  1677  9968 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000435_832.mp4
+12-20 00:04:47.913  1677  9968 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000435_832.mp4
+12-20 00:04:47.921  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000435_832.mp4
+12-20 00:04:47.955  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000435_832.mp4
+12-20 00:04:48.025  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000435_832.mp4
+12-20 00:04:48.239  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000435_832.mp4
+12-20 00:05:16.629  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329916-VID_20261220_000514_926.mp4
+12-20 00:05:27.958  1677  3723 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329916-VID_20261220_000514_926.mp4 to /storage/emulated/0/DCIM/LumaCam/VID_20261220_000514_926.mp4
+12-20 00:05:28.191  1677  6994 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000514_926.mp4
+12-20 00:05:28.840  1677  3979 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000514_926.mp4
+12-20 00:05:28.994  1677  3979 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000514_926.mp4
+12-20 00:05:29.191  1677  3979 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000514_926.mp4
+12-20 00:05:29.396  1677  3979 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000514_926.mp4
+12-20 00:05:45.756   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#1] No local sync point found
+12-20 00:05:55.549   342  1104 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000033,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-20 00:05:55.585   342   551 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000033,api:0,p:-1,c:342) disconnect: not connected (req=1)
+12-20 00:05:55.595   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0] No local sync point found
+12-20 00:06:38.020  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798329997-IMG_20261220_000637_927_normal.jpg
+12-20 00:06:38.061  1677  3979 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798329997-IMG_20261220_000637_927_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000637_927_normal.jpg
+12-20 00:06:44.340  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798330004-IMG_20261220_000637_927.jpg
+12-20 00:06:44.343  1677  3979 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798330004-IMG_20261220_000637_927.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000637_927.jpg
+12-20 00:06:54.614  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000637_927_normal.jpg
+12-20 00:06:54.674  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000637_927.jpg
+12-20 00:06:54.682  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000637_927.jpg
+12-20 00:06:54.695  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000637_927_normal.jpg
+12-20 00:06:54.707  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000637_927.jpg
+12-20 00:06:54.734  1677  3720 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000637_927_normal.jpg
+12-20 00:07:17.551  1677  9968 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798330037-IMG_20261220_000717_421_normal.jpg
+12-20 00:07:17.575  1677  9968 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798330037-IMG_20261220_000717_421_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000717_421_normal.jpg
+12-20 00:07:25.580  1677  9968 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798330045-IMG_20261220_000717_421.jpg
+12-20 00:07:25.589  1677  9968 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798330045-IMG_20261220_000717_421.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000717_421.jpg
+12-20 00:07:36.081  1677  3714 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000717_421.jpg
+12-20 00:07:36.110  1677  9968 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000717_421_normal.jpg
+12-20 00:07:36.151  1677  3712 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000717_421_normal.jpg
+12-20 00:07:36.163  1677  3712 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000717_421_normal.jpg
+12-20 00:07:36.183  1677  3712 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000717_421.jpg
+12-20 00:07:36.244  1677  3712 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000717_421.jpg
+12-20 00:08:13.735  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798330093-IMG_20261220_000813_618_normal.jpg
+12-20 00:08:13.745  1677  3979 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798330093-IMG_20261220_000813_618_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000813_618_normal.jpg
+12-20 00:08:19.972  1677  3979 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798330099-IMG_20261220_000813_618.jpg
+12-20 00:08:19.984  1677  3979 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798330099-IMG_20261220_000813_618.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000813_618.jpg
+12-20 00:08:30.253  1677  8693 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000813_618.jpg
+12-20 00:08:30.264  1677  8693 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000813_618.jpg
+12-20 00:08:30.356  1677  8693 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000813_618_normal.jpg
+12-20 00:08:30.364  1677  8693 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000813_618_normal.jpg
+12-20 00:08:30.369  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000813_618_normal.jpg
+12-20 00:08:48.056  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798330128-VID_20261220_000846_437.mp4
+12-20 00:08:59.412  1677 10341 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798330128-VID_20261220_000846_437.mp4 to /storage/emulated/0/DCIM/LumaCam/VID_20261220_000846_437.mp4
+12-20 00:09:09.845  1677 10341 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000846_437.mp4
+12-20 00:09:10.232  1677 10341 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000846_437.mp4
+12-20 00:09:10.258  1677 10341 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000846_437.mp4
+12-20 00:09:10.496  1677  1700 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000846_437.mp4
+12-20 00:09:10.810  1677  1700 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000846_437.mp4
+12-20 00:09:11.172  1677  1700 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000846_437.mp4
+12-20 00:09:11.569  1677  1700 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000846_437.mp4
+12-20 00:09:32.048   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0] No local sync point found
+12-20 00:09:44.796   342   383 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#1](id:15600000036,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-20 00:09:44.859   342  1104 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#1](id:15600000036,api:0,p:-1,c:342) disconnect: not connected (req=1)
+12-20 00:09:50.536  1677  9650 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_000846_437.mp4
+12-20 00:09:58.653  1677  9650 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000813_618.jpg
+12-20 00:09:58.727  1677  9650 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000813_618_normal.jpg
+12-20 00:10:04.714  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_000813_618_normal.jpg
+12-20 00:10:28.743  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798330228-IMG_20261220_001028_731_focus.jpg
+12-20 00:10:28.747  1677  2064 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798330228-IMG_20261220_001028_731_focus.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001028_731_focus.jpg
+12-20 00:10:28.972  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001028_731_focus.jpg
+12-20 00:10:38.821  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001028_731_focus.jpg
+12-20 00:10:38.828  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001028_731_focus.jpg
+12-20 00:10:40.924   495   537 I ActivityManager: Start proc 13702:io.github.sensengutierrez.lumacam/u0a167 for pre-top-activity {io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-20 00:10:57.328   342   377 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000040,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-20 00:10:57.333   342   377 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000040,api:0,p:-1,c:342) disconnect: not connected (req=1)
+12-20 00:11:19.212  1677  3714 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798330279-IMG_20261220_001114_290_normal.jpg
+12-20 00:11:19.273  1677  2064 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798330279-IMG_20261220_001114_290_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001114_290_normal.jpg
+12-20 00:11:29.720   342   551 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#1](id:15600000041,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has been abandoned
+12-20 00:11:29.753  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001114_290_normal.jpg
+12-20 00:11:29.762  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001114_290_normal.jpg
+12-20 00:11:29.777  1677  3714 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001114_290_normal.jpg
+12-20 00:11:29.789  1677  3715 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798330289-IMG_20261220_001114_290.jpg
+12-20 00:11:29.794  1677  3715 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798330289-IMG_20261220_001114_290.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001114_290.jpg
+12-20 00:11:29.852  1677  7271 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001114_290.jpg
+12-20 00:11:29.907  1677  7271 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001114_290.jpg
+12-20 00:11:40.335   342  1328 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000042,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-20 00:11:40.352   342  1328 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000042,api:0,p:-1,c:342) disconnect: not connected (req=1)
+12-20 00:11:40.355  1677  1701 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001114_290.jpg
+12-20 00:11:40.443  1677  1701 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001114_290.jpg
+12-20 00:11:40.456  1677  1701 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001114_290.jpg
+12-20 00:11:55.395   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#1] No local sync point found
+12-20 00:12:11.112  1677  1701 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798330330-VID_20261220_001208_097.mp4
+12-20 00:12:24.808  1677  1701 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798330330-VID_20261220_001208_097.mp4 to /storage/emulated/0/DCIM/LumaCam/VID_20261220_001208_097.mp4
+12-20 00:12:35.985  1677  3723 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/VID_20261220_001208_097.mp4
+12-20 00:12:36.161  1677  3723 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_001208_097.mp4
+12-20 00:12:36.282  1677  3723 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_001208_097.mp4
+12-20 00:12:36.482  1677  6994 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_001208_097.mp4
+12-20 00:12:36.521  1677  6994 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_001208_097.mp4
+12-20 00:12:37.218  1677  6994 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_001208_097.mp4
+12-20 00:12:37.360  1677  6994 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_001208_097.mp4
+12-20 00:12:37.370  1677  6994 W MediaProvider: Using FUSE for /storage/emulated/0/DCIM/LumaCam/VID_20261220_001208_097.mp4
+12-20 00:13:49.714   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#1] No local sync point found
+12-20 00:13:49.862 13702 13733 I LutProcessor: output for 1: 480x640
+12-20 00:14:47.759 13702 13702 I LumaCam : voice: English
+12-20 00:14:47.772 13702 13702 I LumaCam : voice says: Good! Press the button
+12-20 00:15:03.713 13702 13702 I LumaCam : voice says: Turn slowly, then press again to finish.
+12-20 00:15:09.427 13702 13702 I LumaCam : voice says: Keep turning , press to finish
+12-20 00:15:21.893 13702 13702 I LumaCam : voice says: Joining the panorama.
+12-20 00:15:24.544 13702 13737 I LumaCam : world: 28 frames, covered 0.5822222
+12-20 00:15:27.376  1677  6994 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798330527-IMG_20261220_001527_354_panorama.jpg
+12-20 00:15:27.392  1677  6994 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798330527-IMG_20261220_001527_354_panorama.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001527_354_panorama.jpg
+12-20 00:15:27.457 13702 13702 I LumaCam : voice says: Panorama saved
+12-20 00:15:38.439  1677  6994 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001527_354_panorama.jpg
+12-20 00:15:38.553  1677  6994 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001527_354_panorama.jpg
+12-20 00:15:47.811 13702 13702 I LumaCam : voice says: Good! Press the button
+12-20 00:15:53.458 13702 13702 W CameraUseCaseAdapter: Unused effects: [io.github.sensengutierrez.lumacam.LutEffect@11b6f11]
+12-20 00:15:53.458 13702 13702 W CameraUseCaseAdapter: Unused effects: [io.github.sensengutierrez.lumacam.LutEffect@11b6f11]
+12-20 00:15:53.519 13702 13702 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@61f1882)
+12-20 00:15:53.749   342  1328 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000046,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-20 00:15:53.756   342  1328 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000046,api:0,p:-1,c:342) disconnect: not connected (req=1)
+12-20 00:15:53.909 13702 13733 I LutProcessor: output for 1: 1200x1600
+12-20 00:15:56.134   342  1328 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#1](id:15600000048,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-20 00:15:56.467 13702 13702 I LumaCam : voice: English
+12-20 00:15:56.469 13702 13702 I LumaCam : voice says: Hold the phone up high, look down at it, and press the button.
+12-20 00:18:06.520 13702 14279 W GooglePlayServicesUtil: Google Play services out of date for io.github.sensengutierrez.lumacam.  Requires 203400000 but found 201817023
+12-20 00:18:06.560 13702 14279 W GooglePlayServicesUtil: Google Play services out of date for io.github.sensengutierrez.lumacam.  Requires 203400000 but found 201817023
+12-20 00:18:41.060   495   537 I ActivityManager: Start proc 15102:io.github.sensengutierrez.lumacam/u0a167 for pre-top-activity {io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity}
+12-20 00:18:42.425   495   535 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.sensengutierrez.lumacam/1/io.github.sensengutierrez.lumacam.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-20 00:18:42.513 15102 15102 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@aaa3ace)
+12-20 00:18:43.993 15102 15128 I LutProcessor: output for 1: 480x640
+12-20 00:27:29.569 15102 15102 W CameraUseCaseAdapter: Unused effects: [io.github.sensengutierrez.lumacam.LutEffect@d233705]
+12-20 00:27:29.604   342   377 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:1560000004d,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-20 00:27:37.649 15102 15102 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@85c2b6c)
+12-20 00:27:37.747   495   535 D ArtManagerInternalImpl: /data/misc/iorapd/io.github.sensengutierrez.lumacam/1/io.github.sensengutierrez.lumacam.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-20 00:27:38.441 15102 16948 I LutProcessor: output for 1: 480x640
+12-20 00:27:52.150 16996 16996 D AndroidRuntime: Shutting down VM
+12-20 00:27:52.835 17013 17013 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:27:52.836 17013 17013 I AndroidRuntime: Using default boot image
+12-20 00:27:52.836 17013 17013 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:27:52.992 17013 17013 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:27:53.041 17013 17013 D AndroidRuntime: Shutting down VM
+12-20 00:27:53.340  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_001114_290.jpg
+12-20 00:27:53.907   342  1328 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000052,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-20 00:27:54.077   342   377 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000052,api:0,p:-1,c:342) disconnect: not connected (req=1)
+12-20 00:27:59.865 17038 17038 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:27:59.866 17038 17038 I AndroidRuntime: Using default boot image
+12-20 00:27:59.866 17038 17038 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:27:59.913 17038 17038 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:00.937 17038 17038 D AndroidRuntime: Shutting down VM
+12-20 00:28:01.402 17055 17055 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:01.403 17055 17055 I AndroidRuntime: Using default boot image
+12-20 00:28:01.403 17055 17055 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:01.452 17055 17055 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:28:01.456 17055 17055 D AndroidRuntime: Shutting down VM
+12-20 00:28:02.908 17069 17069 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:02.909 17069 17069 I AndroidRuntime: Using default boot image
+12-20 00:28:02.909 17069 17069 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:02.957 17069 17069 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:03.994 17069 17069 D AndroidRuntime: Shutting down VM
+12-20 00:28:04.467 17086 17086 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:04.468 17086 17086 I AndroidRuntime: Using default boot image
+12-20 00:28:04.468 17086 17086 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:04.515 17086 17086 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:28:04.519 17086 17086 D AndroidRuntime: Shutting down VM
+12-20 00:28:06.290 17105 17105 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:06.291 17105 17105 I AndroidRuntime: Using default boot image
+12-20 00:28:06.291 17105 17105 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:06.341 17105 17105 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:07.375 17105 17105 D AndroidRuntime: Shutting down VM
+12-20 00:28:07.836 17122 17122 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:07.837 17122 17122 I AndroidRuntime: Using default boot image
+12-20 00:28:07.837 17122 17122 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:07.885 17122 17122 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:28:07.889 17122 17122 D AndroidRuntime: Shutting down VM
+12-20 00:28:09.342 17135 17135 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:09.343 17135 17135 I AndroidRuntime: Using default boot image
+12-20 00:28:09.343 17135 17135 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:09.392 17135 17135 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:10.421 17135 17135 D AndroidRuntime: Shutting down VM
+12-20 00:28:10.889 17152 17152 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:10.890 17152 17152 I AndroidRuntime: Using default boot image
+12-20 00:28:10.890 17152 17152 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:10.939 17152 17152 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:28:10.943 17152 17152 D AndroidRuntime: Shutting down VM
+12-20 00:28:12.754 17171 17171 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:12.755 17171 17171 I AndroidRuntime: Using default boot image
+12-20 00:28:12.755 17171 17171 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:12.806 17171 17171 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:13.840 17171 17171 D AndroidRuntime: Shutting down VM
+12-20 00:28:14.302 17188 17188 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:14.304 17188 17188 I AndroidRuntime: Using default boot image
+12-20 00:28:14.304 17188 17188 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:14.353 17188 17188 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:28:14.358 17188 17188 D AndroidRuntime: Shutting down VM
+12-20 00:28:15.809 17201 17201 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:15.810 17201 17201 I AndroidRuntime: Using default boot image
+12-20 00:28:15.810 17201 17201 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:15.858 17201 17201 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:16.893 17201 17201 D AndroidRuntime: Shutting down VM
+12-20 00:28:17.356 17218 17218 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:17.358 17218 17218 I AndroidRuntime: Using default boot image
+12-20 00:28:17.358 17218 17218 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:17.408 17218 17218 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:28:17.411 17218 17218 D AndroidRuntime: Shutting down VM
+12-20 00:28:19.221 17237 17237 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:19.222 17237 17237 I AndroidRuntime: Using default boot image
+12-20 00:28:19.222 17237 17237 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:19.272 17237 17237 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:20.310 17237 17237 D AndroidRuntime: Shutting down VM
+12-20 00:28:20.785 17254 17254 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:20.787 17254 17254 I AndroidRuntime: Using default boot image
+12-20 00:28:20.787 17254 17254 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:20.834 17254 17254 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:28:20.840 17254 17254 D AndroidRuntime: Shutting down VM
+12-20 00:28:22.294 17267 17267 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:22.296 17267 17267 I AndroidRuntime: Using default boot image
+12-20 00:28:22.296 17267 17267 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:22.345 17267 17267 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:23.374 17267 17267 D AndroidRuntime: Shutting down VM
+12-20 00:28:23.842 17284 17284 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:23.843 17284 17284 I AndroidRuntime: Using default boot image
+12-20 00:28:23.843 17284 17284 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:23.892 17284 17284 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:28:23.897 17284 17284 D AndroidRuntime: Shutting down VM
+12-20 00:28:25.663 17303 17303 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:25.664 17303 17303 I AndroidRuntime: Using default boot image
+12-20 00:28:25.664 17303 17303 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:25.712 17303 17303 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:26.736 17303 17303 D AndroidRuntime: Shutting down VM
+12-20 00:28:27.199 17320 17320 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:27.200 17320 17320 I AndroidRuntime: Using default boot image
+12-20 00:28:27.200 17320 17320 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:27.250 17320 17320 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:28:27.255 17320 17320 D AndroidRuntime: Shutting down VM
+12-20 00:28:28.116 15102 15102 D SurfaceProcessorNode: SurfaceProcessorNode Transform (Processor=SurfaceProcessorWithExecutor(io.github.sensengutierrez.lumacam.LutProcessor@85c2b6c)
+12-20 00:28:28.178 15102 16948 I LutProcessor: output for 1: 480x640
+12-20 00:28:38.618 17351 17351 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:38.620 17351 17351 I AndroidRuntime: Using default boot image
+12-20 00:28:38.620 17351 17351 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:38.794 17351 17351 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:40.924 17351 17351 D AndroidRuntime: Shutting down VM
+12-20 00:28:41.785 17368 17368 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:41.787 17368 17368 I AndroidRuntime: Using default boot image
+12-20 00:28:41.787 17368 17368 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:42.149 17368 17368 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:28:42.173 17368 17368 D AndroidRuntime: Shutting down VM
+12-20 00:28:44.885 17383 17383 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:44.902 17383 17383 I AndroidRuntime: Using default boot image
+12-20 00:28:44.902 17383 17383 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:45.056 17383 17383 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:46.989 17383 17383 D AndroidRuntime: Shutting down VM
+12-20 00:28:48.714 17400 17400 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:48.716 17400 17400 I AndroidRuntime: Using default boot image
+12-20 00:28:48.716 17400 17400 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:48.827 17400 17400 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:50.041 17400 17400 D AndroidRuntime: Shutting down VM
+12-20 00:28:51.875 17417 17417 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:51.895 17417 17417 I AndroidRuntime: Using default boot image
+12-20 00:28:51.895 17417 17417 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:52.054 17417 17417 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:54.013 17417 17417 D AndroidRuntime: Shutting down VM
+12-20 00:28:56.742 17441 17441 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:28:56.748 17441 17441 I AndroidRuntime: Using default boot image
+12-20 00:28:56.748 17441 17441 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:28:56.993 17441 17441 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:28:59.142 17441 17441 D AndroidRuntime: Shutting down VM
+12-20 00:29:00.755 17458 17458 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:29:00.757 17458 17458 I AndroidRuntime: Using default boot image
+12-20 00:29:00.757 17458 17458 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:29:00.972 17458 17458 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:29:03.043 17458 17458 D AndroidRuntime: Shutting down VM
+12-20 00:29:04.713 17475 17475 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:29:04.715 17475 17475 I AndroidRuntime: Using default boot image
+12-20 00:29:04.715 17475 17475 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:29:04.832 17475 17475 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:29:06.086 17475 17475 D AndroidRuntime: Shutting down VM
+12-20 00:29:09.027 17498 17498 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:29:09.039 17498 17498 I AndroidRuntime: Using default boot image
+12-20 00:29:09.039 17498 17498 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:29:09.200 17498 17498 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:29:11.084 17498 17498 D AndroidRuntime: Shutting down VM
+12-20 00:29:11.740 17515 17515 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:29:11.789 17515 17515 I AndroidRuntime: Using default boot image
+12-20 00:29:11.790 17515 17515 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:29:12.064 17515 17515 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:29:12.092 17515 17515 D AndroidRuntime: Shutting down VM
+12-20 00:29:13.843 17530 17530 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:29:13.850 17530 17530 I AndroidRuntime: Using default boot image
+12-20 00:29:13.850 17530 17530 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:29:14.210 17530 17530 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:29:16.141 17530 17530 D AndroidRuntime: Shutting down VM
+12-20 00:29:16.773 17549 17549 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:29:16.774 17549 17549 I AndroidRuntime: Using default boot image
+12-20 00:29:16.774 17549 17549 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:29:17.021 17549 17549 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:29:17.026 17549 17549 D AndroidRuntime: Shutting down VM
+12-20 00:29:17.578  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798331357-IMG_20261220_002917_558_normal.jpg
+12-20 00:29:17.583  1677  2064 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798331357-IMG_20261220_002917_558_normal.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_002917_558_normal.jpg
+12-20 00:29:21.261  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798331361-IMG_20261220_002917_558.jpg
+12-20 00:29:21.268  1677  2064 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798331361-IMG_20261220_002917_558.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_002917_558.jpg
+12-20 00:29:31.645  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_002917_558_normal.jpg
+12-20 00:29:31.650  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_002917_558.jpg
+12-20 00:29:31.655  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_002917_558.jpg
+12-20 00:29:31.656  1677  2064 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_002917_558_normal.jpg
+12-20 00:29:31.661  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_002917_558.jpg
+12-20 00:29:31.724  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_002917_558_normal.jpg
+12-20 00:29:42.817 17581 17581 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:29:42.819 17581 17581 I AndroidRuntime: Using default boot image
+12-20 00:29:42.819 17581 17581 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:29:42.975 17581 17581 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:29:44.256 17581 17581 D AndroidRuntime: Shutting down VM
+12-20 00:29:44.860 17599 17599 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:29:44.862 17599 17599 I AndroidRuntime: Using default boot image
+12-20 00:29:44.862 17599 17599 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:29:45.071 17599 17599 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:29:45.089 17599 17599 D AndroidRuntime: Shutting down VM
+12-20 00:29:45.700   342  1104 E BufferQueueProducer: [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.MainActivity#0](id:15600000055,api:0,p:-1,c:342) dequeueBuffer: BufferQueue has no connected producer
+12-20 00:29:50.691 17623 17623 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:29:50.693 17623 17623 I AndroidRuntime: Using default boot image
+12-20 00:29:50.693 17623 17623 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:29:50.740 17623 17623 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:29:50.745 17623 17623 D AndroidRuntime: Shutting down VM
+12-20 00:29:51.076  1677  8693 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_002917_558.jpg
+12-20 00:29:51.154   342   342 E Layer   : [SurfaceView - io.github.sensengutierrez.lumacam/io.github.sensengutierrez.lumacam.ViewerActivity#0] No local sync point found
+12-20 00:29:51.359  1677  8693 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_002917_558_normal.jpg
+12-20 00:29:55.236 17644 17644 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:29:55.237 17644 17644 I AndroidRuntime: Using default boot image
+12-20 00:29:55.237 17644 17644 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:29:55.288 17644 17644 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:29:56.305 17644 17644 D AndroidRuntime: Shutting down VM
+12-20 00:29:56.769 17661 17661 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:29:56.770 17661 17661 I AndroidRuntime: Using default boot image
+12-20 00:29:56.770 17661 17661 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:29:56.820 17661 17661 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:29:56.825 17661 17661 D AndroidRuntime: Shutting down VM
+12-20 00:29:56.892  1677  6602 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_002917_558_normal.jpg
+12-20 00:30:03.511 17684 17684 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:30:03.512 17684 17684 I AndroidRuntime: Using default boot image
+12-20 00:30:03.512 17684 17684 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:30:03.559 17684 17684 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:30:04.577 17684 17684 D AndroidRuntime: Shutting down VM
+12-20 00:30:05.050 17701 17701 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:30:05.051 17701 17701 I AndroidRuntime: Using default boot image
+12-20 00:30:05.051 17701 17701 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:30:05.100 17701 17701 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:30:05.104 17701 17701 D AndroidRuntime: Shutting down VM
+12-20 00:30:15.793 17721 17721 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:30:15.794 17721 17721 I AndroidRuntime: Using default boot image
+12-20 00:30:15.794 17721 17721 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:30:15.841 17721 17721 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:30:16.866 17721 17721 D AndroidRuntime: Shutting down VM
+12-20 00:30:18.329 17738 17738 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:30:18.330 17738 17738 I AndroidRuntime: Using default boot image
+12-20 00:30:18.330 17738 17738 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:30:18.378 17738 17738 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:30:19.394 17738 17738 D AndroidRuntime: Shutting down VM
+12-20 00:30:20.868 17755 17755 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:30:20.869 17755 17755 I AndroidRuntime: Using default boot image
+12-20 00:30:20.869 17755 17755 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:30:20.917 17755 17755 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:30:21.936 17755 17755 D AndroidRuntime: Shutting down VM
+12-20 00:30:23.635 17778 17778 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:30:23.636 17778 17778 I AndroidRuntime: Using default boot image
+12-20 00:30:23.636 17778 17778 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:30:23.695 17778 17778 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:30:24.715 17778 17778 D AndroidRuntime: Shutting down VM
+12-20 00:30:25.176 17795 17795 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:30:25.178 17795 17795 I AndroidRuntime: Using default boot image
+12-20 00:30:25.178 17795 17795 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:30:25.223 17795 17795 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:30:25.227 17795 17795 D AndroidRuntime: Shutting down VM
+12-20 00:30:25.291 15102 17811 W GooglePlayServicesUtil: Google Play services out of date for io.github.sensengutierrez.lumacam.  Requires 203400000 but found 201817023
+12-20 00:30:25.338 15102 17676 I LumaCam : subject finder not available: com.google.mlkit.common.MlKitException: Waiting for the subject segmentation optional module to be downloaded. Please wait.
+12-20 00:30:25.339 15102 17811 W GooglePlayServicesUtil: Google Play services out of date for io.github.sensengutierrez.lumacam.  Requires 203400000 but found 201817023
+12-20 00:30:25.386 15102 17811 W GooglePlayServicesUtil: Google Play services out of date for io.github.sensengutierrez.lumacam.  Requires 203400000 but found 201817023
+12-20 00:30:25.394 15102 17811 W GooglePlayServicesUtil: Google Play services out of date for io.github.sensengutierrez.lumacam.  Requires 203400000 but found 201817023
+12-20 00:30:25.504 15102 17811 W GooglePlayServicesUtil: Google Play services out of date for io.github.sensengutierrez.lumacam.  Requires 203400000 but found 201817023
+12-20 00:30:25.508 15102 17811 W GooglePlayServicesUtil: Google Play services out of date for io.github.sensengutierrez.lumacam.  Requires 203400000 but found 201817023
+12-20 00:30:25.622 15102 17676 I LumaCam : in the picture: [Pattern, Screenshot, Toy, Poster, Paper]
+12-20 00:30:25.623 15102 17811 W GooglePlayServicesUtil: Google Play services out of date for io.github.sensengutierrez.lumacam.  Requires 203400000 but found 201817023
+12-20 00:30:25.649 15102 17676 I LumaCam : subject finder not available: com.google.mlkit.common.MlKitException: Waiting for the subject segmentation optional module to be downloaded. Please wait.
+12-20 00:30:25.841 15102 17676 I LumaCam : in the picture: [Pattern, Screenshot, Toy, Poster, Paper]
+12-20 00:30:45.938 17832 17832 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:30:45.940 17832 17832 I AndroidRuntime: Using default boot image
+12-20 00:30:45.940 17832 17832 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:30:45.987 17832 17832 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:30:47.003 17832 17832 D AndroidRuntime: Shutting down VM
+12-20 00:30:47.465 17849 17849 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:30:47.466 17849 17849 I AndroidRuntime: Using default boot image
+12-20 00:30:47.466 17849 17849 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:30:47.515 17849 17849 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:30:47.520 17849 17849 D AndroidRuntime: Shutting down VM
+12-20 00:30:47.554 15102 17676 I LumaCam : subject finder not available: com.google.mlkit.common.MlKitException: Waiting for the subject segmentation optional module to be downloaded. Please wait.
+12-20 00:30:47.727 15102 17676 I LumaCam : in the picture: [Pattern, Screenshot, Toy, Poster, Paper]
+12-20 00:31:03.221 17870 17870 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:31:03.222 17870 17870 I AndroidRuntime: Using default boot image
+12-20 00:31:03.222 17870 17870 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:31:03.269 17870 17870 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-20 00:31:04.285 17870 17870 D AndroidRuntime: Shutting down VM
+12-20 00:31:04.748 17887 17887 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-20 00:31:04.749 17887 17887 I AndroidRuntime: Using default boot image
+12-20 00:31:04.749 17887 17887 I AndroidRuntime: Leaving lock profiling enabled
+12-20 00:31:04.796 17887 17887 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-20 00:31:04.800 17887 17887 D AndroidRuntime: Shutting down VM
+12-20 00:31:04.817  1677  6602 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_002917_558_normal.jpg
+12-20 00:31:04.882 15102 17676 I LumaCam : subject finder not available: com.google.mlkit.common.MlKitException: Waiting for the subject segmentation optional module to be downloaded. Please wait.
+12-20 00:31:04.992 15102 17676 I LumaCam : in the picture: [Pattern, Screenshot, Toy, Poster]
+12-20 00:31:05.429  1677  6602 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/.pending-1798331465-IMG_20261220_003105_417_art.jpg
+12-20 00:31:05.433  1677  6602 D MediaProvider: Moving /storage/emulated/0/DCIM/LumaCam/.pending-1798331465-IMG_20261220_003105_417_art.jpg to /storage/emulated/0/DCIM/LumaCam/IMG_20261220_003105_417_art.jpg
+12-20 00:31:05.586  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_003105_417_art.jpg
+12-20 00:31:15.514  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_003105_417_art.jpg
+12-20 00:31:15.522  1677  1700 I MediaProvider: Using lower FS for /storage/emulated/0/DCIM/LumaCam/IMG_20261220_003105_417_art.jpg
