@@ -1,0 +1,324 @@
+Performing Streamed Install
+Success
+
+shot 01_start pid=2973
+shot 02_menu pid=2973
+shot 02b_smart_live pid=2973
+shot 02c_live_taken pid=2973
+live:
+total 572
+-rwxrwx--- 1 u0_a188 media_rw 295188 2026-12-19 23:46 IMG_20261219_234624_789.jpg
+-rwxrwx--- 1 u0_a188 media_rw 275854 2026-12-19 23:46 IMG_20261219_234624_789_normal.jpg
+
+shot 02d_gallery_live pid=2973
+shot 02e_live_playing pid=2973
+shot 02f_live_over pid=2973
+shot 02f2_share pid=2973
+NOT FOUND: Moving video (works everywhere)
+shot 02f3_sheet pid=2973
+shot 02g_touch_on pid=2973
+touch:
+total 1400
+-rwxrwx--- 1 u0_a188 media_rw 295188 2026-12-19 23:46 IMG_20261219_234624_789.jpg
+-rwxrwx--- 1 u0_a188 media_rw 275854 2026-12-19 23:46 IMG_20261219_234624_789_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw 560313 2026-12-19 23:48 IMG_20261219_234803_169.MP.jpg
+-rwxrwx--- 1 u0_a188 media_rw 276326 2026-12-19 23:48 IMG_20261219_234803_169.MP_normal.jpg
+
+shot 02j_proof pid=2973
+shot 02h_settings pid=2973
+shot 02i_owner pid=2973
+shot 03_style pid=2973
+style:
+total 1952
+-rwxrwx--- 1 u0_a188 media_rw 295188 2026-12-19 23:46 IMG_20261219_234624_789.jpg
+-rwxrwx--- 1 u0_a188 media_rw 275854 2026-12-19 23:46 IMG_20261219_234624_789_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw 560313 2026-12-19 23:48 IMG_20261219_234803_169.MP.jpg
+-rwxrwx--- 1 u0_a188 media_rw 276326 2026-12-19 23:48 IMG_20261219_234803_169.MP_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw 275637 2026-12-19 23:50 IMG_20261219_235023_990.jpg
+-rwxrwx--- 1 u0_a188 media_rw 275816 2026-12-19 23:50 IMG_20261219_235023_990_normal.jpg
+
+shot 04_portrait_ai pid=2973
+shot 04b_portrait_panel pid=2973
+shot 05_portrait_spot pid=2973
+shot 06_spot_moved pid=2973
+shot 06b_macro pid=2973
+shot 07_night pid=2973
+shot 08_night_done pid=2973
+photos:
+total 3972
+-rwxrwx--- 1 u0_a188 media_rw 295188 2026-12-19 23:46 IMG_20261219_234624_789.jpg
+-rwxrwx--- 1 u0_a188 media_rw 275854 2026-12-19 23:46 IMG_20261219_234624_789_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw 560313 2026-12-19 23:48 IMG_20261219_234803_169.MP.jpg
+-rwxrwx--- 1 u0_a188 media_rw 276326 2026-12-19 23:48 IMG_20261219_234803_169.MP_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw 275637 2026-12-19 23:50 IMG_20261219_235023_990.jpg
+-rwxrwx--- 1 u0_a188 media_rw 275816 2026-12-19 23:50 IMG_20261219_235023_990_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw 207260 2026-12-19 23:51 IMG_20261219_235056_770.jpg
+-rwxrwx--- 1 u0_a188 media_rw 276229 2026-12-19 23:50 IMG_20261219_235056_770_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw 179734 2026-12-19 23:51 IMG_20261219_235144_065.jpg
+-rwxrwx--- 1 u0_a188 media_rw 276715 2026-12-19 23:51 IMG_20261219_235144_065_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw 277312 2026-12-19 23:52 IMG_20261219_235228_624.jpg
+-rwxrwx--- 1 u0_a188 media_rw 276797 2026-12-19 23:52 IMG_20261219_235228_624_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw 252083 2026-12-19 23:53 IMG_20261219_235306_795.jpg
+-rwxrwx--- 1 u0_a188 media_rw 276005 2026-12-19 23:53 IMG_20261219_235306_795_normal.jpg
+
+shot 09a_video pid=2973
+shot 09_video pid=2973
+shot 10_cinematic pid=2973
+shot 11_cinematic_rec pid=2973
+shot 12_slow pid=2973
+shot 12a_after_refusal pid=2973
+shot 12a2_after_second pid=2973
+shot 12b_slow_rec pid=2973
+shot 12bb_back_to_view pid=2973
+shot 12c_slow_zoom pid=2973
+shot 13_lapse pid=2973
+shot 13b_hint pid=2973
+shot 14_lapse_rec pid=2973
+shot 14b_lapse30 pid=2973
+shot 14c_lapse2 pid=2973
+video:
+total 21488
+-rwxrwx--- 1 u0_a188 media_rw  295188 2026-12-19 23:46 IMG_20261219_234624_789.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275854 2026-12-19 23:46 IMG_20261219_234624_789_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  560313 2026-12-19 23:48 IMG_20261219_234803_169.MP.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276326 2026-12-19 23:48 IMG_20261219_234803_169.MP_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275637 2026-12-19 23:50 IMG_20261219_235023_990.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275816 2026-12-19 23:50 IMG_20261219_235023_990_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  207260 2026-12-19 23:51 IMG_20261219_235056_770.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276229 2026-12-19 23:50 IMG_20261219_235056_770_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  179734 2026-12-19 23:51 IMG_20261219_235144_065.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276715 2026-12-19 23:51 IMG_20261219_235144_065_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  277312 2026-12-19 23:52 IMG_20261219_235228_624.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276797 2026-12-19 23:52 IMG_20261219_235228_624_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  252083 2026-12-19 23:53 IMG_20261219_235306_795.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276005 2026-12-19 23:53 IMG_20261219_235306_795_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw 5653797 2026-12-19 23:56 SLOW_20261219_235616_072.mp4
+-rwxrwx--- 1 u0_a188 media_rw  363973 2026-12-19 23:54 VID_20261219_235432_143.mp4
+-rwxrwx--- 1 u0_a188 media_rw  298179 2026-12-19 23:55 VID_20261219_235517_050.mp4
+-rwxrwx--- 1 u0_a188 media_rw 5478544 2026-12-19 23:57 VID_20261219_235714_670_5x.mp4
+-rwxrwx--- 1 u0_a188 media_rw 4315570 2026-12-19 23:59 VID_20261219_235815_186_30x.mp4
+-rwxrwx--- 1 u0_a188 media_rw 1777799 2026-12-20 00:00 VID_20261219_235950_499_2x.mp4
+
+shot 15_front_portrait pid=2973
+shot 15b_shapes pid=2973
+shot 15c_Full pid=2973
+shot 15c_16x9 pid=2973
+shot 15c_1x1 pid=2973
+shot 15c_4x3 pid=2973
+shot 15d_square_video pid=2973
+shot 15e_full_video pid=2973
+shot 16_planet pid=2973
+shot 16a_tunnel pid=2973
+shot 16b_fish_dark pid=2973
+shot 16c_fish_circle pid=2973
+shot 16d_action pid=2973
+shot 16e_action_rec pid=2973
+shot 17_gallery pid=2973
+shot 18_viewer pid=2973
+shot 18b_focus pid=2973
+shot 18c_focus_moved pid=2973
+shot 18d_focus_saved pid=2973
+final:
+total 26796
+-rwxrwx--- 1 u0_a188 media_rw  295188 2026-12-19 23:46 IMG_20261219_234624_789.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275854 2026-12-19 23:46 IMG_20261219_234624_789_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  560313 2026-12-19 23:48 IMG_20261219_234803_169.MP.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276326 2026-12-19 23:48 IMG_20261219_234803_169.MP_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275637 2026-12-19 23:50 IMG_20261219_235023_990.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275816 2026-12-19 23:50 IMG_20261219_235023_990_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  207260 2026-12-19 23:51 IMG_20261219_235056_770.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276229 2026-12-19 23:50 IMG_20261219_235056_770_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  179734 2026-12-19 23:51 IMG_20261219_235144_065.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276715 2026-12-19 23:51 IMG_20261219_235144_065_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  277312 2026-12-19 23:52 IMG_20261219_235228_624.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276797 2026-12-19 23:52 IMG_20261219_235228_624_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  252083 2026-12-19 23:53 IMG_20261219_235306_795.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276005 2026-12-19 23:53 IMG_20261219_235306_795_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  208994 2026-12-20 00:02 IMG_20261220_000124_469.jpg
+-rwxrwx--- 1 u0_a188 media_rw   55528 2026-12-20 00:01 IMG_20261220_000124_469_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  207088 2026-12-20 00:02 IMG_20261220_000231_951.jpg
+-rwxrwx--- 1 u0_a188 media_rw  206876 2026-12-20 00:02 IMG_20261220_000231_951_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  227899 2026-12-20 00:03 IMG_20261220_000303_590.jpg
+-rwxrwx--- 1 u0_a188 media_rw  222716 2026-12-20 00:03 IMG_20261220_000303_590_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  229590 2026-12-20 00:03 IMG_20261220_000334_034.jpg
+-rwxrwx--- 1 u0_a188 media_rw  223759 2026-12-20 00:03 IMG_20261220_000334_034_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  277214 2026-12-20 00:04 IMG_20261220_000407_122.jpg
+-rwxrwx--- 1 u0_a188 media_rw  277145 2026-12-20 00:04 IMG_20261220_000407_122_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  258643 2026-12-20 00:07 IMG_20261220_000644_712.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275928 2026-12-20 00:06 IMG_20261220_000644_712_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  247963 2026-12-20 00:07 IMG_20261220_000727_922.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276621 2026-12-20 00:07 IMG_20261220_000727_922_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  254775 2026-12-20 00:08 IMG_20261220_000829_745.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275818 2026-12-20 00:08 IMG_20261220_000829_745_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  184971 2026-12-20 00:10 IMG_20261220_001033_507_focus.jpg
+-rwxrwx--- 1 u0_a188 media_rw 5653797 2026-12-19 23:56 SLOW_20261219_235616_072.mp4
+-rwxrwx--- 1 u0_a188 media_rw  363973 2026-12-19 23:54 VID_20261219_235432_143.mp4
+-rwxrwx--- 1 u0_a188 media_rw  298179 2026-12-19 23:55 VID_20261219_235517_050.mp4
+-rwxrwx--- 1 u0_a188 media_rw 5478544 2026-12-19 23:57 VID_20261219_235714_670_5x.mp4
+-rwxrwx--- 1 u0_a188 media_rw 4315570 2026-12-19 23:59 VID_20261219_235815_186_30x.mp4
+-rwxrwx--- 1 u0_a188 media_rw 1777799 2026-12-20 00:00 VID_20261219_235950_499_2x.mp4
+-rwxrwx--- 1 u0_a188 media_rw  473170 2026-12-20 00:04 VID_20261220_000444_255.mp4
+-rwxrwx--- 1 u0_a188 media_rw  492933 2026-12-20 00:05 VID_20261220_000520_765.mp4
+-rwxrwx--- 1 u0_a188 media_rw  414918 2026-12-20 00:09 VID_20261220_000858_689.mp4
+
+shot 19_hidden_main pid=12085
+shot 19b_hidden_wide pid=12085
+shot 19b2_wide_matched pid=12085
+shot 19c_hidden_rec pid=12085
+shot 19d_back_to_main pid=12085
+shot 19e_slow_wide pid=12085
+shot 19f_macro_wide pid=12085
+shot 19g_pano pid=12085
+shot 19h_pano_turning pid=12085
+shot 19i_pano_done pid=12085
+shot 20_world pid=12085
+NOT FOUND: Start turn
+shot 20b_turning pid=12085
+shot 20c_done pid=12085
+NOT FOUND: Open gallery
+shot 20d_gallery pid=12085
+shot 20_world pid=13480
+NOT FOUND: Voice: English
+shot 20v_voice pid=13480
+NOT FOUND: Voice: Tagalog
+NOT FOUND: Voice: Off
+shot 20c_pills pid=13480
+NOT FOUND: Start turn
+shot 20d_selfie_first pid=13480
+NOT FOUND: Take my photo
+shot 20d2_tilt pid=13480
+shot 20d3_joining pid=13480
+shot 20e_back_for_world pid=13480
+shot 20f_turning pid=13480
+shot 21_opened_itself pid=13480
+total 27976
+-rwxrwx--- 1 u0_a188 media_rw  295188 2026-12-19 23:46 IMG_20261219_234624_789.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275854 2026-12-19 23:46 IMG_20261219_234624_789_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  560313 2026-12-19 23:48 IMG_20261219_234803_169.MP.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276326 2026-12-19 23:48 IMG_20261219_234803_169.MP_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275637 2026-12-19 23:50 IMG_20261219_235023_990.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275816 2026-12-19 23:50 IMG_20261219_235023_990_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  207260 2026-12-19 23:51 IMG_20261219_235056_770.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276229 2026-12-19 23:50 IMG_20261219_235056_770_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  179734 2026-12-19 23:51 IMG_20261219_235144_065.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276715 2026-12-19 23:51 IMG_20261219_235144_065_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  277312 2026-12-19 23:52 IMG_20261219_235228_624.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276797 2026-12-19 23:52 IMG_20261219_235228_624_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  252083 2026-12-19 23:53 IMG_20261219_235306_795.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276005 2026-12-19 23:53 IMG_20261219_235306_795_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  208994 2026-12-20 00:02 IMG_20261220_000124_469.jpg
+-rwxrwx--- 1 u0_a188 media_rw   55528 2026-12-20 00:01 IMG_20261220_000124_469_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  207088 2026-12-20 00:02 IMG_20261220_000231_951.jpg
+-rwxrwx--- 1 u0_a188 media_rw  206876 2026-12-20 00:02 IMG_20261220_000231_951_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  227899 2026-12-20 00:03 IMG_20261220_000303_590.jpg
+-rwxrwx--- 1 u0_a188 media_rw  222716 2026-12-20 00:03 IMG_20261220_000303_590_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  229590 2026-12-20 00:03 IMG_20261220_000334_034.jpg
+-rwxrwx--- 1 u0_a188 media_rw  223759 2026-12-20 00:03 IMG_20261220_000334_034_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  277214 2026-12-20 00:04 IMG_20261220_000407_122.jpg
+-rwxrwx--- 1 u0_a188 media_rw  277145 2026-12-20 00:04 IMG_20261220_000407_122_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  258643 2026-12-20 00:07 IMG_20261220_000644_712.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275928 2026-12-20 00:06 IMG_20261220_000644_712_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  247963 2026-12-20 00:07 IMG_20261220_000727_922.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276621 2026-12-20 00:07 IMG_20261220_000727_922_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  254775 2026-12-20 00:08 IMG_20261220_000829_745.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275818 2026-12-20 00:08 IMG_20261220_000829_745_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  184971 2026-12-20 00:10 IMG_20261220_001033_507_focus.jpg
+-rwxrwx--- 1 u0_a188 media_rw  197693 2026-12-20 00:12 IMG_20261220_001127_528.jpg
+-rwxrwx--- 1 u0_a188 media_rw  103012 2026-12-20 00:11 IMG_20261220_001127_528_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  681603 2026-12-20 00:15 IMG_20261220_001538_327_panorama.jpg
+-rwxrwx--- 1 u0_a188 media_rw 5653797 2026-12-19 23:56 SLOW_20261219_235616_072.mp4
+-rwxrwx--- 1 u0_a188 media_rw  363973 2026-12-19 23:54 VID_20261219_235432_143.mp4
+-rwxrwx--- 1 u0_a188 media_rw  298179 2026-12-19 23:55 VID_20261219_235517_050.mp4
+-rwxrwx--- 1 u0_a188 media_rw 5478544 2026-12-19 23:57 VID_20261219_235714_670_5x.mp4
+-rwxrwx--- 1 u0_a188 media_rw 4315570 2026-12-19 23:59 VID_20261219_235815_186_30x.mp4
+-rwxrwx--- 1 u0_a188 media_rw 1777799 2026-12-20 00:00 VID_20261219_235950_499_2x.mp4
+-rwxrwx--- 1 u0_a188 media_rw  473170 2026-12-20 00:04 VID_20261220_000444_255.mp4
+-rwxrwx--- 1 u0_a188 media_rw  492933 2026-12-20 00:05 VID_20261220_000520_765.mp4
+-rwxrwx--- 1 u0_a188 media_rw  414918 2026-12-20 00:09 VID_20261220_000858_689.mp4
+-rwxrwx--- 1 u0_a188 media_rw  194571 2026-12-20 00:12 VID_20261220_001217_400.mp4
+
+NOT FOUND: Older ›
+NOT FOUND: Older ›
+NOT FOUND: Older ›
+NOT FOUND: Older ›
+NOT FOUND: + Add me
+shot 22_me pid=13480
+NOT FOUND: On a stick
+shot 22b_stick pid=13480
+NOT FOUND: Standing
+NOT FOUND: Take my photo
+shot 23_added pid=13480
+shot 23b_dragged pid=13480
+NOT FOUND: Flip
+shot 23c_flipped pid=13480
+NOT FOUND: Save
+shot 24_saved pid=13480
+shot 25_main_again pid=13480
+shot 25b_main pid=13480
+shot 26_watermark pid=13480
+shot 260_Glow pid=13480
+shot 261_Neon pid=13480
+shot 262_Edgeglow pid=13480
+shot 263_Metal pid=13480
+shot 27_main pid=13480
+NOT FOUND: Art
+shot 30_art_panel pid=13480
+NOT FOUND: Pencil
+shot 30b_pencil pid=13480
+art:
+total 28528
+-rwxrwx--- 1 u0_a188 media_rw  295188 2026-12-19 23:46 IMG_20261219_234624_789.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275854 2026-12-19 23:46 IMG_20261219_234624_789_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  560313 2026-12-19 23:48 IMG_20261219_234803_169.MP.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276326 2026-12-19 23:48 IMG_20261219_234803_169.MP_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275637 2026-12-19 23:50 IMG_20261219_235023_990.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275816 2026-12-19 23:50 IMG_20261219_235023_990_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  207260 2026-12-19 23:51 IMG_20261219_235056_770.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276229 2026-12-19 23:50 IMG_20261219_235056_770_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  179734 2026-12-19 23:51 IMG_20261219_235144_065.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276715 2026-12-19 23:51 IMG_20261219_235144_065_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  277312 2026-12-19 23:52 IMG_20261219_235228_624.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276797 2026-12-19 23:52 IMG_20261219_235228_624_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  252083 2026-12-19 23:53 IMG_20261219_235306_795.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276005 2026-12-19 23:53 IMG_20261219_235306_795_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  208994 2026-12-20 00:02 IMG_20261220_000124_469.jpg
+-rwxrwx--- 1 u0_a188 media_rw   55528 2026-12-20 00:01 IMG_20261220_000124_469_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  207088 2026-12-20 00:02 IMG_20261220_000231_951.jpg
+-rwxrwx--- 1 u0_a188 media_rw  206876 2026-12-20 00:02 IMG_20261220_000231_951_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  227899 2026-12-20 00:03 IMG_20261220_000303_590.jpg
+-rwxrwx--- 1 u0_a188 media_rw  222716 2026-12-20 00:03 IMG_20261220_000303_590_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  229590 2026-12-20 00:03 IMG_20261220_000334_034.jpg
+-rwxrwx--- 1 u0_a188 media_rw  223759 2026-12-20 00:03 IMG_20261220_000334_034_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  277214 2026-12-20 00:04 IMG_20261220_000407_122.jpg
+-rwxrwx--- 1 u0_a188 media_rw  277145 2026-12-20 00:04 IMG_20261220_000407_122_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  258643 2026-12-20 00:07 IMG_20261220_000644_712.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275928 2026-12-20 00:06 IMG_20261220_000644_712_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  247963 2026-12-20 00:07 IMG_20261220_000727_922.jpg
+-rwxrwx--- 1 u0_a188 media_rw  276621 2026-12-20 00:07 IMG_20261220_000727_922_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  254775 2026-12-20 00:08 IMG_20261220_000829_745.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275818 2026-12-20 00:08 IMG_20261220_000829_745_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  184971 2026-12-20 00:10 IMG_20261220_001033_507_focus.jpg
+-rwxrwx--- 1 u0_a188 media_rw  197693 2026-12-20 00:12 IMG_20261220_001127_528.jpg
+-rwxrwx--- 1 u0_a188 media_rw  103012 2026-12-20 00:11 IMG_20261220_001127_528_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw  681603 2026-12-20 00:15 IMG_20261220_001538_327_panorama.jpg
+-rwxrwx--- 1 u0_a188 media_rw  277857 2026-12-20 00:31 IMG_20261220_003103_492.jpg
+-rwxrwx--- 1 u0_a188 media_rw  275991 2026-12-20 00:31 IMG_20261220_003103_492_normal.jpg
+-rwxrwx--- 1 u0_a188 media_rw 5653797 2026-12-19 23:56 SLOW_20261219_235616_072.mp4
+-rwxrwx--- 1 u0_a188 media_rw  363973 2026-12-19 23:54 VID_20261219_235432_143.mp4
+-rwxrwx--- 1 u0_a188 media_rw  298179 2026-12-19 23:55 VID_20261219_235517_050.mp4
+-rwxrwx--- 1 u0_a188 media_rw 5478544 2026-12-19 23:57 VID_20261219_235714_670_5x.mp4
+-rwxrwx--- 1 u0_a188 media_rw 4315570 2026-12-19 23:59 VID_20261219_235815_186_30x.mp4
+-rwxrwx--- 1 u0_a188 media_rw 1777799 2026-12-20 00:00 VID_20261219_235950_499_2x.mp4
+-rwxrwx--- 1 u0_a188 media_rw  473170 2026-12-20 00:04 VID_20261220_000444_255.mp4
+-rwxrwx--- 1 u0_a188 media_rw  492933 2026-12-20 00:05 VID_20261220_000520_765.mp4
+-rwxrwx--- 1 u0_a188 media_rw  414918 2026-12-20 00:09 VID_20261220_000858_689.mp4
+-rwxrwx--- 1 u0_a188 media_rw  194571 2026-12-20 00:12 VID_20261220_001217_400.mp4
+
+shot 31_art_screen pid=13480
+shot 31b_comic pid=13480
+NOT FOUND: Neon
+shot 31c_neon pid=13480
+shot 31d_pop pid=13480
+shot 31e_dream pid=13480
+shot 32_saved pid=13480
+no crash
